@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261126-01 | 2026-11-26 | Leave text under data-secret out of agent observations | #fix #security #agent | [2026-11](2026-11.md) |
 | U-20261116-48 | 2026-11-16 | Settle the 89 library observations: fix the real ones with a failing test first | #fix #quality #security #done | [2026-11](2026-11.md) |
 | U-20261116-47 | 2026-11-16 | Fence MCP runs to their root for writes; report writers fail on a failed write | #fix #security #mcp #reports | [2026-11](2026-11.md) |
 | U-20261116-46 | 2026-11-16 | Use the downloaded driver; fail option builders and element screenshots properly | #fix #webdriver | [2026-11](2026-11.md) |
