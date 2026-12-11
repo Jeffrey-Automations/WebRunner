@@ -154,10 +154,10 @@ Claude Code(終端機客戶端)以專案為單位,從 repo 根目錄的
 工具清單
 ========
 
-server 預設註冊 28 個工具，包含主機設定固定的 issue 排單、狀態與唯讀
+server 預設註冊 31 個工具，包含主機設定固定的 issue 排單、狀態與唯讀
 ``webrunner_issue_metrics``。指標接受 since_hours／issue，不啟動 worker、
 不寫平台，也不接受輸出路徑。完整 runtime 指令清單(executor 中所有
-``WR_*``,共 547 個)請呼叫 ``webrunner_list_commands``。
+``WR_*``,共 1203 個)請呼叫 ``webrunner_list_commands``。
 
 撰寫與 lint
 -----------
@@ -189,8 +189,8 @@ server 預設註冊 28 個工具，包含主機設定固定的 issue 排單、�
 * ``webrunner_cluster_failures`` — 依錯誤特徵 cluster 失敗。
 * ``webrunner_compute_trend`` — 從 ledger 算 pass-rate / 時長趨勢。
 
-安全
-----
+安全工具
+--------
 
 * ``webrunner_scan_pii`` — 偵測 email / 電話 / Luhn 卡號 / SSN /
   ROC ID / IPv4。
@@ -287,9 +287,15 @@ MCP 客戶端是依讀到的文字行動的模型,所以執行工具會拒絕能
 
 * ``WEBRUNNER_MCP_ALLOW_UNSAFE_COMMANDS=1``:解除上述拒絕,給需要載入自家
   helper 套件的可信客戶端用。
-* ``WEBRUNNER_MCP_ROOT=<dir>``:``webrunner_run_action_files`` 與
-  ``webrunner_compute_trend`` 只能讀 ``<dir>`` 內的檔案(先解析 ``..`` 與
-  symlink)。未設定時可讀行程能讀的任何路徑。
+* ``WEBRUNNER_MCP_ROOT=<dir>``:``webrunner_run_action_files``、
+  ``webrunner_compute_trend`` 與 ``webrunner_lint_action_file`` 只能讀 ``<dir>`` 內的
+  檔案(先解析 ``..`` 與 symlink)。未設定時可讀行程能讀的任何路徑。
+* 設定同一個變數後，透過 ``webrunner_run_actions`` 或 ``webrunner_run_action_files``
+  執行的動作清單無法把檔案寫到 ``<dir>`` 之外：開啟寫入時會以指出該變數的
+  ``PermissionError`` 失敗，動作隨之失敗。範圍是伺服器行程中由 Python 寫出的檔案
+  （報告、匯出、Selenium 截圖、錄製、ledger）；系統暫存目錄仍可寫入。這是針對檔案
+  引數的圍欄，不是沙箱：瀏覽器自己的下載，或 Playwright driver 行程寫出的檔案，
+  不在它的範圍內。
 
 ----
 
@@ -317,6 +323,28 @@ MCP 客戶端是依讀到的文字行動的模型,所以執行工具會拒絕能
 
 延伸閱讀
 ========
+
+Resources 與 prompts
+--------------------
+
+除了工具之外，伺服器在它支援的每個協定版本都提供 resources 與 prompts，並在
+``initialize`` 與 ``server/discover`` 的 capabilities 中列出。
+
+* Resources：``webrunner://commands``\ （Markdown 指令參考）、
+  ``webrunner://schema/action``\ （動作檔的 JSON schema）、
+  ``webrunner://guide/action-language``\ （動作檔寫法指南），以及範本
+  ``webrunner://commands/{name}``\ （單一指令的簽章與說明；若 MCP 政策拒絕該指令會註明）。
+  內容在讀取時才產生。
+* Prompts：``write_action_file``\ （``goal``，選填 ``start_url``）、
+  ``fix_failing_action_file``\ （``action_json``、``failure_text``）與
+  ``explain_action_file``\ （``action_json``）。每個引數都以每次請求隨機產生的標記分隔成
+  資料區塊插入，引數無法自行結束區塊或加入指示。
+* 未知的 resource URI 在握手式版本回錯誤 ``-32002``，在 ``2026-07-28`` 回 ``-32602``。
+  不提供 ``resources/subscribe`` 與 ``completion/complete``。
+* 新增兩個離線工具：``webrunner_validate_action``\ （清單或
+  ``{meta, webdriver_wrapper}`` 文件的結構）與 ``webrunner_lint_action_file``\ （檢查磁碟上的
+  檔案；與其他檔案工具一樣受 ``WEBRUNNER_MCP_ROOT`` 限制）。
+* ``webrunner-mcp`` 會安裝成主控台指令，等同 ``python -m je_web_runner.mcp_server``。
 
 * :doc:`../integrations/integrations_doc` — Recorder、CI、JIRA / Slack
   通知、以及 MCP 與 action JSON LSP 的概觀。

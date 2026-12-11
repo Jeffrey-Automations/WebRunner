@@ -12,6 +12,7 @@ from je_web_runner.webdriver._playwright_mixins._common import (
     RUNTIME_NOT_STARTED,
     PlaywrightBackendError,
 )
+from je_web_runner.webdriver._playwright_mixins._host import _PlaywrightHost
 
 _HAR_KEYS = ("record_har_path", "record_har_content")
 
@@ -29,7 +30,7 @@ def _fallback(route: Any) -> None:
     route.fallback()
 
 
-class _ContextMixin:
+class _ContextMixin(_PlaywrightHost):  # pylint: disable=too-many-public-methods  # one method per command
     """裝置模擬、地理位置、權限、時區、時鐘、語系、HAR 錄製。
 
     Playwright fixes most of these when a context is created, so the wrapper keeps
@@ -61,7 +62,7 @@ class _ContextMixin:
         if isinstance(url, str) and url.startswith(("http://", "https://")):
             try:
                 page.goto(url)
-            except Exception as error:  # the new context stands; the reload is a convenience
+            except Exception as error:  # pylint: disable=broad-exception-caught  # the reload is a convenience; logged
                 web_runner_logger.warning(f"playwright could not reopen {url!r} after a context rebuild: {error!r}")
 
     def _current_page_url(self) -> Any:
@@ -235,6 +236,7 @@ class _ContextMixin:
 
     @recorded()
     def clear_permissions(self) -> None:
+        """Revoke every permission granted to the context."""
         self.context.clear_permissions()
 
     @recorded()
@@ -272,20 +274,35 @@ class _ContextMixin:
             raise PlaywrightBackendError(CLOCK_API_UNAVAILABLE)
         return clock
 
+    @staticmethod
+    def _clock_moment(moment: float | str) -> float | str:
+        """
+        ``moment`` as Playwright for Python reads it: it takes a number as seconds since the epoch, so the
+        milliseconds this wrapper takes are divided; an ISO date string goes through as it is.
+        """
+        if isinstance(moment, (int, float)) and not isinstance(moment, bool):
+            return moment / 1000
+        return moment
+
     @recorded()
-    def clock_install(self, fake_now_ms: float | None = None) -> None:
-        """Install Playwright's clock (requires Playwright 1.45+)."""
+    def clock_install(self, fake_now_ms: float | str | None = None) -> None:
+        """
+        Install Playwright's clock (requires Playwright 1.45+). ``fake_now_ms`` is the moment it starts
+        at: milliseconds since the epoch, or an ISO date string.
+        """
         if fake_now_ms is None:
             self._clock().install()
         else:
-            self._clock().install(time=fake_now_ms)
+            self._clock().install(time=self._clock_moment(fake_now_ms))
 
     @recorded()
-    def clock_set_time(self, time_ms: float) -> None:
-        self._clock().set_fixed_time(time_ms)
+    def clock_set_time(self, time_ms: float | str) -> None:
+        """Freeze the page's clock at ``time_ms``: milliseconds since the epoch, or an ISO date string."""
+        self._clock().set_fixed_time(self._clock_moment(time_ms))
 
     @recorded()
     def clock_run_for(self, duration_ms: float) -> None:
+        """Advance the installed clock by ``duration_ms`` milliseconds."""
         self._clock().run_for(duration_ms)
 
     # ----- HAR ---------------------------------------------------------

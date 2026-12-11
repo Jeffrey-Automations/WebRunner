@@ -17,7 +17,8 @@ class MigrationError(WebRunnerException):
     """Raised when a file cannot be read or written."""
 
 
-_LEGACY_TO_NEW: dict[str, str] = {
+# Legacy command name -> the name to use instead; the linter reports the same names.
+LEGACY_TO_NEW: dict[str, str] = {
     "WR_get_webdriver_manager": "WR_new_driver",
     "WR_quit": "WR_quit_all",
     "WR_single_quit": "WR_quit_current",
@@ -37,7 +38,7 @@ def _migrate_action_list(action_list: list[Any]) -> tuple[list[Any], list[dict[s
     changes: list[dict[str, Any]] = []
     for index, action in enumerate(action_list):
         if isinstance(action, list) and action and isinstance(action[0], str):
-            new_name = _LEGACY_TO_NEW.get(action[0])
+            new_name = LEGACY_TO_NEW.get(action[0])
             if new_name is not None:
                 changes.append({
                     "index": index,
@@ -80,14 +81,16 @@ def migrate_action_file(path: str, dry_run: bool = True) -> dict[str, Any]:
         raise MigrationError(f"action file not found: {path}")
     web_runner_logger.info(f"migrate_action_file: {path} dry_run={dry_run}")
     try:
-        with open(file_path, encoding="utf-8") as action_file:  # NOSONAR S8707 — developer-supplied path (own report/config file), not untrusted input
+        # Developer-supplied path (their own action file), not untrusted input.
+        with open(file_path, encoding="utf-8") as action_file:  # NOSONAR S8707
             data = json.load(action_file)
     except ValueError as error:
         raise MigrationError(f"action file not valid JSON: {path}") from error
     new_data, changes = migrate_action(data)
     written = False
     if changes and not dry_run:
-        with open(file_path, "w", encoding="utf-8") as action_file:  # NOSONAR S8707 — developer-supplied path (own report/config file), not untrusted input
+        # Developer-supplied path (their own action file), not untrusted input.
+        with open(file_path, "w", encoding="utf-8") as action_file:  # NOSONAR S8707
             json.dump(new_data, action_file, indent=2, ensure_ascii=False)
         written = True
     return {"path": str(file_path), "changes": changes, "written": written}

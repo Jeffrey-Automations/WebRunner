@@ -1,5 +1,7 @@
+"""目前 WebElement 的操作 / Operations on the currently selected Selenium element."""
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
 
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.remote.webelement import WebElement
@@ -15,15 +17,42 @@ from je_web_runner.utils.test_record.wrapper_failures import settle_wrapper_fail
 _recorded = recorded_calls("Web element")
 
 
-class WebElementWrapper:
-    def __init__(self):
+class WebElementWrapper:  # pylint: disable=too-many-public-methods  # one method per command
+    """
+    操作目前選取的 WebElement
+    Operations on the currently selected WebElement (set by the wrapper's find methods).
+    """
+
+    if TYPE_CHECKING:
+        # Typing only (nothing here exists at runtime): both are plain instance attributes
+        # that are None until a find sets them. They are declared as properties to give
+        # writes and reads different types: a write accepts None; a read is typed as the
+        # found object, because every method uses it inside its own ``try`` (or
+        # ``@_recorded``) and lets the error raised on None be caught and recorded.
+        @property
+        def current_web_element(self) -> WebElement:
+            """The current element (``None`` at runtime until one is found)."""
+
+        @current_web_element.setter
+        def current_web_element(self, element: WebElement | None) -> None:
+            """Set by the find methods and ``change_web_element``."""
+
+        @property
+        def current_web_element_list(self) -> list[WebElement]:
+            """The current element list (``None`` at runtime until one is found)."""
+
+        @current_web_element_list.setter
+        def current_web_element_list(self, elements: list[WebElement] | None) -> None:
+            """Set by the find methods that return several elements."""
+
+    def __init__(self) -> None:
         # 當前操作的單一 WebElement
         # Current active WebElement
-        self.current_web_element: WebElement | None = None
+        self.current_web_element = None
 
         # 當前操作的 WebElement 清單
         # Current list of WebElements
-        self.current_web_element_list: list[WebElement] | None = None
+        self.current_web_element_list = None
 
     def submit(self) -> None:
         """
@@ -34,7 +63,7 @@ class WebElementWrapper:
         try:
             self.current_web_element.submit()
             record_action_to_list("Web element submit", None, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebElementWrapper submit, failed: {error!r}")
             record_action_to_list("Web element submit", None, error)
             settle_wrapper_failure(error)
@@ -48,7 +77,7 @@ class WebElementWrapper:
         try:
             self.current_web_element.clear()
             record_action_to_list("Web element clear", None, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebElementWrapper clear, failed: {error!r}")
             record_action_to_list("Web element clear", None, error)
             settle_wrapper_failure(error)
@@ -65,10 +94,11 @@ class WebElementWrapper:
         try:
             record_action_to_list("Web element get_property", param, None)
             return self.current_web_element.get_property(name)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebElementWrapper get_property, name: {name}, failed: {error!r}")
             record_action_to_list("Web element get_property", param, error)
             settle_wrapper_failure(error)
+            return None
 
     def get_dom_attribute(self, name: str) -> str | None:
         """
@@ -82,10 +112,11 @@ class WebElementWrapper:
         try:
             record_action_to_list("Web element get_dom_attribute", param, None)
             return self.current_web_element.get_dom_attribute(name)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebElementWrapper get_dom_attribute, name: {name}, failed: {error!r}")
             record_action_to_list("Web element get_dom_attribute", param, error)
             settle_wrapper_failure(error)
+            return None
 
     def get_attribute(self, name: str) -> str | None:
         """
@@ -99,10 +130,11 @@ class WebElementWrapper:
         try:
             record_action_to_list("Web element get_attribute", param, None)
             return self.current_web_element.get_attribute(name)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebElementWrapper get_attribute, name: {name}, failed: {error!r}")
             record_action_to_list("Web element get_attribute", param, error)
             settle_wrapper_failure(error)
+            return None
 
     def is_selected(self) -> bool | None:
         """
@@ -114,10 +146,11 @@ class WebElementWrapper:
         try:
             record_action_to_list("Web element is_selected", None, None)
             return self.current_web_element.is_selected()
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebElementWrapper is_selected, failed: {error!r}")
             record_action_to_list("Web element is_selected", None, error)
             settle_wrapper_failure(error)
+            return None
 
     def is_enabled(self) -> bool | None:
         """
@@ -129,10 +162,11 @@ class WebElementWrapper:
         try:
             record_action_to_list("Web element is_enabled", None, None)
             return self.current_web_element.is_enabled()
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebElementWrapper is_enabled, failed: {error!r}")
             record_action_to_list("Web element is_enabled", None, error)
             settle_wrapper_failure(error)
+            return None
 
     def input_to_element(self, input_value: str) -> None:
         """
@@ -145,7 +179,7 @@ class WebElementWrapper:
         try:
             self.current_web_element.send_keys(input_value)
             record_action_to_list("Web element input_to_element", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebElementWrapper input_to_element, input_value: {input_value}, failed: {error!r}")
             record_action_to_list("Web element input_to_element", param, error)
@@ -160,7 +194,7 @@ class WebElementWrapper:
         try:
             self.current_web_element.click()
             record_action_to_list("Web element click_element", None, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebElementWrapper click_element, failed: {error!r}")
             record_action_to_list("Web element click_element", None, error)
             settle_wrapper_failure(error)
@@ -175,10 +209,11 @@ class WebElementWrapper:
         try:
             record_action_to_list("Web element is_displayed", None, None)
             return self.current_web_element.is_displayed()
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebElementWrapper is_displayed, failed: {error!r}")
             record_action_to_list("Web element is_displayed", None, error)
             settle_wrapper_failure(error)
+            return None
 
     def value_of_css_property(self, property_name: str) -> str | None:
         """
@@ -192,11 +227,12 @@ class WebElementWrapper:
         try:
             record_action_to_list("Web element value_of_css_property", param, None)
             return self.current_web_element.value_of_css_property(property_name)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebElementWrapper value_of_css_property, property_name: {property_name}, failed: {error!r}")
             record_action_to_list("Web element value_of_css_property", param, error)
             settle_wrapper_failure(error)
+            return None
 
     def screenshot(self, filename: str) -> bool | None:
         """
@@ -208,12 +244,14 @@ class WebElementWrapper:
         web_runner_logger.info(f"WebElementWrapper screenshot, filename: {filename}")
         param = locals()
         try:
+            saved = self.current_web_element.screenshot(filename + ".png")
             record_action_to_list("Web element screenshot", param, None)
-            return self.current_web_element.screenshot(filename + ".png")
-        except Exception as error:
-            web_runner_logger.info(f"WebElementWrapper screenshot, filename: {filename}, failed: {error!r}")
+            return saved
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
+            web_runner_logger.error(f"WebElementWrapper screenshot, filename: {filename}, failed: {error!r}")
             record_action_to_list("Web element screenshot", param, error)
             settle_wrapper_failure(error)
+            return None
 
     def change_web_element(self, element_index: int) -> None:
         """
@@ -224,9 +262,11 @@ class WebElementWrapper:
         web_runner_logger.info(f"WebElementWrapper change_web_element, element_index: {element_index}")
         param = locals()
         try:
-            self.current_web_element = self.current_web_element_list[element_index]
+            # None until a find sets the list: the TypeError is then recorded like any other failure.
+            elements = self.current_web_element_list
+            self.current_web_element = elements[element_index]  # pylint: disable=unsubscriptable-object  # see above
             record_action_to_list("Web element change_web_element", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebElementWrapper change_web_element, element_index: {element_index}, failed: {error!r}")
             record_action_to_list("Web element change_web_element", param, error)
@@ -251,7 +291,7 @@ class WebElementWrapper:
             # 紀錄成功動作
             # Record successful action
             record_action_to_list("Web element check_current_web_element", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             # 錯誤處理與紀錄
             # Handle and log error
             web_runner_logger.error(
@@ -270,7 +310,7 @@ class WebElementWrapper:
         try:
             Select(self.current_web_element).select_by_value(value)
             record_action_to_list("Web element select_by_value", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebElementWrapper select_by_value, value: {value}, failed: {error!r}"
             )
@@ -287,7 +327,7 @@ class WebElementWrapper:
         try:
             Select(self.current_web_element).select_by_index(int(index))
             record_action_to_list("Web element select_by_index", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebElementWrapper select_by_index, index: {index}, failed: {error!r}"
             )
@@ -304,7 +344,7 @@ class WebElementWrapper:
         try:
             Select(self.current_web_element).select_by_visible_text(text)
             record_action_to_list("Web element select_by_visible_text", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebElementWrapper select_by_visible_text, text: {text}, failed: {error!r}"
             )
@@ -328,13 +368,13 @@ class WebElementWrapper:
             # 回傳 Select 包裝的 WebElement
             # Return Select wrapper of the WebElement
             return Select(self.current_web_element)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             # 錯誤處理與紀錄
             # Handle and log error
             web_runner_logger.error(f"WebElementWrapper get_select, failed: {error!r}")
             record_action_to_list("Web element get_select", None, error)
             settle_wrapper_failure(error)
-
+            return None
 
     # ----- twins of Playwright element commands; unlike the methods above they raise -----
 

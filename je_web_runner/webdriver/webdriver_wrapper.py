@@ -13,16 +13,18 @@ This file keeps only:
 """
 from __future__ import annotations
 
+import importlib
 import typing
 from functools import partial
 from pathlib import Path
 
 from selenium import webdriver
-from selenium.webdriver import ActionChains
+from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.chrome.options import Options as ChromeOptions
 from selenium.webdriver.edge.options import Options as EdgeOptions
 from selenium.webdriver.firefox.options import Options as FirefoxOptions
-from selenium.webdriver.ie.options import Options as IEOptions, Options
+from selenium.webdriver.ie.options import Options as IEOptions
+from selenium.webdriver.ie.options import Options  # pylint: disable=reimported  # the name annotations use
 from selenium.webdriver.remote.webdriver import WebDriver
 from selenium.webdriver.remote.webelement import WebElement
 from selenium.webdriver.safari.options import Options as SafariOptions
@@ -70,7 +72,7 @@ _webdriver_dict = {
 # constructor kwarg, so wrap it in ``partial`` rather than pre-instantiating
 # it (a bare instance is not callable → ``instance()`` raised TypeError, and
 # pre-building it ran the manager's setup at import time).
-_webdriver_manager_dict = {
+_webdriver_manager_dict: dict[str, typing.Callable[..., typing.Any]] = {
     "chrome": ChromeDriverManager,
     "chromium": partial(ChromeDriverManager, chrome_type=ChromeType.CHROMIUM),
     "firefox": GeckoDriverManager,
@@ -146,6 +148,30 @@ def _build_driver_options(
     return driver_options
 
 
+# The Selenium module that holds the ``Service`` class of each browser webdriver-manager downloads for.
+_SERVICE_MODULES = {
+    "chrome": "selenium.webdriver.chrome.service",
+    "chromium": "selenium.webdriver.chrome.service",
+    "firefox": "selenium.webdriver.firefox.service",
+    "edge": "selenium.webdriver.edge.service",
+    "ie": "selenium.webdriver.ie.service",
+}
+
+
+def _with_driver_service(webdriver_name: str, driver_path: typing.Any,
+                         kwargs: dict[str, typing.Any]) -> dict[str, typing.Any]:
+    """
+    ``kwargs`` with a ``service`` that starts the driver webdriver-manager downloaded. Without it Selenium
+    ignores that download and resolves a driver of its own. A ``service`` the caller passed is kept, and
+    nothing is added when there is no path to a driver file.
+    """
+    module_name = _SERVICE_MODULES.get(webdriver_name)
+    if "service" in kwargs or module_name is None or not isinstance(driver_path, str) or not driver_path:
+        return kwargs
+    service_class = importlib.import_module(module_name).Service
+    return {**kwargs, "service": service_class(executable_path=driver_path)}
+
+
 class WebDriverWrapper(
     _ScriptingMixin,
     _NavigationMixin,
@@ -172,10 +198,12 @@ class WebDriverWrapper(
     This class itself keeps: driver lifecycle, element finding, waits, check / quit.
     """
 
-    def __init__(self):
-        self.current_webdriver: WebDriver | None = None
+    def __init__(self) -> None:
+        # Both are None until set_driver / set_active_driver gives the wrapper a live driver;
+        # _WrapperBase declares their types (a write accepts None, a read is the live object).
+        self.current_webdriver = None
         self._webdriver_name: str | None = None
-        self._action_chain: ActionChains | None = None
+        self._action_chain = None
 
     def set_active_driver(self, driver: WebDriver | None) -> None:
         """
@@ -244,8 +272,7 @@ class WebDriverWrapper(
             f"webdriver_manager_option_dict: {webdriver_manager_option_dict}"
         )
         param = locals()
-        install_path: str = str(Path.cwd())
-        cache_manager = DriverCacheManager(install_path)
+        cache_manager = DriverCacheManager(str(Path.cwd()))
 
         try:
             webdriver_name = str(webdriver_name).lower()
@@ -259,7 +286,8 @@ class WebDriverWrapper(
             # 傳入 cache_manager 讓 driver 快取落在 cwd(原本建立後卻沒被使用)。
             webdriver_install_manager = _webdriver_manager_dict.get(webdriver_name)
             if install_driver and webdriver_install_manager is not None:
-                webdriver_install_manager(cache_manager=cache_manager).install()
+                kwargs = _with_driver_service(
+                    webdriver_name, webdriver_install_manager(cache_manager=cache_manager).install(), kwargs)
 
             driver_options = _build_driver_options(
                 webdriver_name, options, experimental_options, extension_paths, enable_bidi,
@@ -373,12 +401,13 @@ class WebDriverWrapper(
             )
             record_action_to_list("webdriver wrapper find_element", param, None)
             return web_element_wrapper.current_web_element
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebDriverWrapper find_element, test_object: {test_object}, failed: {error!r}"
             )
             record_action_to_list("webdriver wrapper find_element", param, error)
             settle_wrapper_failure(error)
+            return None
 
     def find_elements(self, test_object: TestObject) -> list[WebElement] | None:
         """
@@ -399,12 +428,13 @@ class WebDriverWrapper(
             )
             record_action_to_list("webdriver wrapper find_elements", param, None)
             return web_element_wrapper.current_web_element_list
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebDriverWrapper find_elements, test_object: {test_object}, failed: {error!r}"
             )
             record_action_to_list("webdriver wrapper find_elements", param, error)
             settle_wrapper_failure(error)
+            return None
 
     def find_element_with_test_object_record(self, element_name: str) -> WebElement | None:
         """
@@ -429,12 +459,14 @@ class WebDriverWrapper(
             )
             record_action_to_list("webdriver wrapper find_element_with_test_object_record", param, None)
             return web_element_wrapper.current_web_element
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
-                f"WebDriverWrapper find_element_with_test_object_record, element_name: {element_name}, failed: {error!r}"
+                f"WebDriverWrapper find_element_with_test_object_record, element_name: {element_name}, "
+                f"failed: {error!r}"
             )
             record_action_to_list("webdriver wrapper find_element_with_test_object_record", param, error)
             settle_wrapper_failure(error)
+            return None
 
     def find_elements_with_test_object_record(self, element_name: str) -> list[WebElement] | None:
         """
@@ -459,12 +491,14 @@ class WebDriverWrapper(
             )
             record_action_to_list("webdriver wrapper find_elements_with_test_object_record", param, None)
             return web_element_wrapper.current_web_element_list
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
-                f"WebDriverWrapper find_elements_with_test_object_record, element_name: {element_name}, failed: {error!r}"
+                f"WebDriverWrapper find_elements_with_test_object_record, element_name: {element_name}, "
+                f"failed: {error!r}"
             )
             record_action_to_list("webdriver wrapper find_elements_with_test_object_record", param, error)
             settle_wrapper_failure(error)
+            return None
 
     # wait
     def implicitly_wait(self, time_to_wait: int) -> None:
@@ -479,7 +513,7 @@ class WebDriverWrapper(
         try:
             self.current_webdriver.implicitly_wait(time_to_wait)
             record_action_to_list("webdriver wrapper implicitly_wait", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebDriverWrapper implicitly_wait, time_to_wait: {time_to_wait}, failed: {error!r}"
             )
@@ -507,12 +541,13 @@ class WebDriverWrapper(
             if until_type is False and method:
                 return WebDriverWait(self.current_webdriver, wait_time).until_not(method)
             return WebDriverWait(self.current_webdriver, wait_time)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebDriverWrapper explict_wait failed: {error!r}"
             )
             record_action_to_list("webdriver wrapper explict_wait", param, error)
             settle_wrapper_failure(error)
+            return None
 
     # timeout
     def set_script_timeout(self, time_to_wait: int) -> None:
@@ -522,7 +557,7 @@ class WebDriverWrapper(
         try:
             self.current_webdriver.set_script_timeout(time_to_wait)
             record_action_to_list("webdriver wrapper set_script_timeout", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper set_script_timeout failed: {error!r}")
             record_action_to_list("webdriver wrapper set_script_timeout", param, error)
             settle_wrapper_failure(error)
@@ -534,7 +569,7 @@ class WebDriverWrapper(
         try:
             self.current_webdriver.set_page_load_timeout(time_to_wait)
             record_action_to_list("webdriver wrapper set_page_load_timeout", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper set_page_load_timeout failed: {error!r}")
             record_action_to_list("webdriver wrapper set_page_load_timeout", param, error)
             settle_wrapper_failure(error)
@@ -552,7 +587,7 @@ class WebDriverWrapper(
         try:
             check_webdriver_details(self.current_webdriver, check_dict)
             record_action_to_list("webdriver wrapper check_current_webdriver", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper check_current_webdriver failed: {error!r}")
             record_action_to_list("webdriver wrapper check_current_webdriver", param, error)
             settle_wrapper_failure(error)

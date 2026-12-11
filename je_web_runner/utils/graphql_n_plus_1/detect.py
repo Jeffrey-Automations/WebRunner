@@ -26,6 +26,7 @@ class GraphqlNPlus1Error(WebRunnerException):
 
 
 class Severity(str, Enum):
+    """How serious a finding is: ``warn`` or ``error``."""
     WARN = "warn"
     ERROR = "error"
 
@@ -50,6 +51,7 @@ class QueryRow:
 
 @dataclass
 class Finding:
+    """One repeated-query pattern: the rule, the field, how often the query template repeated."""
     severity: Severity
     rule: str
     field: str
@@ -58,10 +60,15 @@ class Finding:
     note: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        """Return the finding as a dict with the severity as its string value."""
         return {**asdict(self), "severity": self.severity.value}
 
 
 def parse_rows(payload: Any) -> list[QueryRow]:
+    """Turn a list of trace dicts into QueryRow objects, skipping entries that are not dicts.
+
+    Raises GraphqlNPlus1Error when the payload is not a list.
+    """
     if not isinstance(payload, list):
         raise GraphqlNPlus1Error("payload must be a list of dicts")
     out: list[QueryRow] = []
@@ -103,7 +110,11 @@ def detect(rows: Sequence[QueryRow], threshold: int = 5) -> list[Finding]:
 
 
 def detect_cartesian(rows: Sequence[QueryRow]) -> list[Finding]:
-    """Flag fields whose total queries > parent_field's queries * 10."""
+    """Flag fields that ran more than 10 times the queries of the least-queried field.
+
+    The rows carry no parent-to-child link between fields, so the field with the fewest queries
+    stands in for the parent. A trace with one field is never flagged.
+    """
     per_field: Counter = Counter()
     for row in rows:
         per_field[row.parent_field] += 1
@@ -122,6 +133,7 @@ def detect_cartesian(rows: Sequence[QueryRow]) -> list[Finding]:
 
 
 def assert_no_n_plus_1(findings: Iterable[Finding]) -> None:
+    """Raise GraphqlNPlus1Error when any finding has ERROR severity."""
     bad = [f for f in findings if f.severity == Severity.ERROR]
     if bad:
         raise GraphqlNPlus1Error(
@@ -130,6 +142,7 @@ def assert_no_n_plus_1(findings: Iterable[Finding]) -> None:
 
 
 def report_markdown(findings: Iterable[Finding]) -> str:
+    """Render the findings as a Markdown bullet list, or a one-line note when there are none."""
     findings = list(findings)
     if not findings:
         return "## GraphQL N+1 audit\n_No N+1 patterns detected._"

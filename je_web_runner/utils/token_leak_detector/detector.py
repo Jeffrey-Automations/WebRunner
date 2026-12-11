@@ -17,6 +17,7 @@ from dataclasses import asdict, dataclass
 from typing import Any, Iterable, Pattern, Sequence
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.har_diff.har_input import coerce_har
 
 
 class TokenLeakError(WebRunnerException):
@@ -115,6 +116,7 @@ class TokenFinding:
     location: str = ""  # url / request id / log line offset
 
     def to_dict(self) -> dict[str, Any]:
+        """Return the fields as a plain dict for JSON output."""
         return asdict(self)
 
 
@@ -136,6 +138,7 @@ def _looks_like_jwt(value: str) -> bool:
     except ValueError:  # JSONDecodeError is a subclass of ValueError
         return False
     return isinstance(header, dict) and "alg" in header
+
 
 # ---------- core scan ---------------------------------------------------
 
@@ -211,7 +214,7 @@ def scan_har(
     patterns: Sequence[TokenPattern] = DEFAULT_PATTERNS,
 ) -> list[TokenFinding]:
     """Scan request/response bodies in a HAR object/string."""
-    har_obj = _coerce_har(har)
+    har_obj = coerce_har(har, TokenLeakError, "scan_har", not_json="har is not valid JSON")
     entries = ((har_obj.get("log") or {}).get("entries")) or []
     out: list[TokenFinding] = []
     for entry in entries:
@@ -226,20 +229,6 @@ def scan_har(
                 text, source=f"har.{direction}", location=url, patterns=patterns,
             ))
     return out
-
-
-def _coerce_har(har: str | dict[str, Any]) -> dict[str, Any]:
-    if isinstance(har, str):
-        try:
-            parsed = json.loads(har)
-        except ValueError as error:
-            raise TokenLeakError(f"har is not valid JSON: {error}") from error
-        if not isinstance(parsed, dict):
-            raise TokenLeakError("har JSON must be an object")
-        return parsed
-    if isinstance(har, dict):
-        return har
-    raise TokenLeakError(f"scan_har expects str/dict, got {type(har).__name__}")
 
 
 def scan_log_lines(

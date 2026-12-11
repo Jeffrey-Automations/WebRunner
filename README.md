@@ -309,6 +309,7 @@ je_web_runner/
     ├── extensions/              # Browser extension loaders
     ├── factories/               # Factory pattern helpers
     ├── file_process/            # File utilities
+    ├── flow/                    # Action-file variables + ${name} placeholders
     ├── file_transfer/           # Upload / download helpers
     ├── generate_report/         # HTML/JSON/XML/JUnit/Allure + manifest
     ├── har_diff/                # HAR file diff
@@ -325,6 +326,7 @@ je_web_runner/
     ├── perf_metrics/            # FCP / LCP / CLS / TTFB
     ├── pom_generator/           # POM skeleton from URL/HTML
     ├── project/                 # Project template generator
+    ├── project_config/          # webrunner.toml / [tool.webrunner] run defaults
     ├── recorder/                # JS-injection recorder + PII mask
     ├── replay_studio/           # HTML timeline studio
     ├── run_ledger/              # ledger · flaky · classifier
@@ -363,6 +365,7 @@ helpers against real Chrome / network. Each is invoked from the repo root:
 | `fanout_demo.py` | `fanout.run_fan_out` parallel HTTP preflights. |
 | `pii_redact_demo.py` | `pii_scanner.scan_text` + `redact_text` + `assert_no_pii` (pure logic). |
 | `quick_smoke.json` | Minimal `WR_set_driver` → `WR_sleep` → `WR_execute_script` → `WR_quit_all` smoke via the executor CLI. |
+| `flow/suite.json` + `flow/steps/` | The action-file language against the local pages of `examples/agent_demo`: `meta` (`vars`, `setup`, `teardown`, `fail_fast`), `${name}` placeholders, `WR_for_each`, `WR_call_file` with `params`, `WR_capture`, `WR_if` on a `succeeds` condition, `WR_try`, `WR_assert_var`. Headless Chrome, no network. |
 
 Run a Python example directly:
 
@@ -374,6 +377,14 @@ Run an action JSON example through the executor:
 
 ```bash
 python -m je_web_runner -e examples/quick_smoke.json
+```
+
+Run the action-file language example (it reads the pages from the directory `WR_DEMO_BASE` names):
+
+```bash
+export WR_DEMO_BASE="file://$(pwd)/examples/agent_demo"         # PowerShell: $env:WR_DEMO_BASE = "file:///$((Get-Location).Path -replace '\\','/')/examples/agent_demo"
+python -m je_web_runner -e examples/flow/suite.json --report flow_report
+python -m je_web_runner -d examples/flow --exclude-tag sub-flow  # the same, as a directory run
 ```
 
 ## Test Tiers
@@ -561,6 +572,132 @@ The executor maps a string command name to a Python callable. Every backend, int
 
 Negative or non-numeric `seconds` raise `ValueError`. For pacing inside JavaScript (e.g. waiting on a custom event from the page) use `WR_execute_async_script` with a `setTimeout`-driven callback.
 
+### Variables
+
+An action can store a value and later actions can use it. The executor replaces `${name}` in the arguments of an action just before the command is called:
+
+```python
+[
+    ["WR_set_var", {"name": "base", "value": "${ENV.BASE_URL}"}],
+    ["WR_to_url", {"url": "${base}/login"}],
+    ["WR_capture", {"name": "title", "action": ["WR_get_title"]}],
+    ["WR_assert_title", {"value": "${title}"}],
+]
+```
+
+- `WR_set_var` (`name`, `value`) stores a value; `WR_capture` (`name`, `action`) runs one action and stores what it returned. `WR_get_var`, `WR_unset_var`, `WR_clear_vars` and `WR_list_vars` (names only) read and remove them.
+- `${name}` reads a variable, `${name.key.0}` a key of a dict or an index of a list, `${ENV.KEY}` an environment variable (after `WR_load_env`, the values of the `.env` file).
+- An argument that is exactly one placeholder gets the value with its type (a number, a list …); inside a longer string the value is inserted as text.
+- A placeholder that names nothing known is left as it is, so `${ROW.col}` of a dataset and a JavaScript template literal in a script still work. A known variable with a path that does not exist fails the action.
+- The command name is never replaced. The record of an action shows it as written, not the expanded values.
+- Variables belong to the executor and stay until `WR_clear_vars`; in a directory run, later files see the variables of earlier ones (`--parallel-mode process` gives each worker its own, and `--parallel-mode async` each file a copy that ends with the file).
+
+### Control flow
+
+Blocks decide which actions run. Their actions are ordinary actions, so blocks nest:
+
+```python
+[
+    ["WR_for_each", {"items": ["/", "/pricing", "/docs"], "var": "path", "do": [
+        ["WR_to_url", {"url": "${base}${path}"}],
+        ["WR_if", {
+            "condition": {"succeeds": ["WR_wait_for_element", {"selector": "#cookie-banner", "timeout": 2}]},
+            "then": [["WR_dismiss_cookie_consent"]],
+        }],
+    ]}],
+    ["WR_try", {
+        "do": [["WR_retry_block", {"retries": 2, "backoff": 1, "do": [
+            ["WR_refresh"],
+            ["WR_wait_for_title", {"pattern": "Dashboard", "timeout": 5}],
+        ]}]],
+        "on_error": [["WR_save_screenshot", {"file_path": "dashboard_never_loaded.png"}], ["WR_fail", {"message": "${error}"}]],
+        "always": [["WR_quit_all"]],
+    }],
+]
+```
+
+| Command | Arguments | What it does |
+|---|---|---|
+| `WR_if` | `condition`, `then`, `otherwise` | Runs `then` when the condition holds, `otherwise` when it does not. |
+| `WR_for_each` | `items`, `do`, `var` (default `item`), `index_var` | Runs `do` once per element; the element and its position are variables that end with the loop. |
+| `WR_repeat` | `times`, `do`, `index_var` | Runs `do` a fixed number of times. |
+| `WR_while` | `condition`, `do`, `max_iterations` (required) | Runs `do` while the condition holds; fails when it still holds after `max_iterations` rounds. |
+| `WR_try` | `do`, `on_error`, `always` | With `on_error`, a failure in `do` runs it (the failure text is `${error}`) and the action passes; `always` runs in every case. |
+| `WR_retry_block` | `do`, `retries`, `backoff` | Starts the whole block again when one of its actions fails. |
+| `WR_fail` | `message` | Fails. |
+| `WR_assert_var` | `var`, `op`, `value` | Fails unless the variable satisfies the operator. |
+
+A condition is a JSON object, never code: `{"var": "name.path", "op": "eq", "value": 1}`, `{"succeeds": [action]}` (true when the action does not fail), `{"all": [...]}`, `{"any": [...]}`, `{"not": ...}`, or a plain value such as `"${flag}"`. Operators: `eq`, `ne`, `gt`, `ge`, `lt`, `le`, `contains`, `in`, `startswith`, `endswith`, `exists`, `truthy` (the default), `falsy`.
+
+The first action that fails stops its block and fails the action that holds the block, which is recorded once. A failure the list handles on purpose (the action of a `succeeds` condition, a `WR_try` with `on_error`, an attempt that `WR_retry_block` or the retry policy repeats) is not a failure of the run: in the test record its error text moves to `handled_exception`, so reports and `--rerun-failed` do not count it. Every nested action passes the same gates as a top-level one (refused commands, the arbitrary-script gate, the MCP policy), and its placeholders are expanded when it runs, so a loop sees the values of each round.
+
+### Calling another action file
+
+`WR_call_file` (`path`, `params`) runs the actions of another action file in place, so a shared flow is written once:
+
+```python
+# flows/login.json
+[
+    ["WR_to_url", {"url": "${base}/login"}],
+    ["WR_find_element_by", {"selector": "#user"}],
+    ["WR_element_input", {"input_value": "${user}"}],
+]
+
+# flows/checkout.json
+[
+    ["WR_call_file", {"path": "login.json", "params": {"base": "${ENV.BASE_URL}", "user": "alice"}}],
+    ["WR_to_url", {"url": "${ENV.BASE_URL}/cart"}],
+]
+```
+
+- `params` become variables of the called file and end with the call. The caller's other variables are visible too.
+- A relative `path` starts at the directory of the file making the call (the working directory for `--execute_str`, the socket server and the MCP tools, which have no file).
+- The called file must be below the working directory or below the directory of the file the run started from; `..` cannot reach anything else. A file that is already running cannot be called again, and calls nest at most 20 deep.
+- The first action that fails stops the called file and fails the `WR_call_file` action. `WR_execute_files` is the older command: it takes no parameters, resolves paths from the working directory, and records a failure without failing its own action.
+
+### Shared locator file
+
+A locator file gives the elements of a project logical names in one place, so a change to the page is one edit:
+
+```json
+{
+  "login_button": {"by": "css selector", "value": "#login"},
+  "user_field": {"by": "id", "value": "user"}
+}
+```
+
+```python
+[
+    ["WR_load_locators", {"path": "locators.json"}],
+    ["WR_find_recorded_element", {"element_name": "user_field"}],
+    ["WR_element_input", {"input_value": "alice"}],
+    ["WR_find_recorded_element", {"element_name": "login_button"}],
+    ["WR_element_click"],
+]
+```
+
+`WR_load_locators` (`path`, relative to the action file) stores every entry under its name; `WR_save_locator` (`name`, `value`, `by`) stores one. The recorded-name commands of both backends (`WR_find_recorded_element`, `WR_pw_find_element` …) then take the logical name. `by` is a Selenium strategy (`css selector` by default, `id`, `xpath`, `link text` …). The files can also be loaded for the whole run with `--locators FILE` or `locators = ["locators.json"]` in the project configuration.
+
+### Library commands
+
+Every helper library under `je_web_runner/utils` can be used from an action file. A library written for Python callers has adapter commands named `WR_<library>_<verb>` (for example `WR_sri_verify_html`, `WR_cors_matrix_classify`, `WR_flake_detector_scores`): they take and return JSON values, so their results work with `WR_capture`, `WR_if` and `WR_assert_var`.
+
+```python
+[
+    ["WR_to_url", {"url": "${base}/checkout"}],
+    ["WR_sri_verify_assert_all_ok"],                                   # reads the current page
+    ["WR_capture", {"name": "leaks", "action": ["WR_token_leak_detector_scan_page"]}],
+    ["WR_assert_var", {"var": "leaks", "op": "eq", "value": []}],
+    ["WR_wcag22_touch_target_audit_page"],
+    ["WR_download_verify_assert", {"path": "downloads/invoice.pdf", "checks": {"min_size_bytes": 1024}}],
+]
+```
+
+- A library's commands usually come in three kinds: one that returns findings from data you pass, one with `_page` in its name (or a fallback when the data argument is omitted) that reads the page in the current Selenium browser, and one with `assert` in its name that fails the action when the check fails.
+- `python -m je_web_runner --list-commands` prints every name; `docs/reference/command_reference.md` has each command's arguments and description, and the language server and `--lint` check a file against them.
+- Libraries that work only with caller-supplied Python callables or live objects (a browser pool, a fan-out of functions, a delta-debugging runner …) have no command; `je_web_runner/utils/executor/_adapter_commands.py` lists them with the reason.
+- Commands that contact a host named by an argument (`WR_tls_cipher_audit_handshake`, `WR_graphql_execute`, `WR_otp_interceptor_wait` …) or start a local process are refused by the MCP run tools unless `WEBRUNNER_MCP_ALLOW_UNSAFE_COMMANDS=1`.
+
 ### Top-level shapes
 
 ```python
@@ -572,7 +709,36 @@ Negative or non-numeric `seconds` raise `ValueError`. For pacing inside JavaScri
 }
 ```
 
-`meta.tags` and `meta.depends_on` are picked up by the CLI for filtering and topological execution.
+`meta.tags` and `meta.depends_on` are picked up by the CLI for filtering and topological execution. The executor reads the rest of `meta`:
+
+```json
+{
+  "meta": {
+    "tags": ["checkout"],
+    "vars": {"base": "${ENV.BASE_URL}", "user": "alice"},
+    "setup": [["WR_new_driver", {"webdriver_name": "chrome"}]],
+    "teardown": [["WR_quit_all"]],
+    "retries": 1,
+    "fail_fast": true
+  },
+  "webdriver_wrapper": [
+    ["WR_call_file", {"path": "login.json", "params": {"user": "${user}"}}],
+    ["WR_to_url", {"url": "${base}/cart"}]
+  ]
+}
+```
+
+| Key | Effect |
+|---|---|
+| `setup` | Actions run before the file's own. |
+| `teardown` | Actions run after them, also when an earlier action failed and under fail-fast. |
+| `vars` | Default variables: each is set unless a variable of that name already exists. |
+| `skip` | A reason, as text. The file's actions, `setup` and `teardown` do not run; the reason is recorded. |
+| `retries`, `retry_backoff` | Extra attempts for each action of this file, and the seconds between them; the previous retry policy is restored afterwards. |
+| `fail_fast` | `true` or `false` for this file, whatever the executor's setting. |
+| `dataset` | A `.csv` or `.json` file next to the action file, or the rows themselves (a list of objects). The file's actions run once per row and read the row as `${ROW.column}` and its position as `${ROW_INDEX}`; `setup` and `teardown` run once, around all rows. |
+
+**Fail-fast.** By default a failed action is recorded and the next one runs. `executor.set_fail_fast(True)`, `["WR_set_fail_fast"]` (from the next list on) or `meta.fail_fast` changes that: after the first failed action the remaining ones are recorded as skipped and not run, except `teardown`. It applies to the actions of a list or file, not to a single `execute_one` call.
 
 ### Adding custom commands
 
@@ -611,7 +777,7 @@ With a driver started with `enable_bidi=True` (Chrome or Firefox) the Selenium b
 
 ### Playwright
 
-The Playwright backend covers most everyday operations of the Selenium wrapper under `WR_pw_*`, but it is not a one-to-one copy. The comparison table in `docs/source/Eng/doc/backends/backends_doc.rst` lists the equivalent commands and how they differ (for example, timeouts in milliseconds instead of seconds, tabs switched by index only), what cannot exist on the other backend (Internet Explorer, Selenium Grid, Appium and OS window geometry on Selenium only; WebKit, the trace viewer and automatic actionability waits on Playwright only), and what is not on the other backend yet.
+The Playwright backend covers most everyday operations of the Selenium wrapper under `WR_pw_*`, but it is not a one-to-one copy. The comparison table in `docs/source/Eng/doc/backends/backends_doc.rst` lists the equivalent commands and how they differ (for example, timeouts in milliseconds instead of seconds, tabs switched by index only), what cannot exist on the other backend (Internet Explorer, Selenium Grid, Appium and OS window geometry on Selenium only; WebKit, the trace viewer and automatic actionability waits on Playwright only).
 
 The page-level shortcuts pass extra Playwright options through (`button`, `modifiers`, `timeout`, `force`, `wait_until` …), page-level actions are added to the test record like Selenium steps, and pages the site opens itself (popups, `window.open`) are tracked so `WR_pw_switch_to_page` can reach them. The commands:
 
@@ -789,7 +955,7 @@ The `WR_apw_*` commands act in the file's own context: `WR_apw_goto`, `WR_apw_cl
 
 ## Quality & Security
 
-- **Action linter** — `WR_lint_action` / `WR_lint_action_file` flag legacy command names, hard-coded URLs, dangerous scripts, missing tags, duplicate consecutive actions.
+- **Action linter** — `WR_lint_action` / `WR_lint_action_file` flag legacy command names, hard-coded URLs, dangerous scripts, missing tags, duplicate consecutive actions, commands that are not registered, a keyword a command does not take (usually a typo) or a required argument that is missing, checked against the command's own signature, a block argument that is not a list of actions, a `WR_while` without `max_iterations`, and (as information) a `${name}` no action of the file sets. Actions inside blocks and in `meta.setup` / `meta.teardown` are checked like top-level ones, and `--validate` checks their shape too.
 - **Migration helper** — `python -m je_web_runner --migrate ./actions` rewrites the eleven legacy aliases to their preferred names (`--migrate-dry-run` reports without writing).
 - **Hard-coded secrets scanner** — `WR_scan_secrets_file` / `WR_assert_no_secrets` catch AWS / GitHub / Slack / JWT / Google / private-key strings before they land in commits.
 - **Security headers audit** — `WR_audit_security_headers_url` checks HSTS / CSP / X-Frame-Options / X-Content-Type-Options / Referrer-Policy / Permissions-Policy.
@@ -871,10 +1037,10 @@ WebRunner ships a [Model Context Protocol](https://modelcontextprotocol.io/) ser
 python -m je_web_runner.mcp_server
 ```
 
-The default tool list (28 tools) exposes:
+The default tool list (31 tools) exposes:
 
 Live browser execution:
-- `webrunner_run_actions` — execute any `WR_*` action list. Covers all 547 `WR_*` commands, including the advanced WebDriverWrapper additions: `WR_attach_to_existing_browser`, `WR_execute_cdp_cmd`, `WR_set_timezone` / `_locale` / `_device_metrics` / `_user_agent` / `_extra_http_headers` / `_geolocation` / `_network_conditions`, `WR_block_urls` / `_set_cache_disabled` / `_set_download_directory`, `WR_save_cookies` / `_load_cookies` / `_clear_origin_storage`, `WR_save_full_page_screenshot` / `_print_page`, `WR_reload(ignore_cache=True)`, `WR_bring_to_front`, `WR_switch_to_window_by_url|title`, `WR_new_window` / `_close_window`, page metadata getters, Fetch interception primitives, `WR_add_script_to_evaluate_on_new_document`, …
+- `webrunner_run_actions` — execute any `WR_*` action list. Covers all 1203 `WR_*` commands, including the advanced WebDriverWrapper additions: `WR_attach_to_existing_browser`, `WR_execute_cdp_cmd`, `WR_set_timezone` / `_locale` / `_device_metrics` / `_user_agent` / `_extra_http_headers` / `_geolocation` / `_network_conditions`, `WR_block_urls` / `_set_cache_disabled` / `_set_download_directory`, `WR_save_cookies` / `_load_cookies` / `_clear_origin_storage`, `WR_save_full_page_screenshot` / `_print_page`, `WR_reload(ignore_cache=True)`, `WR_bring_to_front`, `WR_switch_to_window_by_url|title`, `WR_new_window` / `_close_window`, page metadata getters, Fetch interception primitives, `WR_add_script_to_evaluate_on_new_document`, …
 - `webrunner_run_action_files` — batch-run JSON files on disk
 - `webrunner_list_commands` — discover the full `WR_*` surface
 
@@ -882,6 +1048,7 @@ Additional tools:
 
 Action JSON authoring & linting:
 - `webrunner_lint_action`, `webrunner_score_action_locators`, `webrunner_locator_strength`
+- `webrunner_validate_action` (structure of a list or a `{meta, webdriver_wrapper}` document), `webrunner_lint_action_file` (lints a file on disk, so documents with `meta` are covered; fenced by `WEBRUNNER_MCP_ROOT`)
 - `webrunner_format_actions`, `webrunner_parse_markdown`, `webrunner_render_template`
 - `webrunner_translate_actions_to_playwright`, `webrunner_translate_python_to_playwright`
 
@@ -925,14 +1092,20 @@ serve_stdio(server=server)
 
 The server speaks both MCP eras, decided per request:
 
-- `2026-07-28` (stateless): a request whose `params._meta` names `io.modelcontextprotocol/protocolVersion` (and carries `io.modelcontextprotocol/clientCapabilities`) is served on its own, with no `initialize`. Methods: `server/discover` (supported versions, capabilities, `instructions`), `tools/list`, `tools/call`. Results carry `resultType`, the server's identity in `_meta`, and `ttlMs` / `cacheScope` where cacheable; another version in `_meta` gets error `-32022` listing the supported ones.
+- `2026-07-28` (stateless): a request whose `params._meta` names `io.modelcontextprotocol/protocolVersion` (and carries `io.modelcontextprotocol/clientCapabilities`) is served on its own, with no `initialize`. Methods: `server/discover` (supported versions, capabilities, `instructions`), `tools/list`, `tools/call`, `resources/list`, `resources/templates/list`, `resources/read`, `prompts/list`, `prompts/get`. Results carry `resultType`, the server's identity in `_meta`, and `ttlMs` / `cacheScope` where cacheable; another version in `_meta` gets error `-32022` listing the supported ones.
 - `2025-11-25`, `2025-06-18`, `2025-03-26` and `2024-11-05` (handshake): `initialize` answers with the client's version when it is one of these, otherwise with `2025-11-25`, and also returns the package version and short `instructions` for the model. Methods: `initialize`, `notifications/initialized`, `tools/list`, `tools/call`, `ping`.
 
 - stdio is UTF-8 with `\n` line ends whatever the console code page. Anything else the process writes to stdout (`print`, child processes) goes to stderr, so only protocol messages reach the client.
 - A tool that fails returns a result with `isError: true` and the error text, so the client can correct its call. `webrunner_run_actions` and `webrunner_run_action_files` also set `isError` when an action failed, and list the failed record keys under `failed`.
 - An unknown tool or non-object `arguments` is a JSON-RPC `-32602` error. Notifications are never answered, and batch requests are rejected with `-32600`.
-- The run tools refuse `WR_add_package_to_executor`, `WR_add_package_to_callback_executor`, `WR_set_allow_arbitrary_script` and the `WR_ac_*` commands that drive or read the desktop (all but `WR_ac_available` and `WR_ac_list_commands`), including inside nested action lists: a model must not load `os`, re-open a script gate the operator closed, or reach the desktop through AutoControl. `WEBRUNNER_MCP_ALLOW_UNSAFE_COMMANDS=1` lifts this. When `WEBRUNNER_MCP_ROOT` is set, `webrunner_run_action_files` and `webrunner_compute_trend` only read files inside that directory.
+- The run tools refuse `WR_add_package_to_executor`, `WR_add_package_to_callback_executor`, `WR_set_allow_arbitrary_script` and the `WR_ac_*` commands that drive or read the desktop (all but `WR_ac_available` and `WR_ac_list_commands`), including inside nested action lists: a model must not load `os`, re-open a script gate the operator closed, or reach the desktop through AutoControl. `WEBRUNNER_MCP_ALLOW_UNSAFE_COMMANDS=1` lifts this. When `WEBRUNNER_MCP_ROOT` is set, `webrunner_run_action_files`, `webrunner_compute_trend` and `webrunner_lint_action_file` only read files inside that directory, and an action list run through `webrunner_run_actions` or `webrunner_run_action_files` cannot write a file outside it (reports, exports, screenshots: anything Python opens for writing; the system temporary directory stays writable). It is a fence for file arguments, not a sandbox: what the browser itself downloads or what Playwright's driver process writes is outside it.
 - Every tool has a `title` and `annotations`: the offline tools and `webrunner_list_commands` are `readOnlyHint: true`, the two run tools `destructiveHint: true` and `openWorldHint: true`. Input schemas describe each argument and reject unknown ones; arguments that do not match come back as an `isError` result naming the problem. A result that is a JSON object is also sent as `structuredContent`, and the two run tools declare an `outputSchema`.
+
+Besides tools the server offers **resources** and **prompts**, in every protocol version it speaks:
+
+- Resources: `webrunner://commands` (the command reference), `webrunner://schema/action` (the JSON schema of action files), `webrunner://guide/action-language` (how to write action files: shapes, variables, control flow, `WR_call_file`, `meta`, datasets, locator files) and the template `webrunner://commands/{name}` (one command's signature and docstring, with a note when the MCP policy refuses it). Content is built when it is read.
+- Prompts: `write_action_file` (`goal`, optional `start_url`), `fix_failing_action_file` (`action_json`, `failure_text`) and `explain_action_file` (`action_json`). Arguments are inserted as delimited data, never as instructions.
+- `resources/subscribe` and `completion/complete` are not served.
 
 ## Action JSON LSP
 
@@ -942,7 +1115,88 @@ A standard Language Server Protocol implementation for action JSON files:
 python -m je_web_runner.action_lsp
 ```
 
-`textDocument/completion` returns every registered `WR_*` command; `textDocument/publishDiagnostics` runs the action linter on `didOpen` / `didChange`. Pair with VS Code's *Configure JSON Language Servers* or the JetBrains LSP plugin.
+Also installed as the console script `webrunner-lsp`. It offers:
+
+- **Completion** that depends on the cursor: command names in the first element of an action, the command's parameter names in its arguments object, variable names after `${`.
+- **Hover** on a command name: its signature and docstring.
+- **Diagnostics** from the action linter on `didOpen` / `didChange`, each on the line of the action or argument it is about (nested actions included), with the rule as its `code`; cleared on `didClose`.
+- **Quick fix** for a legacy command name that has one modern alias.
+- **Format Document** for list-form action files (the formatter's canonical layout).
+
+Messages are framed in UTF-8 bytes whatever the console's encoding is. A document is a list of actions or an object whose `webdriver_wrapper` holds one. Pair with VS Code's *Configure JSON Language Servers* or the JetBrains LSP plugin.
+
+## Running in CI, with pytest, and with plugins
+
+### pytest plugin
+
+Installing WebRunner registers a pytest plugin that turns action files into tests. It does nothing until a project opts in:
+
+```toml
+[tool.pytest.ini_options]
+webrunner_action_paths = ["actions"]
+```
+
+or `pytest --webrunner-actions actions`. Then every action document below those paths is one test (`actions/login.json::login`):
+
+- The file runs through the executor, so `meta` (setup, teardown, vars, dataset, retries, fail_fast) applies and `WR_call_file` resolves from the file. Each test has its own variables.
+- The test fails when an action failed; the report lists the failed actions and their errors.
+- `meta.skip` skips the test with that reason. `meta.tags` become markers (`-m smoke`; characters other than letters, digits and `_` become `_`), and every action file has the marker `webrunner`.
+- `--webrunner-fail-fast` stops each file at its first failed action.
+- Datasets, locator files and other JSON that is not an action document are ignored. A file that exists only to be called with `WR_call_file` is a test too if it sits under an opted-in path: keep such files elsewhere or give them `meta.skip`.
+
+Without the opt-in the plugin collects nothing and does not import WebRunner, so it costs other projects' pytest runs nothing.
+
+### GitHub Action
+
+The repository root is a composite action that installs WebRunner and runs a directory of action files:
+
+```yaml
+- uses: actions/checkout@<commit sha>
+- uses: Integration-Automation/WebRunner@<commit sha>
+  with:
+    actions-dir: actions
+    report: reports/run          # optional; uploads reports/run* as an artifact
+    report-format: json,junit    # optional
+    shard: 1/4                   # optional
+    parallel: 2                  # optional
+    parallel-mode: process       # optional
+    tag: smoke                   # optional
+    fail-fast: "true"            # optional
+    channel: dev                 # optional: je_web_runner_dev instead of je_web_runner
+    extra-args: --env staging --var base=https://staging.example
+```
+
+Outputs are `exit-code` and `artifact-name`. It runs on Linux and Windows runners with the browser the runner already has; action files start it headless (`["WR_set_driver", {"webdriver_name": "chrome", "options": ["--headless=new"]}]`). `examples/ci/webrunner-shards.yml` shows a sharded matrix whose last job merges the shard reports with `--merge-reports`.
+
+### Runner image
+
+`docker/Runner.Containerfile` builds an image with Chromium, its driver and the `webrunner` entry point:
+
+```bash
+docker build -f docker/Runner.Containerfile -t webrunner-runner docker
+docker run --rm --shm-size=1g -v "$PWD:/work" webrunner-runner -d actions --report reports/run
+```
+
+- The container runs as uid 65532 in `/work`; mount your action files there and make it writable (on Linux add `--user "$(id -u):$(id -g)"` if needed).
+- In the image, start the browser with `"install_driver": false` and the options `--headless=new`, `--no-sandbox`, `--disable-dev-shm-usage`.
+- `--build-arg WEBRUNNER_PACKAGE=je_web_runner==<version>` (or `je_web_runner_dev`) picks the package; `--build-context wheels=dist --build-arg WEBRUNNER_PACKAGE=/wheels/<wheel>` installs a local wheel. BuildKit is required.
+- The project does not publish this image. `k8s_runner.RUNNER_IMAGE` (`ghcr.io/integration-automation/webrunner-runner:latest`, the default image of `ShardJobConfig`) is only a name: build and push the image under it, or pass your own `image`. The workflow `.github/workflows/runner_distribution.yml` builds the image, runs `examples/ci/image/smoke.json` in it and runs the composite action on Linux and Windows runners whenever these files change.
+
+### Command plugins
+
+An installed distribution can add `WR_*` commands through the entry-point group `je_web_runner.commands`:
+
+```toml
+# the plugin's pyproject.toml
+[project.entry-points."je_web_runner.commands"]
+my_checks = "my_package.webrunner_commands:COMMANDS"   # {"WR_my_check": function, ...}
+```
+
+Nothing is loaded because it is installed. The operator names the plugins: `--plugin my_checks` (repeatable), `plugins = ["my_checks"]` in the project configuration, or `load_command_plugins(["my_checks"])` from Python; `--list-plugins` prints what is installed. A plugin whose command name is already taken, or is not `WR_*`, is refused, and no action command can load a plugin.
+
+### Stepping through a file
+
+`--step` pauses before every top-level action and at every `WR_breakpoint`: `n` (or Enter) runs the action, `c` continues to the next breakpoint, `v` shows the variables, `q` stops and records the rest as not run. Actions inside a block run with their block. Without `--step` a `WR_breakpoint` does nothing, so one left in a file cannot hang an unattended run. `--step` is for sequential runs only.
 
 ## More Capabilities
 
@@ -952,7 +1206,7 @@ Smaller modules, grouped by what they help with. The larger areas have their own
 ### CLI & orchestration polish
 
 - **Regex test selector** — `test_filter.name_filter.filter_paths(paths, include=["smoke.*"], exclude=["slow"])` keeps only matching candidate paths; orthogonal to the existing tag filter.
-- **Process supervisor** — `process_supervisor.ProcessSupervisor().kill_orphans()` walks the OS process table for `chromedriver` / `geckodriver` / `msedgedriver` and kills stragglers (skips `os.getpid()` automatically). `with_watchdog(callable, timeout_seconds=300)` wraps a long callable with a hard wall-clock raise.
+- **Process supervisor** — `process_supervisor.ProcessSupervisor().kill_orphans()` walks the OS process table for `chromedriver` / `geckodriver` / `msedgedriver` and kills every one it finds by name (it cannot tell an orphan from a driver in use; pass `protected_pids` for the ones to keep; `os.getpid()` is skipped automatically). `with_watchdog(callable, timeout_seconds=300)` wraps a long callable with a hard wall-clock raise.
 - **Pipeline DSL** — `pipeline.load_pipeline({"stages": [...]})` + `run_pipeline(pipeline, runner)` execute multi-stage gates: `continue_on_failure=True` makes a stage non-blocking (linters / scanners), otherwise downstream stages skip.
 
 ### Frontend / mobile / coverage
@@ -983,7 +1237,7 @@ Smaller modules, grouped by what they help with. The larger areas have their own
 ### Authoring / formatting
 
 - **Action JSON formatter** — `action_formatter.format_actions(actions)` writes a canonical multi-line array with kwargs in a stable preferred-then-alphabetical order; `format_file(path)` reformats in place and reports `(text, changed)`.
-- **Markdown → action JSON** — `md_authoring.parse_markdown(text)` understands `- open <url>`, `- click #id`, `- type "x" into <selector>`, `- wait 3s`, `- assert title "..."`, `- press Enter`, `- screenshot`, `- run template <name>`, `- quit`. Lines that don't match are preserved as `WR__note` so the round-trip is loss-less.
+- **Markdown → action JSON** — `md_authoring.parse_markdown(text)` understands `- open <url>`, `- click #id`, `- type "x" into <selector>`, `- wait 3s`, `- assert title "..."`, `- press Enter`, `- screenshot`, `- run template <name>`, `- quit`. Lines that don't match are preserved as `WR_note` so the round-trip is loss-less. Every command it emits is registered, so the result runs as it is: `WR_assert_title`, `WR_press_keys`, `WR_render_template` (fills an action template and runs it) and `WR_note` can be written in any action file, and so can `WR_dismiss_cookie_consent`, which the `accept_cookies` template uses.
 
 ### Triage / production observability
 
@@ -1001,6 +1255,8 @@ Smaller modules, grouped by what they help with. The larger areas have their own
 - **Workspace bootstrapper** — `bootstrapper.init_workspace("my-tests")` drops `actions/sample.json`, `.webrunner/ledger.json`, pinned-driver template, JSON schema, pre-commit hook, and a starter GitHub Actions workflow.
 - **Driver pinner** — `driver_pin.install_for_browser(".webrunner/drivers.json", "firefox")` reads a JSON pin file (`name` / `version` / `url` / `archive_format` / `binary_inside`), downloads + extracts once, then serves from cache. Bypasses the GitHub API rate limit that webdriver-manager hits in CI.
 - **Selenium → Playwright translator** — `sel_to_pw.translate_python_source(text)` rewrites `driver.find_element(By.ID, "x")` → `page.locator("#x")` and similar; `translate_action_list(actions)` rewrites `WR_*` action JSON to its `WR_pw_*` equivalent (drops `WR_implicitly_wait` since Playwright auto-waits).
+- **One action file, either backend** — `--backend playwright` (or `selenium`; `backend = "playwright"` in the project configuration; `executor.set_backend(...)` from Python) translates every action file before it runs, including the files it calls with `WR_call_file`, the actions inside blocks and `meta.setup` / `meta.teardown`. The translation is strict: arguments are converted (seconds to milliseconds, `by` + value to a selector, `WR_execute_script` bodies wrapped so `arguments[i]` still works), commands that drive neither browser pass through, and a file holding a command with no faithful equivalent (window maximize, alerts, `WR_implicitly_wait`, Appium, a remote Grid …) is refused as a whole with every such command, its place and the reason listed; nothing is dropped silently. The same translation is `sel_to_pw.translate_for_backend(actions, backend)` in Python, the command `WR_sel_to_pw_translate_for_backend` and the MCP tool `webrunner_translate_backend`. Two things to know: `WR_new_driver` becomes a headed Playwright browser unless `--headless` is among its options, and a translated raw-selector lookup stores its locator under the reserved name `sel_to_pw.selector`.
+- **Library commands on either backend** — the commands that read or change the page for a `utils` library (audits, `_install` / `_harvest` pairs, budgets, mocks: several hundred) are not tied to a backend. They use the browser that is open, and with both open they follow `--backend`. A command that needs something only Selenium has (window handles, the browser log, BiDi) fails on Playwright with a message that names what is missing.
 
 ### Test authoring
 
@@ -1718,6 +1974,8 @@ recorder_save_recording(
 
 The recorder injects a static JS listener (no CDP, no eval), so it works on Chrome / Firefox / Edge alike. **Sensitive fields are masked by default** — `type=password`, names matching `password / card_number / cvv / ssn / secret / token / api_key / otp / passcode`, and 13–19-digit numeric values are replaced with `***MASKED***`.
 
+It records clicks, typed values, `<select>` choices, checkbox and radio changes, presses of named keys (Enter, Escape, Tab, arrows …) and the page it started on plus later address changes that a click or Enter did not cause. The output uses the current command names (`WR_save_test_object`, `WR_find_recorded_element`, `WR_element_click`, `WR_element_input`, `WR_element_select_by_value`, `WR_element_check`, `WR_press_keys`, `WR_to_url`), and `recorder_save_recording(..., backend="playwright")` writes `WR_pw_*` commands instead; `WR_pw_recorder_save` does that by default. Passwords in URLs, sensitive query parameters and typed characters other than named keys are masked too. The buffer lives in the page: after a navigation to a new document, pull the events and start the recorder again. **Alt+click** an element to record an assertion instead of a click: the text it shows is recorded and replayed as `WR_element_assert` (`WR_pw_element_assert` on Playwright), and the click does not reach the page.
+
 ## CI / Integrations
 
 ```python
@@ -1733,7 +1991,7 @@ For GitHub Actions inline annotations, run `emit_from_junit_xml("run_junit.xml")
 
 `docker/docker-compose.yml` ships a Selenium Grid 4 stack (hub + Chrome + Firefox nodes); `docker/.env.example` exposes the version pin and concurrency settings.
 
-The IDE config examples under [`docs/ide/`](docs/ide/) wire VS Code and JetBrains to the action JSON schema produced by `WR_export_action_schema`.
+The IDE config examples under [`docs/ide/`](docs/ide/) wire VS Code and JetBrains to the action JSON schema produced by `WR_export_action_schema`; [`docs/ide/action-lsp.md`](docs/ide/action-lsp.md) shows how to attach the action JSON language server to an editor. The schema checks more than the command name: for an action written as `["WR_x", {...}]` it knows the argument names the command takes, which are required, and loose types, so an editor flags a misspelt or missing argument as you type. A `${placeholder}` is accepted for any argument.
 
 ## Desktop control (AutoControl)
 
@@ -1838,12 +2096,55 @@ python -m je_web_runner -d ./actions --ledger ledger.json
 python -m je_web_runner -d ./actions --rerun-failed ledger.json
 python -m je_web_runner -d ./actions --shard 1/4
 python -m je_web_runner -d ./actions --watch ./actions
-python -m je_web_runner --report run                          # JSON + HTML + XML + JUnit
+python -m je_web_runner -d ./actions --report run             # JSON + HTML + XML + JUnit; recording is turned on for the run
 python -m je_web_runner --validate ./action_smoke.json
 python -m je_web_runner --migrate ./actions --migrate-dry-run
 python -m je_web_runner -d ./actions --affected-by locator:login_button --affected-by url:/checkout
 python -m je_web_runner -d ./actions --changed-since origin/main --impact-cache .webrunner_impact_cache.json
+python -m je_web_runner -d ./actions --var base=https://staging.example --var retries=3   # ${base}, ${retries}
+python -m je_web_runner -d ./actions --env staging --env-dir ./config                     # .env.staging for ${ENV.KEY}
+python -m je_web_runner -d ./actions --dataset users.csv     # every file runs once per row, reading ${ROW.column}
+python -m je_web_runner -d ./actions --fail-fast             # stop a file, and the directory, at the first failure
+python -m je_web_runner -d ./actions --failure-bundle ./bundles  # a zip per failed action: action, error, screenshot, page HTML
+python -m je_web_runner -d ./actions --isolate-files          # each file gets its own variables and saved locators
+python -m je_web_runner -d ./actions --backend playwright    # run Selenium-command files on Playwright (or the reverse)
+python -m je_web_runner -e ./actions/login.json --step       # pause before each action: n run it, c continue, v variables, q stop
+python -m je_web_runner -d ./actions --plugin my_checks      # commands from an installed plugin; --list-plugins shows the names
+python -m je_web_runner --lint ./actions                     # a warning exits 1
+python -m je_web_runner --list-commands
+python -m je_web_runner -d ./actions --report run --report-format junit,json   # only these; also allure, interactive
+python -m je_web_runner --merge-reports all shard1 shard2 shard3                # one report from the shards' reports
+python -m je_web_runner --format ./actions                   # canonical layout; --format-check only reports and exits 1
+python -m je_web_runner --export-schema schema.json --export-command-reference commands.md   # for editors and docs
+python -m je_web_runner --init ./my_project                  # starter workspace; existing files are kept
+python -m je_web_runner -d ./actions --config ci.toml        # or --no-config
 ```
+
+**Project configuration.** Defaults for a run can live in `webrunner.toml`, or in the `[tool.webrunner]` table of `pyproject.toml`, in the working directory. A flag wins over the file, the file over the built-in default; without a file nothing changes. `--config FILE` names another file and `--no-config` reads none.
+
+```toml
+# webrunner.toml (in pyproject.toml the same keys go under [tool.webrunner])
+env = "staging"                 # load .env.staging before the run
+fail_fast = true
+retries = 1
+retry_backoff = 0.5
+failure_screenshot_dir = "artifacts/failures"
+failure_bundle_dir = "artifacts/bundles"
+isolate_files = true
+report = "reports/run"
+ledger = ".webrunner/ledger.json"
+parallel = 4
+parallel_mode = "process"
+exclude_tag = ["sub-flow"]
+
+[vars]
+base = "${ENV.BASE_URL}"
+user = "alice"
+```
+
+`vars` become variables (`--var` wins for the same name); `tag` and `exclude_tag` are lists. An unknown key or a value of the wrong type stops the run before anything executes. In `--parallel-mode process` every worker gets the same variables, `.env` file, fail-fast and retry settings.
+
+Three more console scripts start the servers that have their own module: `webrunner-mcp` (`python -m je_web_runner.mcp_server`), `webrunner-lsp` (`python -m je_web_runner.action_lsp`) and `webrunner-issue-worker` (`python -m je_web_runner.issue_worker`).
 
 Installing the package also installs two console scripts, `webrunner` and `web_runner`, with the same flags, output and exit codes as `python -m je_web_runner` (`webrunner -e actions.json`, `pipx run --spec je_web_runner webrunner -d ./actions`).
 

@@ -134,36 +134,8 @@ def _is_session_critical(rel_path: str) -> bool:
     return normalised in SESSION_CRITICAL_PATHS
 
 
-def snapshot_chrome_profile(  # NOSONAR S3776 — cohesive logic; planned refactor in follow-up
-    profile_dir: Path,
-    snapshot_dir: Path,
-    *,
-    full_copy: bool = False,
-) -> Path:
-    """
-    把 profile 複製到 snapshot_dir，跳過 cache / lock。
-    Copy the profile into a disposable snapshot directory, skipping cache
-    folders and singleton locks. ``full_copy=True`` copies everything except
-    the lock files (useful for migrations where you want extensions too).
-
-    Returns the snapshot path. Per-file copy errors are swallowed and
-    logged — partial snapshots are still usable since session-critical
-    files are independent of cache files.
-    """
-    profile_dir = Path(profile_dir)
-    snapshot_dir = Path(snapshot_dir)
-    if not profile_dir.exists():
-        raise ChromeProfileError(f"profile dir does not exist: {profile_dir}")
-
-    if snapshot_dir.exists():
-        try:
-            shutil.rmtree(snapshot_dir)
-        except OSError as error:
-            raise ChromeProfileError(
-                f"cannot clear previous snapshot at {snapshot_dir}: {error!r}"
-            ) from error
-    snapshot_dir.mkdir(parents=True, exist_ok=True)
-
+def _copy_profile_files(profile_dir: Path, snapshot_dir: Path, full_copy: bool) -> tuple[int, list[str]]:
+    """Copy the profile tree into ``snapshot_dir``; the copied-file count and the files that could not be copied."""
     copied = 0
     skipped: list[str] = []
     profile_root_str = str(profile_dir)
@@ -183,6 +155,55 @@ def snapshot_chrome_profile(  # NOSONAR S3776 — cohesive logic; planned refact
                 copied += 1
             except OSError as error:  # shutil.Error is a subclass of OSError
                 skipped.append(f"{rel_root}/{fname}: {error!r}")
+    return copied, skipped
+
+
+def _refuse_overlapping_snapshot(profile_dir: Path, snapshot_dir: Path) -> None:
+    """Raise when clearing ``snapshot_dir`` would delete the profile, or the copy would land inside it."""
+    profile = profile_dir.resolve()
+    snapshot = snapshot_dir.resolve()
+    if snapshot == profile or snapshot in profile.parents or profile in snapshot.parents:
+        raise ChromeProfileError(
+            f"snapshot dir {snapshot_dir} overlaps the profile {profile_dir}; "
+            "the snapshot must be a separate directory"
+        )
+
+
+def snapshot_chrome_profile(  # NOSONAR S3776 — cohesive logic; planned refactor in follow-up
+    profile_dir: Path,
+    snapshot_dir: Path,
+    *,
+    full_copy: bool = False,
+) -> Path:
+    """
+    把 profile 複製到 snapshot_dir，跳過 cache / lock。
+    Copy the profile into a disposable snapshot directory, skipping cache
+    folders and singleton locks. ``full_copy=True`` copies everything except
+    the lock files (useful for migrations where you want extensions too).
+
+    Returns the snapshot path. Per-file copy errors are swallowed and
+    logged — partial snapshots are still usable since session-critical
+    files are independent of cache files.
+
+    An existing ``snapshot_dir`` is deleted first, so it must be a directory of
+    its own: one that is the profile, holds it or lies inside it is refused.
+    """
+    profile_dir = Path(profile_dir)
+    snapshot_dir = Path(snapshot_dir)
+    if not profile_dir.exists():
+        raise ChromeProfileError(f"profile dir does not exist: {profile_dir}")
+    _refuse_overlapping_snapshot(profile_dir, snapshot_dir)
+
+    if snapshot_dir.exists():
+        try:
+            shutil.rmtree(snapshot_dir)
+        except OSError as error:
+            raise ChromeProfileError(
+                f"cannot clear previous snapshot at {snapshot_dir}: {error!r}"
+            ) from error
+    snapshot_dir.mkdir(parents=True, exist_ok=True)
+
+    copied, skipped = _copy_profile_files(profile_dir, snapshot_dir, full_copy)
     web_runner_logger.info(
         f"snapshot_chrome_profile: copied={copied} skipped={len(skipped)} → {snapshot_dir}"
     )
@@ -292,7 +313,7 @@ def build_stealth_chrome_driver(
         run_dir = profile_dir
 
     opts = build_chrome_options(run_dir, flags=flags)
-    service_kwargs = {}
+    service_kwargs: dict[str, Any] = {}
     if chromedriver_log is not None:
         # Selenium 4.x maps a string ``log_output`` to chromedriver's
         # ``--log-path``; the old ``log_path`` kwarg is swallowed by the
@@ -300,8 +321,10 @@ def build_stealth_chrome_driver(
         service_kwargs["log_output"] = str(chromedriver_log)
     try:
         service = ChromeService(**service_kwargs)
-        driver = webdriver.Chrome(service=service, options=opts)
-    except Exception as first_err:
+        driver = webdriver.Chrome(  # pylint: disable=not-callable  # Selenium loads the class lazily
+            service=service, options=opts,
+        )
+    except Exception as first_err:  # pylint: disable=broad-exception-caught  # re-raised, or logged and retried once
         if not retry_once:
             raise ChromeProfileError(
                 f"chrome spawn failed: {first_err!r}"
@@ -309,7 +332,7 @@ def build_stealth_chrome_driver(
         web_runner_logger.warning(
             f"first chrome spawn failed: {first_err!r}; rebuilding snapshot and retrying"
         )
-        if snapshot_path is not None:
+        if snapshot_dir is not None:
             snapshot_path = snapshot_chrome_profile(profile_dir, Path(snapshot_dir))
             cleanup_chrome_locks(snapshot_path)
             run_dir = snapshot_path
@@ -317,7 +340,9 @@ def build_stealth_chrome_driver(
         time.sleep(1.5)
         try:
             service = ChromeService(**service_kwargs)
-            driver = webdriver.Chrome(service=service, options=opts)
+            driver = webdriver.Chrome(  # pylint: disable=not-callable  # Selenium loads the class lazily
+                service=service, options=opts,
+            )
         except Exception as second_err:
             raise ChromeProfileError(
                 f"chrome spawn failed twice: {second_err!r}"
@@ -358,7 +383,7 @@ def chrome_profile_session(
     finally:
         try:
             driver.quit()
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # quitting is best effort and logged
             web_runner_logger.warning(f"driver.quit failed: {error!r}")
         if sync_back and snapshot_path is not None:
             try:
@@ -414,6 +439,23 @@ def build_playwright_persistent_context(
 
 # ----- optional Windows-only window minimise hook --------------------------
 
+def _chrome_pids_of_profile(psutil: Any, profile_dir: Path) -> set[int]:
+    """The pids of the chrome.exe processes whose command line names ``profile_dir``."""
+    profile_marker = str(Path(profile_dir)).replace("\\", "/").lower()
+    target_pids: set[int] = set()
+    for proc in psutil.process_iter(["pid", "name", "cmdline"]):
+        try:
+            name = (proc.info.get("name") or "").lower()
+            if name != "chrome.exe":
+                continue
+            cmdline = " ".join(proc.info.get("cmdline") or []).replace("\\", "/").lower()
+            if profile_marker in cmdline:
+                target_pids.add(proc.info["pid"])
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            continue
+    return target_pids
+
+
 def minimise_chrome_windows(profile_dir: Path) -> int:
     """
     Win32 路徑 minimise 所有跑這個 profile 的 chrome.exe 視窗。
@@ -435,30 +477,18 @@ def minimise_chrome_windows(profile_dir: Path) -> int:
         )
         return 0
 
-    profile_marker = str(Path(profile_dir)).replace("\\", "/").lower()
-    target_pids = set()
-    for proc in psutil.process_iter(["pid", "name", "cmdline"]):
-        try:
-            name = (proc.info.get("name") or "").lower()
-            if name != "chrome.exe":
-                continue
-            cmdline = " ".join(proc.info.get("cmdline") or []).replace("\\", "/").lower()
-            if profile_marker in cmdline:
-                target_pids.add(proc.info["pid"])
-        except (psutil.NoSuchProcess, psutil.AccessDenied):
-            continue
-
+    target_pids = _chrome_pids_of_profile(psutil, profile_dir)
     hidden = 0
 
     def _maybe_minimise(hwnd, _arg):
         nonlocal hidden
-        if not win32gui.IsWindowVisible(hwnd):
+        if not win32gui.IsWindowVisible(hwnd):  # pylint: disable=c-extension-no-member  # C extension
             return
-        _, pid = win32process.GetWindowThreadProcessId(hwnd)
+        _, pid = win32process.GetWindowThreadProcessId(hwnd)  # pylint: disable=c-extension-no-member  # C extension
         if pid in target_pids:
-            win32gui.ShowWindow(hwnd, win32con.SW_MINIMIZE)
+            win32gui.ShowWindow(hwnd, win32con.SW_MINIMIZE)  # pylint: disable=c-extension-no-member  # C extension
             hidden += 1
 
-    win32gui.EnumWindows(_maybe_minimise, None)
+    win32gui.EnumWindows(_maybe_minimise, None)  # pylint: disable=c-extension-no-member  # C extension
     web_runner_logger.info(f"minimise_chrome_windows: hidden={hidden}")
     return hidden
