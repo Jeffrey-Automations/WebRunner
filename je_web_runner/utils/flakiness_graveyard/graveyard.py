@@ -22,7 +22,7 @@ import os
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta
 from enum import Enum
-from typing import Iterable
+from typing import Any, Iterable
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
 
@@ -32,6 +32,7 @@ class FlakinessGraveyardError(WebRunnerException):
 
 
 class Status(str, Enum):
+    """Where a flaky test stands: quarantined, brought back, or given up on."""
     QUARANTINED = "quarantined"
     REVIVED = "revived"
     BURIED = "buried"
@@ -39,6 +40,7 @@ class Status(str, Enum):
 
 @dataclass
 class GraveEntry:
+    """A quarantined test: when it was quarantined, when it last flaked, its owner and ticket."""
     test_name: str
     quarantined_at: str
     last_flake_date: str
@@ -53,6 +55,7 @@ class GraveEntry:
         _parse_date(self.last_flake_date, "last_flake_date")
 
     def to_dict(self) -> dict[str, str]:
+        """Return the entry as a dict, with the status as its string value."""
         return {**asdict(self), "status": self.status.value}
 
 
@@ -101,6 +104,7 @@ def register_flake(
 
 
 def revive(registry: list[GraveEntry], test_name: str) -> GraveEntry:
+    """Mark ``test_name`` as revived and return its entry; raise if it is unknown or already buried."""
     for entry in registry:
         if entry.test_name == test_name:
             if entry.status == Status.BURIED:
@@ -131,6 +135,7 @@ def due_for_burial(
 
 
 def bury(registry: list[GraveEntry], test_name: str) -> GraveEntry:
+    """Mark ``test_name`` as buried and return its entry; raise if it is unknown or not quarantined."""
     for entry in registry:
         if entry.test_name == test_name:
             if entry.status != Status.QUARANTINED:
@@ -143,12 +148,18 @@ def bury(registry: list[GraveEntry], test_name: str) -> GraveEntry:
 
 
 def load(path: str) -> list[GraveEntry]:
+    """Read the registry from a JSON file; a missing file gives an empty list.
+    Raises ``FlakinessGraveyardError`` when the file is not a JSON array or an entry has an unknown status.
+    """
     if not isinstance(path, str) or not path:
         raise FlakinessGraveyardError("path must be non-empty string")
     if not os.path.exists(path):
         return []
-    with open(path, encoding="utf-8") as fh:
-        raw = json.load(fh)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            raw = json.load(fh)
+    except ValueError as error:
+        raise FlakinessGraveyardError(f"registry file {path!r} is not JSON: {error}") from error
     if not isinstance(raw, list):
         raise FlakinessGraveyardError(
             f"registry file {path!r} must contain a JSON array"
@@ -163,12 +174,24 @@ def load(path: str) -> list[GraveEntry]:
             last_flake_date=item.get("last_flake_date", _today().isoformat()),
             owner=item.get("owner", ""),
             ticket_url=item.get("ticket_url", ""),
-            status=Status(item.get("status", Status.QUARANTINED.value)),
+            status=_status_of(item.get("status", Status.QUARANTINED.value), path),
         ))
     return out
 
 
+def _status_of(value: Any, path: str) -> Status:
+    """The :class:`Status` named ``value``; raises ``FlakinessGraveyardError`` for an unknown one."""
+    try:
+        return Status(value)
+    except ValueError as error:
+        known = [status.value for status in Status]
+        raise FlakinessGraveyardError(
+            f"registry file {path!r} has an entry with status {value!r}; known: {known}"
+        ) from error
+
+
 def save(path: str, registry: Iterable[GraveEntry]) -> None:
+    """Write the registry to ``path`` as a JSON array."""
     if not isinstance(path, str) or not path:
         raise FlakinessGraveyardError("path must be non-empty string")
     serialized = [e.to_dict() for e in registry]

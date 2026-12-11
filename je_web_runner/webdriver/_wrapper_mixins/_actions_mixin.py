@@ -9,9 +9,10 @@ from je_web_runner.utils.logging.loggin_instance import web_runner_logger
 from je_web_runner.utils.test_object.test_object_record.test_object_record_class import test_object_record
 from je_web_runner.utils.test_record.test_record_class import record_action_to_list
 from je_web_runner.utils.test_record.wrapper_failures import settle_wrapper_failure
+from je_web_runner.webdriver._wrapper_mixins._base import _WrapperBase
 
 
-class _ActionsMixin:
+class _ActionsMixin(_WrapperBase):  # pylint: disable=too-many-public-methods  # one method per command
     """所有 ActionChains-based 滑鼠 / 鍵盤 / 拖曳動作。
 
     All ActionChains-based mouse, keyboard, and drag-and-drop operations.
@@ -31,7 +32,7 @@ class _ActionsMixin:
         try:
             self._action_chain.move_to_element(target_element)
             record_action_to_list("webdriver wrapper move_to_element", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebDriverWrapper move_to_element, target_element: {target_element}, failed: {error!r}"
             )
@@ -54,7 +55,7 @@ class _ActionsMixin:
             element = self.current_webdriver.find_element(record.test_object_type, record.test_object_name)
             self._action_chain.move_to_element(element)
             record_action_to_list("webdriver wrapper move_to_element_with_test_object", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebDriverWrapper move_to_element_with_test_object, element_name: {element_name}, failed: {error!r}"
             )
@@ -78,7 +79,7 @@ class _ActionsMixin:
         try:
             self._action_chain.move_to_element_with_offset(target_element, offset_x, offset_y)
             record_action_to_list("webdriver wrapper move_to_element_with_offset", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebDriverWrapper move_to_element_with_offset failed: {error!r}"
             )
@@ -106,7 +107,7 @@ class _ActionsMixin:
             element = self.current_webdriver.find_element(record.test_object_type, record.test_object_name)
             self._action_chain.move_to_element_with_offset(element, offset_x, offset_y)
             record_action_to_list("webdriver wrapper move_to_element_with_offset_and_test_object", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebDriverWrapper move_to_element_with_offset_and_test_object failed: {error!r}"
             )
@@ -128,7 +129,7 @@ class _ActionsMixin:
         try:
             self._action_chain.drag_and_drop(web_element, target_element)
             record_action_to_list("webdriver wrapper drag_and_drop", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebDriverWrapper drag_and_drop failed: {error!r}"
             )
@@ -161,7 +162,7 @@ class _ActionsMixin:
 
             self._action_chain.drag_and_drop(element, another_element)
             record_action_to_list("webdriver wrapper drag_and_drop_with_test_object", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebDriverWrapper drag_and_drop_with_test_object failed: {error!r}"
             )
@@ -185,7 +186,7 @@ class _ActionsMixin:
         try:
             self._action_chain.drag_and_drop_by_offset(web_element, target_x, target_y)
             record_action_to_list("webdriver wrapper drag_and_drop_offset", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebDriverWrapper drag_and_drop_offset failed: {error!r}"
             )
@@ -214,7 +215,7 @@ class _ActionsMixin:
             element = self.current_webdriver.find_element(record.test_object_type, record.test_object_name)
             self._action_chain.drag_and_drop_by_offset(element, offset_x, offset_y)
             record_action_to_list("webdriver wrapper drag_and_drop_offset_with_test_object", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebDriverWrapper drag_and_drop_offset_with_test_object failed: {error!r}"
             )
@@ -246,7 +247,7 @@ class _ActionsMixin:
         try:
             self._action_chain.perform()
             record_action_to_list("webdriver wrapper perform", None, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper perform failed: {error!r}")
             record_action_to_list("webdriver wrapper perform", None, error)
             settle_wrapper_failure(error)
@@ -264,7 +265,7 @@ class _ActionsMixin:
         try:
             self._action_chain.reset_actions()
             record_action_to_list("webdriver wrapper reset_actions", None, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper reset_actions failed: {error!r}")
             record_action_to_list("webdriver wrapper reset_actions", None, error)
             settle_wrapper_failure(error)
@@ -281,7 +282,7 @@ class _ActionsMixin:
         try:
             self._action_chain.click(on_element)
             record_action_to_list("webdriver wrapper left_click", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper left_click failed: {error!r}")
             record_action_to_list("webdriver wrapper left_click", param, error)
             settle_wrapper_failure(error)
@@ -305,7 +306,7 @@ class _ActionsMixin:
                 element = self.current_webdriver.find_element(record.test_object_type, record.test_object_name)
                 self._action_chain.click(element)
             record_action_to_list("webdriver wrapper left_click_with_test_object", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper left_click_with_test_object failed: {error!r}")
             record_action_to_list("webdriver wrapper left_click_with_test_object", param, error)
             settle_wrapper_failure(error)
@@ -320,7 +321,7 @@ class _ActionsMixin:
         try:
             self._action_chain.click_and_hold(on_element)
             record_action_to_list("webdriver wrapper left_click_and_hold", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper left_click_and_hold failed: {error!r}")
             record_action_to_list("webdriver wrapper left_click_and_hold", param, error)
             settle_wrapper_failure(error)
@@ -342,7 +343,7 @@ class _ActionsMixin:
                 element = self.current_webdriver.find_element(record.test_object_type, record.test_object_name)
                 self._action_chain.click_and_hold(element)
             record_action_to_list("webdriver wrapper left_click_and_hold_with_test_object", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper left_click_and_hold_with_test_object failed: {error!r}")
             record_action_to_list("webdriver wrapper left_click_and_hold_with_test_object", param, error)
             settle_wrapper_failure(error)
@@ -357,7 +358,7 @@ class _ActionsMixin:
         try:
             self._action_chain.context_click(on_element)
             record_action_to_list("webdriver wrapper right_click", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper right_click failed: {error!r}")
             record_action_to_list("webdriver wrapper right_click", param, error)
             settle_wrapper_failure(error)
@@ -379,7 +380,7 @@ class _ActionsMixin:
                 element = self.current_webdriver.find_element(record.test_object_type, record.test_object_name)
                 self._action_chain.context_click(element)
             record_action_to_list("webdriver wrapper right_click_with_test_object", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper right_click_with_test_object failed: {error!r}")
             record_action_to_list("webdriver wrapper right_click_with_test_object", param, error)
             settle_wrapper_failure(error)
@@ -396,7 +397,7 @@ class _ActionsMixin:
         try:
             self._action_chain.double_click(on_element)
             record_action_to_list("webdriver wrapper left_double_click", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper left_double_click failed: {error!r}")
             record_action_to_list("webdriver wrapper left_double_click", param, error)
             settle_wrapper_failure(error)
@@ -422,7 +423,7 @@ class _ActionsMixin:
                 )
                 self._action_chain.double_click(web_element_wrapper.current_web_element)
             record_action_to_list("webdriver wrapper left_double_click_with_test_object", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper left_double_click_with_test_object failed: {error!r}")
             record_action_to_list("webdriver wrapper left_double_click_with_test_object", param, error)
             settle_wrapper_failure(error)
@@ -437,7 +438,7 @@ class _ActionsMixin:
         try:
             self._action_chain.release(on_element)
             record_action_to_list("webdriver wrapper release", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper release failed: {error!r}")
             record_action_to_list("webdriver wrapper release", param, error)
             settle_wrapper_failure(error)
@@ -461,7 +462,7 @@ class _ActionsMixin:
                 )
                 self._action_chain.release(web_element_wrapper.current_web_element)
             record_action_to_list("webdriver wrapper release_with_test_object", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper release_with_test_object failed: {error!r}")
             record_action_to_list("webdriver wrapper release_with_test_object", param, error)
             settle_wrapper_failure(error)
@@ -482,7 +483,7 @@ class _ActionsMixin:
         try:
             self._action_chain.key_down(keycode_on_key_class, on_element)
             record_action_to_list("webdriver wrapper press_key", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper press_key failed: {error!r}")
             record_action_to_list("webdriver wrapper press_key", param, error)
             settle_wrapper_failure(error)
@@ -496,7 +497,8 @@ class _ActionsMixin:
         :param element_name: 測試物件名稱 / test object name
         """
         web_runner_logger.info(
-            f"WebDriverWrapper press_key_with_test_object, keycode_on_key_class: {keycode_on_key_class}, element_name: {element_name}"
+            f"WebDriverWrapper press_key_with_test_object, keycode_on_key_class: {keycode_on_key_class}, "
+            f"element_name: {element_name}"
         )
         param = locals()
         try:
@@ -511,7 +513,7 @@ class _ActionsMixin:
                 )
                 self._action_chain.key_down(keycode_on_key_class, web_element_wrapper.current_web_element)
             record_action_to_list("webdriver wrapper press_key_with_test_object", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper press_key_with_test_object failed: {error!r}")
             record_action_to_list("webdriver wrapper press_key_with_test_object", param, error)
             settle_wrapper_failure(error)
@@ -531,7 +533,7 @@ class _ActionsMixin:
         try:
             self._action_chain.key_up(keycode_on_key_class, on_element)
             record_action_to_list("webdriver wrapper release_key", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper release_key failed: {error!r}")
             record_action_to_list("webdriver wrapper release_key", param, error)
             settle_wrapper_failure(error)
@@ -545,7 +547,8 @@ class _ActionsMixin:
         :param element_name: 測試物件名稱 / test object name
         """
         web_runner_logger.info(
-            f"WebDriverWrapper release_key_with_test_object, keycode_on_key_class: {keycode_on_key_class}, element_name: {element_name}"
+            f"WebDriverWrapper release_key_with_test_object, keycode_on_key_class: {keycode_on_key_class}, "
+            f"element_name: {element_name}"
         )
         param = locals()
         try:
@@ -560,7 +563,7 @@ class _ActionsMixin:
                 )
                 self._action_chain.key_up(keycode_on_key_class, web_element_wrapper.current_web_element)
             record_action_to_list("webdriver wrapper release_key_with_test_object", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper release_key_with_test_object failed: {error!r}")
             record_action_to_list("webdriver wrapper release_key_with_test_object", param, error)
             settle_wrapper_failure(error)
@@ -578,7 +581,7 @@ class _ActionsMixin:
         try:
             self._action_chain.move_by_offset(offset_x, offset_y)
             record_action_to_list("webdriver wrapper move_by_offset", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper move_by_offset failed: {error!r}")
             record_action_to_list("webdriver wrapper move_by_offset", param, error)
             settle_wrapper_failure(error)
@@ -595,7 +598,7 @@ class _ActionsMixin:
         try:
             self._action_chain.pause(seconds)
             record_action_to_list("webdriver wrapper pause", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper pause failed: {error!r}")
             record_action_to_list("webdriver wrapper pause", param, error)
             settle_wrapper_failure(error)
@@ -612,7 +615,7 @@ class _ActionsMixin:
         try:
             self._action_chain.send_keys(*keys_to_send)
             record_action_to_list("webdriver wrapper send_keys", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper send_keys failed: {error!r}")
             record_action_to_list("webdriver wrapper send_keys", param, error)
             settle_wrapper_failure(error)
@@ -631,7 +634,7 @@ class _ActionsMixin:
         try:
             self._action_chain.send_keys_to_element(element, keys_to_send)
             record_action_to_list("webdriver wrapper send_keys_to_element", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper send_keys_to_element failed: {error!r}")
             record_action_to_list("webdriver wrapper send_keys_to_element", param, error)
             settle_wrapper_failure(error)
@@ -645,7 +648,8 @@ class _ActionsMixin:
         :param keys_to_send: 要發送的鍵 / keys to send
         """
         web_runner_logger.info(
-            f"WebDriverWrapper send_keys_to_element_with_test_object, element_name: {element_name}, keys_to_send: {keys_to_send}"
+            f"WebDriverWrapper send_keys_to_element_with_test_object, element_name: {element_name}, "
+            f"keys_to_send: {keys_to_send}"
         )
         param = locals()
         try:
@@ -657,7 +661,7 @@ class _ActionsMixin:
             )
             self._action_chain.send_keys_to_element(web_element_wrapper.current_web_element, *keys_to_send)
             record_action_to_list("webdriver wrapper send_keys_to_element_with_test_object", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper send_keys_to_element_with_test_object failed: {error!r}")
             record_action_to_list("webdriver wrapper send_keys_to_element_with_test_object", param, error)
             settle_wrapper_failure(error)
@@ -677,7 +681,7 @@ class _ActionsMixin:
         try:
             self._action_chain.scroll_by_amount(scroll_x, scroll_y)
             record_action_to_list("webdriver wrapper scroll", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper scroll failed: {error!r}")
             record_action_to_list("webdriver wrapper scroll", param, error)
             settle_wrapper_failure(error)

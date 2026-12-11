@@ -18,6 +18,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any, Callable
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.socket_server.background_server import BackgroundServer
 
 
 class MockServiceError(WebRunnerException):
@@ -33,9 +34,11 @@ class MockS3Storage:
     buckets: dict[str, dict[str, bytes]] = field(default_factory=dict)
 
     def create_bucket(self, name: str) -> None:
+        """Create the bucket ``name``; an existing bucket keeps its objects."""
         self.buckets.setdefault(name, {})
 
     def put_object(self, bucket: str, key: str, body: bytes) -> None:
+        """Store ``body`` under ``key``; raises MockServiceError for a missing bucket or a non-bytes body."""
         if bucket not in self.buckets:
             raise MockServiceError(f"bucket {bucket!r} does not exist")
         if not isinstance(body, (bytes, bytearray)):
@@ -43,12 +46,14 @@ class MockS3Storage:
         self.buckets[bucket][key] = bytes(body)
 
     def get_object(self, bucket: str, key: str) -> bytes:
+        """Return the stored bytes; raises MockServiceError when the bucket or key is missing."""
         try:
             return self.buckets[bucket][key]
         except KeyError as error:
             raise MockServiceError(f"object {key!r} not found in {bucket!r}") from error
 
     def list_objects(self, bucket: str) -> list[str]:
+        """Sorted keys of the bucket; an empty list for an unknown bucket."""
         return sorted(self.buckets.get(bucket, {}).keys())
 
 
@@ -98,7 +103,7 @@ def _handle_data_line(handler: Any, server: Any, state: dict[str, Any], decoded:
         state["lines"].append(decoded)
 
 
-class MockSmtpServer:
+class MockSmtpServer(BackgroundServer):
     """Capture-only SMTP server. Bind to ``127.0.0.1`` and call :meth:`start`."""
 
     def __init__(self, host: str = "127.0.0.1", port: int = 0) -> None:
@@ -109,23 +114,16 @@ class MockSmtpServer:
         self._thread: threading.Thread | None = None
 
     def start(self) -> int:
+        """Start serving on a daemon thread and return the bound port.
+
+        Raises MockServiceError when the server is already started.
+        """
         if self._server is not None:
             raise MockServiceError("SMTP server already started")
         srv = socketserver.TCPServer((self.host, self.port), _SmtpHandler)
         srv.captured = self.captured  # type: ignore[attr-defined]
-        thread = threading.Thread(target=srv.serve_forever, daemon=True)
-        thread.start()
-        self._server = srv
-        self._thread = thread
-        self.port = srv.server_address[1]
+        self._serve_in_background(srv)
         return self.port
-
-    def stop(self) -> None:
-        if self._server is not None:
-            self._server.shutdown()
-            self._server.server_close()
-            self._server = None
-            self._thread = None
 
 
 # ----- OAuth token issuer ----------------------------------------------------
@@ -147,7 +145,8 @@ def _make_oauth_handler(server_state: dict[str, Any]) -> Callable:
             self.end_headers()
             self.wfile.write(body)
 
-        def do_POST(self):
+        def do_POST(self):  # pylint: disable=invalid-name  # name fixed by BaseHTTPRequestHandler
+            """Issue and record a random bearer token for ``/token``; answer 404 for any other path."""
             if self.path == "/token":
                 token = secrets.token_hex(16)
                 server_state["issued"].append(token)
@@ -164,7 +163,7 @@ def _make_oauth_handler(server_state: dict[str, Any]) -> Callable:
     return _OAuthRequestHandler
 
 
-class MockOAuthServer:
+class MockOAuthServer(BackgroundServer):
     """Issues a fake bearer token from ``POST /token``."""
 
     def __init__(self, host: str = "127.0.0.1", port: int = 0) -> None:
@@ -176,20 +175,13 @@ class MockOAuthServer:
         self._thread: threading.Thread | None = None
 
     def start(self) -> str:
+        """Start serving on a daemon thread and return the base URL.
+
+        Raises MockServiceError when the server is already started.
+        """
         if self._server is not None:
             raise MockServiceError("OAuth server already started")
         handler = _make_oauth_handler(self._state)
         srv = HTTPServer((self.host, self.port), handler)
-        thread = threading.Thread(target=srv.serve_forever, daemon=True)
-        thread.start()
-        self._server = srv
-        self._thread = thread
-        self.port = srv.server_address[1]
+        self._serve_in_background(srv)
         return f"http://{self.host}:{self.port}"  # NOSONAR — local mock
-
-    def stop(self) -> None:
-        if self._server is not None:
-            self._server.shutdown()
-            self._server.server_close()
-            self._server = None
-            self._thread = None
