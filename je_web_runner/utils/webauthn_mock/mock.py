@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import secrets
+import json
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -87,7 +87,7 @@ INSTALL_SCRIPT = r"""
 
 
 @dataclass
-class MockCredential:
+class MockCredential:  # pylint: disable=too-many-instance-attributes  # value object; its fields are the public shape
     """Minimal credential record the install script accepts."""
 
     id: str
@@ -100,6 +100,7 @@ class MockCredential:
     user_handle_b64: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        """Return the credential with the camelCase keys the JS shim reads."""
         # JS shim uses camelCase keys
         return {
             "id": self.id,
@@ -116,7 +117,12 @@ class MockCredential:
 def build_credential(
     user_handle: str, rp_id: str, *, sign_count: int = 0,
 ) -> MockCredential:
-    """Synthesize a deterministic-but-unique credential for a test user."""
+    """Synthesize a deterministic-but-unique credential for a test user.
+
+    Every field is derived from ``user_handle`` and ``rp_id``, so the same pair gives the same
+    credential in every process. The 64 signature bytes are a digest, not a signature a relying
+    party could verify.
+    """
     if not user_handle or not rp_id:
         raise WebauthnMockError("user_handle and rp_id are required")
     seed = hashlib.sha256(
@@ -126,7 +132,6 @@ def build_credential(
     public_key = _b64url(seed[16:])
     client_data = {"type": "webauthn.create", "challenge": _b64url(seed[:32]),
                    "origin": f"https://{rp_id}"}
-    import json
     return MockCredential(
         id=cred_id,
         public_key_b64=public_key,
@@ -136,18 +141,22 @@ def build_credential(
         ),
         attestation_object_b64=_b64url(b"\xa0"),   # CBOR null map
         authenticator_data_b64=_b64url(seed[:37]),
-        signature_b64=_b64url(secrets.token_bytes(64)),
+        signature_b64=_b64url(hashlib.sha512(seed + b"|signature").digest()),
         user_handle_b64=_b64url(user_handle.encode("utf-8")),
     )
 
 
 @dataclass
 class CeremonyLog:
+    """The ``navigator.credentials.create`` and ``.get`` calls the shim recorded."""
     created: list[dict[str, Any]] = field(default_factory=list)
     requested: list[dict[str, Any]] = field(default_factory=list)
 
 
 def parse_log(payload: Any) -> CeremonyLog:
+    """Build a ``CeremonyLog`` from the dict recorded by the shim.
+    Raises ``WebauthnMockError`` when the payload is not a dict.
+    """
     if not isinstance(payload, dict):
         raise WebauthnMockError("payload must be dict")
     return CeremonyLog(
@@ -157,6 +166,7 @@ def parse_log(payload: Any) -> CeremonyLog:
 
 
 def assert_registered(log: CeremonyLog) -> None:
+    """Raise ``WebauthnMockError`` when the page never called ``navigator.credentials.create``."""
     if not log.created:
         raise WebauthnMockError(
             "page never called navigator.credentials.create"
@@ -164,6 +174,7 @@ def assert_registered(log: CeremonyLog) -> None:
 
 
 def assert_signed_in(log: CeremonyLog) -> None:
+    """Raise ``WebauthnMockError`` when the page never called ``navigator.credentials.get``."""
     if not log.requested:
         raise WebauthnMockError(
             "page never called navigator.credentials.get"

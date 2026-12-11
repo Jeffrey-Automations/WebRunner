@@ -10,7 +10,7 @@ clear install hint.
 from __future__ import annotations
 
 from contextlib import contextmanager
-from typing import Any, ContextManager
+from typing import Any, Iterator
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
 from je_web_runner.utils.logging.loggin_instance import web_runner_logger
@@ -20,7 +20,7 @@ class OTelTracingError(WebRunnerException):
     """Raised when OpenTelemetry isn't available or installation fails."""
 
 
-_tracer: Any = None
+_tracer: Any = None  # pylint: disable=invalid-name  # module state set by init_tracer, not a constant
 
 
 def _require_otel():
@@ -52,7 +52,7 @@ def init_tracer(
     (a ConsoleSpanExporter by default for easy verification), and return a
     Tracer scoped to ``service_name``.
     """
-    global _tracer
+    global _tracer  # pylint: disable=global-statement  # the cached tracer is module state
     web_runner_logger.info(f"init_tracer service={service_name}")
     # The names below are real classes from opentelemetry-sdk; the
     # ``CamelCase`` in lower-scope is unavoidable (SonarCloud S117 false
@@ -79,7 +79,7 @@ def init_tracer(
 
 def reset_tracer() -> None:
     """Drop the cached tracer (mainly for tests)."""
-    global _tracer
+    global _tracer  # pylint: disable=global-statement  # the cached tracer is module state
     _tracer = None
 
 
@@ -95,7 +95,7 @@ def install_executor_tracing(
     tracer = init_tracer(service_name, use_console_exporter=use_console_exporter)
 
     @contextmanager
-    def _factory(name: str) -> ContextManager:
+    def _factory(name: str) -> Iterator[None]:
         with tracer.start_as_current_span(name):
             yield
 

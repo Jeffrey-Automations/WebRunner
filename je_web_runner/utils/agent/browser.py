@@ -66,15 +66,31 @@ _OBSERVATION = """(() => {
     return parts.join(' > ');
   };
   const visible = element => !!element.getClientRects().length && getComputedStyle(element).visibility !== 'hidden';
+  // innerText of an element, without any part under [data-secret]; unmarked content keeps plain innerText.
+  const unmarked = element => {
+    if (element.closest('[data-secret]')) return '';
+    if (!element.querySelector('[data-secret]')) return element.innerText || '';
+    const style = getComputedStyle(element);
+    if (style.display === 'none') return '';
+    return [...element.childNodes].map(node => {
+      if (node.nodeType === 3) return style.visibility === 'visible' ? node.nodeValue.replace(/\\s+/g, ' ') : '';
+      if (node.nodeType !== 1) return '';
+      const display = getComputedStyle(node).display;
+      if (display === 'none') return '';
+      const text = node.tagName === 'BR' ? '\\n' : unmarked(node);
+      return text && !display.startsWith('inline') && display !== 'contents' ? '\\n' + text + '\\n' : text;
+    }).join('').replace(/[ \\t]*\\n[ \\t]*/g, '\\n').replace(/\\n{3,}/g, '\\n\\n').trim();
+  };
   const elements = [...document.querySelectorAll('a,button,input,textarea,select,[role=button],[role=link]')]
     .filter(visible).slice(0, 150).map(element => ({
       selector: selector(element), tag: element.tagName.toLowerCase(),
-      text: (element.getAttribute('aria-label') || [...(element.labels || [])].map(x => x.innerText).join(' ')
-        || element.innerText || element.getAttribute('placeholder') || '').slice(0, 200),
+      text: element.closest('[data-secret]') ? '' : (element.getAttribute('aria-label')
+        || [...(element.labels || [])].map(unmarked).join(' ')
+        || unmarked(element) || element.getAttribute('placeholder') || '').slice(0, 200),
       role: element.getAttribute('role'), is_visible: true, is_enabled: !element.disabled
     }));
   return {url: location.href, title: document.title, elements,
-    text: (document.body ? document.body.innerText : '').slice(0, 8000),
+    text: (document.body ? unmarked(document.body) : '').slice(0, 8000),
     console_errors: (window.__wrAgentErrors || []).slice(-20),
     network_errors: (window.__wrAgentNetwork || []).slice(-20),
     frames: [...document.querySelectorAll('iframe')].filter(visible).slice(0, 10).map(selector)};
@@ -196,7 +212,7 @@ class BrowserSession:
         return found[0]
 
     def observe(self, step: int = 0) -> dict[str, Any]:
-        """Observe actionable main-page and iframe elements without reading input values."""
+        """Observe actionable main-page and iframe elements without input values or ``[data-secret]`` text."""
         raw = evaluate_expression(self.driver, _OBSERVATION)
         observation = PageObservation(
             url=raw["url"], title=raw["title"], step=step,
@@ -214,7 +230,7 @@ class BrowserSession:
                 result["frames"].append({
                     "selector": selector, "elements": content["elements"], "text": content["text"],
                 })
-            except Exception as error:
+            except Exception as error:  # pylint: disable=broad-exception-caught  # an unreadable frame is recorded
                 result["frames"].append({"selector": selector, "error": type(error).__name__})
         return result
 

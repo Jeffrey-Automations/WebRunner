@@ -15,11 +15,12 @@ import threading
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable
 from urllib.parse import parse_qs, urlparse
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
 from je_web_runner.utils.logging.loggin_instance import web_runner_logger
+from je_web_runner.utils.socket_server.background_server import BackgroundServer
 
 
 class VisualReviewError(WebRunnerException):
@@ -126,6 +127,10 @@ def _row_html(pair: _Pair) -> str:
 
 
 def render_index(baseline_dir: str, current_dir: str) -> str:
+    """回傳審視頁面的 HTML
+    Return the review page HTML: one row per snapshot pair found in the two
+    directories, or a placeholder row when there is none.
+    """
     pairs = _pairs(Path(baseline_dir), Path(current_dir))
     rows = "".join(_row_html(p) for p in pairs) or "<tr><td colspan='5'><em>No snapshots</em></td></tr>"
     return _INDEX_HTML.format(
@@ -135,7 +140,7 @@ def render_index(baseline_dir: str, current_dir: str) -> str:
     )
 
 
-class VisualReviewServer:
+class VisualReviewServer(BackgroundServer):
     """HTTP server that powers the review UI."""
 
     def __init__(
@@ -154,29 +159,68 @@ class VisualReviewServer:
         self.accepted: list[str] = []
 
     def start(self) -> str:
+        """Serve the review UI from a daemon thread and return its base URL. With port 0
+        the port chosen by the OS is stored in ``self.port``. Raises ``VisualReviewError``
+        when the server is already started.
+        """
         if self._server is not None:
             raise VisualReviewError("review server already started")
         handler = _make_handler(self)
         srv = HTTPServer((self.host, self.port), handler)
-        thread = threading.Thread(target=srv.serve_forever, daemon=True)
-        thread.start()
-        self._server = srv
-        self._thread = thread
-        self.port = srv.server_address[1]
+        self._serve_in_background(srv)
         web_runner_logger.info(
             f"visual_review listening on {self.host}:{self.port}"
         )
         return f"http://{self.host}:{self.port}"  # NOSONAR — local UI
 
-    def stop(self) -> None:
-        if self._server is not None:
-            self._server.shutdown()
-            self._server.server_close()
-            self._server = None
-            self._thread = None
-
 
 _TEXT_PLAIN = "text/plain"
+
+
+def _image_response(server: VisualReviewServer, request_path: str) -> tuple[int, bytes, str]:
+    """Status, body and content type for an ``/img/<bucket>/<name>`` request."""
+    bucket, _, name = request_path[5:].partition("/")  # strip "/img/"
+    base = server.baseline_dir if bucket == "baseline" else server.current_dir
+    target = (Path(base) / name).resolve()
+    try:
+        target.relative_to(Path(base).resolve())
+    except ValueError:
+        return 404, b"", _TEXT_PLAIN
+    if not target.is_file():
+        return 404, b"", _TEXT_PLAIN
+    return 200, target.read_bytes(), "image/png"
+
+
+def _is_cross_site(headers: Any) -> bool:
+    """True when a browser sent the request from a page of another origin.
+
+    A browser names the page that submitted a form in ``Origin`` (``null`` for an opaque one) or,
+    failing that, in ``Referer``; it must be the host and port this request was sent to. A client
+    that sends neither header is not a browser and is let through.
+    """
+    source = headers.get("Origin") or headers.get("Referer")
+    if not source:
+        return False
+    return urlparse(source).netloc.lower() != (headers.get("Host") or "").lower()
+
+
+def _accept_from_form(server: VisualReviewServer, headers: Any, body: str) -> tuple[int, bytes, str] | None:
+    """Accept the baseline named in the form ``body``; the refusal response, or None once accepted.
+
+    A request a browser sent from a page of another origin is refused with 403 and changes nothing.
+    """
+    if _is_cross_site(headers):
+        return 403, b"cross-site request refused", _TEXT_PLAIN
+    params = parse_qs(body)
+    names = params.get("name") or []
+    if not names:
+        return 400, b"missing name", _TEXT_PLAIN
+    try:
+        accept_baseline(server.baseline_dir, server.current_dir, names[0])
+    except VisualReviewError as error:
+        return 400, str(error).encode("utf-8"), _TEXT_PLAIN
+    server.accepted.append(names[0])
+    return None
 
 
 def _make_handler(server: VisualReviewServer) -> Callable:
@@ -193,7 +237,8 @@ def _make_handler(server: VisualReviewServer) -> Callable:
             self.end_headers()
             self.wfile.write(body)
 
-        def do_GET(self):
+        def do_GET(self):  # pylint: disable=invalid-name  # stdlib HTTP verb dispatch contract
+            """Serve the index page or a baseline / current image; anything else is a 404."""
             parsed = urlparse(self.path)
             if parsed.path in {"/", "/index.html"}:
                 self._send(
@@ -208,36 +253,22 @@ def _make_handler(server: VisualReviewServer) -> Callable:
             self._send(404, b"not found", _TEXT_PLAIN)
 
         def _serve_image(self, request_path: str) -> None:
-            bucket, _, name = request_path[5:].partition("/")  # strip "/img/"
-            base = server.baseline_dir if bucket == "baseline" else server.current_dir
-            target = (Path(base) / name).resolve()
-            try:
-                target.relative_to(Path(base).resolve())
-            except ValueError:
-                self._send(404, b"", _TEXT_PLAIN)
-                return
-            if not target.is_file():
-                self._send(404, b"", _TEXT_PLAIN)
-                return
-            self._send(200, target.read_bytes(), "image/png")
+            self._send(*_image_response(server, request_path))
 
-        def do_POST(self):
+        def do_POST(self):  # pylint: disable=invalid-name  # stdlib HTTP verb dispatch contract
+            """Handle ``POST /accept``: accept the snapshot named in the form body, then
+            redirect to the index; a refused request gets the refusal's status and body.
+            A form posted by a page of another origin is refused with 403.
+            """
             if self.path != "/accept":
                 self._send(404, b"not found", _TEXT_PLAIN)
                 return
             length = int(self.headers.get("Content-Length") or 0)
             body = self.rfile.read(length).decode("utf-8") if length else ""
-            params = parse_qs(body)
-            names = params.get("name") or []
-            if not names:
-                self._send(400, b"missing name", _TEXT_PLAIN)
+            refusal = _accept_from_form(server, self.headers, body)
+            if refusal is not None:
+                self._send(*refusal)
                 return
-            try:
-                accept_baseline(server.baseline_dir, server.current_dir, names[0])
-            except VisualReviewError as error:
-                self._send(400, str(error).encode("utf-8"), _TEXT_PLAIN)
-                return
-            server.accepted.append(names[0])
             self.send_response(303)
             self.send_header("Location", "/")
             self.end_headers()

@@ -98,6 +98,7 @@ class ClassifiedCookie:
     vendor: str
 
     def to_dict(self) -> dict[str, Any]:
+        """Return the cookie's name, domain, category and vendor as a dict."""
         return {
             "name": self.cookie.name,
             "domain": self.cookie.domain,
@@ -159,9 +160,11 @@ class ConsentReport:
     unknown_cookies: list[ClassifiedCookie] = field(default_factory=list)
 
     def passed(self) -> bool:
+        """True when no non-essential cookie was set before consent or came back after a rejection."""
         return not self.pre_consent_violations and not self.post_consent_reintroduced
 
     def to_dict(self) -> dict[str, Any]:
+        """Return the report as a dict, including the computed ``passed`` flag."""
         return {
             "pre_consent_total": self.pre_consent_total,
             "post_consent_total": self.post_consent_total,
@@ -189,6 +192,9 @@ def audit_consent(
     """
     Cross-check that no non-essential cookies are set pre-consent, and
     (when ``user_rejected``) that none re-appear post-rejection.
+
+    ``unknown_cookies`` lists the cookies of either snapshot that no rule classifies, each
+    ``(name, domain)`` once; they do not fail the audit.
     """
     before_classified = classify_all(before_consent, extra_rules=extra_rules)
     after_classified = classify_all(after_consent, extra_rules=extra_rules)
@@ -196,9 +202,7 @@ def audit_consent(
     pre_violations = [
         c for c in before_classified if c.category in NON_ESSENTIAL
     ]
-    unknown = [
-        c for c in before_classified if c.category == CookieCategory.UNKNOWN
-    ]
+    unknown = _unknown_once([*before_classified, *after_classified])
     reintroduced: list[ClassifiedCookie] = []
     if user_rejected:
         reintroduced = [
@@ -211,6 +215,18 @@ def audit_consent(
         post_consent_reintroduced=reintroduced,
         unknown_cookies=unknown,
     )
+
+
+def _unknown_once(classified: Iterable[ClassifiedCookie]) -> list[ClassifiedCookie]:
+    """The unclassified cookies of ``classified``, the first of each ``(name, domain)``."""
+    seen: set[tuple[str, str]] = set()
+    unknown: list[ClassifiedCookie] = []
+    for item in classified:
+        key = (item.cookie.name, item.cookie.domain)
+        if item.category == CookieCategory.UNKNOWN and key not in seen:
+            seen.add(key)
+            unknown.append(item)
+    return unknown
 
 
 # ---------- helpers -----------------------------------------------------

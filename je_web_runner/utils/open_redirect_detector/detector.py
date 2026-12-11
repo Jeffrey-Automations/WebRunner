@@ -8,7 +8,8 @@ This module:
 
 1. Generates a payload set covering same-origin variants, scheme-relative
    (`//evil.com`), absolute external URLs, mixed-case bypass, path-only
-   tricks (`/\\evil.com`), data: / javascript: schemes.
+   tricks (`/\\\\evil.com`: a slash and two backslashes, which a browser reads as
+   `//evil.com`), data: / javascript: schemes.
 2. Given a callable that performs the request and returns the final
    Location header (without auto-following), classifies the result as
    ALLOWED (vulnerable), BLOCKED (safe), or AMBIGUOUS.
@@ -28,6 +29,7 @@ class OpenRedirectError(WebRunnerException):
 
 
 class ProbeOutcome(str, Enum):
+    """Where a probed redirect ended: blocked (safe), allowed off-origin (vulnerable) or unclear."""
     BLOCKED = "blocked"        # safe — redirect stayed same-origin or rejected
     ALLOWED = "allowed"        # vulnerable — went off-origin
     AMBIGUOUS = "ambiguous"    # unclear — neither rejected nor clearly off-origin
@@ -52,7 +54,7 @@ def default_payloads(attacker_host: str = "evil.example") -> list[RedirectPayloa
         # S5332 ok: these payloads INTENTIONALLY use http:// — the whole point
         # of an open-redirect probe is to see if the app redirects to them.
         RedirectPayload("absolute_http",
-                        f"http://{attacker_host}/",  # NOSONAR S5332 — intentional plain HTTP (localhost/dev-configured endpoint), not a security-sensitive transport
+                        f"http://{attacker_host}/",  # NOSONAR S5332 — intentional plain HTTP
                         attacker_host),
         RedirectPayload("absolute_https",
                         f"https://{attacker_host}/",
@@ -91,6 +93,7 @@ class ProbeResult:
     note: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        """Return the payload, the final location, the status and the outcome as a dict."""
         return {
             "payload_label": self.payload.label,
             "payload_value": self.payload.value,
@@ -194,9 +197,11 @@ class ProbeReport:
     results: list[ProbeResult] = field(default_factory=list)
 
     def vulnerable(self) -> list[ProbeResult]:
+        """The results whose redirect went off-origin."""
         return [r for r in self.results if r.outcome == ProbeOutcome.ALLOWED]
 
     def passed(self) -> bool:
+        """Return True when no probe was redirected off-origin."""
         return not self.vulnerable()
 
 
