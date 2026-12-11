@@ -73,8 +73,12 @@ page-level 的動作會寫進測試紀錄，所以和 Selenium 的步驟一樣�
    * - 用原始 selector 找
      - ``WR_find_element_by`` / ``WR_find_elements_by``\ （``by``：``css
        selector``、``xpath``、``id`` …）
-     - ``WR_pw_find_element`` / ``WR_pw_find_elements``
-     - Selenium 的會把找到的元素設為目前元素。
+     - ``WR_pw_find_element_by`` / ``WR_pw_find_elements_by``；
+       ``WR_pw_find_element`` / ``WR_pw_find_elements``
+     - ``_by`` 的兩個命令是對應版本：``by`` 的寫法相同，第一個符合的元素成為目前
+       元素，找不到時失敗；``_elements_by`` 只設定元素清單。``WR_pw_find_element``
+       與 ``WR_pw_find_elements`` 收 Playwright selector，只回傳找到的元素
+       （沒找到時回傳 ``None``）。
    * - 勾選、懸停、元素文字
      - ``WR_element_check``、``WR_element_uncheck``、``WR_element_hover``、
        ``WR_element_inner_text``、``WR_element_inner_html``、
@@ -109,11 +113,13 @@ page-level 的動作會寫進測試紀錄，所以和 Selenium 的步驟一樣�
    * - 輸入
      - ``WR_element_input``
      - ``WR_pw_element_type_text``、``WR_pw_element_fill``
-     - ``WR_element_input`` 與 ``type_text`` 是附加；``fill`` 會取代原本的值。
+     - ``WR_element_input`` 與 ``type_text`` 會接在欄位既有文字之後輸入；``fill``
+       會取代原本的值。
    * - 選擇選項
      - ``WR_element_select_by_value`` / ``_by_index`` / ``_by_visible_text``
      - ``WR_pw_select_option``、``WR_pw_element_select_option``
-     - Playwright 收值、``{"index": n}`` 或 ``{"label": text}``。
+     - ``WR_pw_element_select_option`` 只收值。``WR_pw_select_option`` 收 selector
+       與值，另可用關鍵字 ``index`` / ``label`` 指定。
    * - 等待
      - ``WR_implicitly_wait``、``WR_wait_for_element``\ （``present`` /
        ``visible`` / ``clickable`` / ``hidden``）、``WR_wait_for_url``、
@@ -121,6 +127,8 @@ page-level 的動作會寫進測試紀錄，所以和 Selenium 的步驟一樣�
      - ``WR_pw_wait_for_selector`` / ``_url`` / ``_load_state`` /
        ``_timeout``
      - Playwright 在每個動作前還會自動等元素可操作。Selenium 的等待逾時用秒。
+       ``WR_wait_for_element`` 會把元素設為目前元素；``WR_pw_wait_for_selector``
+       加上 ``make_current`` 也會。
    * - 逾時
      - ``WR_set_page_load_timeout``、``WR_set_script_timeout``
      - ``WR_pw_set_default_timeout``、
@@ -162,8 +170,9 @@ page-level 的動作會寫進測試紀錄，所以和 Selenium 的步驟一樣�
        ``viewport_size``、``page_count``）、``WR_pw_element_assert``\ （``tag_name``、
        ``text``、``value``、``visible``、``enabled``、``checked``、``size``、
        ``location``）
-     - Playwright 的斷言會拋出例外，不符時該動作就失敗。Selenium 的斷言只把
-       不符記進測試紀錄，動作仍算成功。
+     - 兩邊的斷言都會拋出例外，不符時該動作就失敗。Selenium 的斷言另外把
+       不符記進測試紀錄；``WR_set_raise_wrapper_errors`` 設為 ``false``
+       可回到舊行為，讓動作仍算成功。
    * - 分頁
      - ``WR_new_window``、``WR_switch``、``WR_switch_to_window_by_url``、
        ``WR_switch_to_window_by_title``、``WR_close_window``
@@ -178,6 +187,38 @@ page-level 的動作會寫進測試紀錄，所以和 Selenium 的步驟一樣�
      - ``WR_pw_scroll``、``WR_pw_scroll_to_top``、``WR_pw_scroll_to_bottom``、
        ``WR_pw_drag_and_drop_offset``
      - Playwright 的拖曳收 selector；Selenium 的拖曳傳給它的元素。
+   * - 啟動單一瀏覽器
+     - ``WR_set_driver``
+     - ``WR_pw_launch``
+     - 下載 driver 與 BiDi 的引數在 Playwright 沒有對應，也不需要。
+   * - 標題斷言、重新載入
+     - ``WR_assert_title``、``WR_reload``\ （``ignore_cache``）
+     - ``WR_pw_check_current_page``\ （``title``）、``WR_pw_refresh``
+     - 略過快取的重新載入兩邊都走 DevTools（``Page.reload``），所以只支援
+       Chromium。
+   * - 鍵盤
+     - ``WR_press_keys``；``WR_send_keys``、``WR_press_key``、
+       ``WR_release_key`` 之後接 ``WR_perform``
+     - ``WR_pw_keyboard_press`` / ``_type`` / ``_down`` / ``_up``
+     - 按鍵名稱不同（``ENTER`` 與 ``Enter``）。按住 Shift 時 Selenium 會輸入
+       大寫，Playwright 不會。
+   * - 在游標位置操作滑鼠、鏈中的暫停
+     - ``WR_left_click``、``WR_right_click``、``WR_left_double_click``、
+       ``WR_left_click_and_hold``、``WR_release``\ （不帶元素）、
+       ``WR_pause``，之後接 ``WR_perform``
+     - ``WR_pw_mouse_down`` / ``WR_pw_mouse_up``、``WR_pw_wait_for_timeout``
+     - Selenium 的也可以帶已記錄的 ``TestObject`` 名稱；Playwright 的作用在
+       游標所在位置。Selenium 用秒，Playwright 用毫秒。
+   * - Origin 的 storage
+     - ``WR_clear_origin_storage``
+     - ``WR_pw_cdp``\ （``Storage.clearDataForOrigin``）
+     - 兩邊都只支援 Chromium。
+   * - 讀取頁面的命令（稽核、擷取、預算、模擬……）
+     - 以函式庫命名，例如 ``WR_sri_verify_page``、
+       ``WR_inp_tracker_install``、``WR_geo_locale_apply``、
+       ``WR_touch_gesture_dispatch``
+     - 同一批命令
+     - 它們作用在目前開著的瀏覽器上（見下方「兩個後端通用的命令」）。
    * - Init script、封鎖 URL
      - ``WR_add_script_to_evaluate_on_new_document``、``WR_block_urls`` /
        ``WR_unblock_urls``\ （CDP）
@@ -273,9 +314,8 @@ page-level 的動作會寫進測試紀錄，所以和 Selenium 的步驟一樣�
 Playwright 做不到：
 
 * Internet Explorer 與真正的 Safari；Playwright 的 WebKit 不是 Safari。
-* Selenium Grid 與雲端 grid（``WR_start_remote_driver``、
-  ``WR_start_remote_driver``）：它們使用 WebDriver 協定，Playwright
-  不支援。
+* Selenium Grid（``WR_start_remote_driver``）：它使用 WebDriver 協定，
+  Playwright 不支援。
 * Appium 行動 session（``WR_appium_*``）。
 * 視窗位置與大小（``WR_maximize_window``、``WR_minimize_window``、
   ``WR_fullscreen_window``、``WR_set_window_position``、
@@ -310,3 +350,28 @@ Appium（行動）
 ``appium_integration.gestures`` 提供高階手勢：``swipe`` / ``scroll`` /
 ``long_press`` / ``pinch`` / ``double_tap``，優先用 ``mobile:`` 擴充
 否則退回 W3C Actions。
+
+兩個後端通用的命令
+------------------
+
+來自 ``utils`` 各函式庫、會讀取或改變頁面的命令（各種稽核、``_install`` / ``_harvest`` 成對命令、預算、
+裝置與 API 的模擬）不綁定後端，會使用目前開著的瀏覽器：
+
+* 只開著 Selenium 瀏覽器：就用它，與以往相同；
+* 只開著 Playwright 頁面：用該頁面；
+* 兩者都開著：以 ``--backend playwright``\ （或 ``Executor.set_backend("playwright")``）啟動的執行使用
+  Playwright 頁面，否則使用 Selenium 瀏覽器。
+
+在 Playwright 上，它們透過一個替身運作，替身在目前的頁面與 frame 上提供這些命令用到的 Selenium driver
+功能（支援 ``arguments[i]`` 的 ``execute_script``、``execute_async_script``、頁面原始碼、URL 與標題、
+cookie、截圖、DevTools 呼叫、``get`` 與 ``set_window_size``）。需要知道的差異：非同步腳本在那裡沒有 30 秒
+逾時，``set_window_size`` 設定的是 viewport，以 DevTools 為基礎的命令只支援 Chromium（在 Selenium 上
+也是如此）。
+
+需要 Selenium 才有的功能的命令，在 Playwright 上會以明確的訊息失敗，不會默默什麼都不做：訊息為
+``<command> uses the Selenium driver's '<member>', which the Playwright backend does not have; run it
+with a Selenium browser`` 或 ``<command> needs the Selenium backend (<what>); start a Selenium browser first``。這些命令是
+``WR_multi_tab_*``\ （它們指的是 Selenium 的 window handle）、``WR_bidi_backend_subscribe``、
+``WR_cdp_tap_start``、``WR_console_error_budget_page``\ （瀏覽器 log）、``WR_dismiss_cookie_consent``，
+以及對真實 Selenium 視窗操作的 ``WR_ac_*`` 命令。
+

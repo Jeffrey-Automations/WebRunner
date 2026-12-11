@@ -19,16 +19,17 @@ class LLMAssistError(WebRunnerException):
     """Raised when no LLM callable is registered or the response is malformed."""
 
 
-_llm_callable: Callable[[str], str] | None = None
+_llm_callable: Callable[[str], str] | None = None  # pylint: disable=invalid-name  # module state, not a constant
 
 
 def set_llm_callable(callable_obj: Callable[[str], str] | None) -> None:
     """登錄一個 ``Callable[[str], str]`` 用於後續所有 prompt。"""
-    global _llm_callable
+    global _llm_callable  # pylint: disable=global-statement  # the one registered callable of the process
     _llm_callable = callable_obj
 
 
 def has_llm_callable() -> bool:
+    """True when an LLM callable has been registered."""
     return _llm_callable is not None
 
 
@@ -113,6 +114,28 @@ def _extract_json_array(text: str) -> Any:
         return json.loads(match.group(0))
     except ValueError as error:
         raise LLMAssistError(f"LLM JSON array did not parse: {error}") from error
+
+
+def coerce_confidence(value: Any) -> float:
+    """A confidence an LLM returned, as a float clamped to ``[0, 1]``; 0 when it is not a number."""
+    try:
+        score = float(value)
+    except (TypeError, ValueError):
+        return 0.0
+    if score < 0.0:
+        return 0.0
+    if score > 1.0:
+        return 1.0
+    return score
+
+
+def coerce_str_list(value: Any) -> list[str]:
+    """A list of strings an LLM returned: a list is stringified item by item, a lone string is wrapped."""
+    if isinstance(value, list):
+        return [str(item) for item in value]
+    if isinstance(value, str):
+        return [value]
+    return []
 
 
 # ----- self-healing locator hook ------------------------------------------

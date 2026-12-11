@@ -296,6 +296,7 @@ je_web_runner/
     ├── extensions/              # Browser extension loaders
     ├── factories/               # Factory pattern helpers
     ├── file_process/            # File utilities
+    ├── flow/                    # Action-file variables + ${name} placeholders
     ├── file_transfer/           # Upload / download helpers
     ├── generate_report/         # HTML/JSON/XML/JUnit/Allure + manifest
     ├── har_diff/                # HAR file diff
@@ -312,6 +313,7 @@ je_web_runner/
     ├── perf_metrics/            # FCP / LCP / CLS / TTFB
     ├── pom_generator/           # POM skeleton from URL/HTML
     ├── project/                 # Project template generator
+    ├── project_config/          # webrunner.toml / [tool.webrunner] run defaults
     ├── recorder/                # JS-injection recorder + PII mask
     ├── replay_studio/           # HTML timeline studio
     ├── run_ledger/              # ledger · flaky · classifier
@@ -349,6 +351,7 @@ je_web_runner/
 | `fanout_demo.py` | `fanout.run_fan_out` 平行 HTTP 預檢。 |
 | `pii_redact_demo.py` | `pii_scanner.scan_text` + `redact_text` + `assert_no_pii`（純邏輯）。 |
 | `quick_smoke.json` | 透過執行器 CLI 執行的最小 `WR_set_driver` → `WR_sleep` → `WR_execute_script` → `WR_quit_all` 冒煙測試。 |
+| `flow/suite.json` + `flow/steps/` | 針對 `examples/agent_demo` 本機頁面的動作檔語言示範：`meta`（`vars`、`setup`、`teardown`、`fail_fast`）、`${name}` 佔位符、`WR_for_each`、帶 `params` 的 `WR_call_file`、`WR_capture`、以 `succeeds` 為條件的 `WR_if`、`WR_try`、`WR_assert_var`。無頭 Chrome，不需網路。 |
 
 直接執行一個 Python 範例：
 
@@ -360,6 +363,14 @@ python examples/google_search.py
 
 ```bash
 python -m je_web_runner -e examples/quick_smoke.json
+```
+
+執行動作檔語言的範例（它從 `WR_DEMO_BASE` 指定的目錄讀取頁面）：
+
+```bash
+export WR_DEMO_BASE="file://$(pwd)/examples/agent_demo"         # PowerShell: $env:WR_DEMO_BASE = "file:///$((Get-Location).Path -replace '\\','/')/examples/agent_demo"
+python -m je_web_runner -e examples/flow/suite.json --report flow_report
+python -m je_web_runner -d examples/flow --exclude-tag sub-flow  # 同一件事，改以目錄執行
 ```
 
 ## 測試分層
@@ -545,6 +556,132 @@ WebRunner 橋接取用 `executor` 與 `execute_one`，Jeffrey_RPA 以那個確�
 
 負數或非數字的 `seconds` 會擲出 `ValueError`。若要在 JavaScript 內部進行節奏控制（例如等待來自頁面的自訂事件），請使用帶有 `setTimeout` 驅動回呼的 `WR_execute_async_script`。
 
+### 變數
+
+動作可以存下一個值，讓後面的動作使用。執行器會在呼叫命令之前，把動作參數裡的 `${name}` 換成實際的值：
+
+```python
+[
+    ["WR_set_var", {"name": "base", "value": "${ENV.BASE_URL}"}],
+    ["WR_to_url", {"url": "${base}/login"}],
+    ["WR_capture", {"name": "title", "action": ["WR_get_title"]}],
+    ["WR_assert_title", {"value": "${title}"}],
+]
+```
+
+- `WR_set_var`（`name`、`value`）存下一個值；`WR_capture`（`name`、`action`）執行一個動作並存下它的回傳值。`WR_get_var`、`WR_unset_var`、`WR_clear_vars` 與 `WR_list_vars`（只列名稱）用來讀取與移除。
+- `${name}` 讀取變數，`${name.key.0}` 讀取 dict 的鍵或 list 的索引，`${ENV.KEY}` 讀取環境變數（`WR_load_env` 之後即為 `.env` 檔的值）。
+- 參數剛好是一個佔位符時，會得到保留型別的值（數字、list……）；佔位符在較長的字串裡時，值會以文字插入。
+- 指向未知名稱的佔位符會原樣保留，所以資料集的 `${ROW.col}` 與腳本裡的 JavaScript 樣板字面值照常運作。變數存在但路徑不存在時，該動作失敗。
+- 命令名稱永遠不會被替換。動作的紀錄顯示的是原本寫的內容，不是展開後的值。
+- 變數屬於執行器，會一直保留到 `WR_clear_vars`；以目錄執行時，後面的檔案看得到前面檔案的變數（`--parallel-mode process` 讓每個工作行程各有一份，`--parallel-mode async` 則讓每個檔案各有一份隨檔案結束的副本）。
+
+### 流程控制
+
+區塊決定哪些動作會執行。區塊裡的動作就是一般的動作，所以區塊可以巢狀：
+
+```python
+[
+    ["WR_for_each", {"items": ["/", "/pricing", "/docs"], "var": "path", "do": [
+        ["WR_to_url", {"url": "${base}${path}"}],
+        ["WR_if", {
+            "condition": {"succeeds": ["WR_wait_for_element", {"selector": "#cookie-banner", "timeout": 2}]},
+            "then": [["WR_dismiss_cookie_consent"]],
+        }],
+    ]}],
+    ["WR_try", {
+        "do": [["WR_retry_block", {"retries": 2, "backoff": 1, "do": [
+            ["WR_refresh"],
+            ["WR_wait_for_title", {"pattern": "Dashboard", "timeout": 5}],
+        ]}]],
+        "on_error": [["WR_save_screenshot", {"file_path": "dashboard_never_loaded.png"}], ["WR_fail", {"message": "${error}"}]],
+        "always": [["WR_quit_all"]],
+    }],
+]
+```
+
+| 命令 | 參數 | 作用 |
+|---|---|---|
+| `WR_if` | `condition`、`then`、`otherwise` | 條件成立時執行 `then`，不成立時執行 `otherwise`。 |
+| `WR_for_each` | `items`、`do`、`var`（預設 `item`）、`index_var` | 對每個項目執行一次 `do`；項目與其位置是變數，迴圈結束即消失。 |
+| `WR_repeat` | `times`、`do`、`index_var` | 把 `do` 執行固定次數。 |
+| `WR_while` | `condition`、`do`、`max_iterations`（必填） | 條件成立時重複執行 `do`；執行 `max_iterations` 輪後條件仍成立就失敗。 |
+| `WR_try` | `do`、`on_error`、`always` | 有 `on_error` 時，`do` 失敗會執行它（失敗訊息為 `${error}`），該動作算通過；`always` 一定會執行。 |
+| `WR_retry_block` | `do`、`retries`、`backoff` | 區塊內任一動作失敗時，整個區塊從頭重跑。 |
+| `WR_fail` | `message` | 直接失敗。 |
+| `WR_assert_var` | `var`、`op`、`value` | 變數不符合運算子時失敗。 |
+
+條件是 JSON 物件，絕不是程式碼：`{"var": "name.path", "op": "eq", "value": 1}`、`{"succeeds": [action]}`（該動作沒有失敗時為真）、`{"all": [...]}`、`{"any": [...]}`、`{"not": ...}`，或 `"${flag}"` 這樣的單純值。運算子：`eq`、`ne`、`gt`、`ge`、`lt`、`le`、`contains`、`in`、`startswith`、`endswith`、`exists`、`truthy`（預設）、`falsy`。
+
+第一個失敗的動作會中止所在的區塊，並讓持有該區塊的動作失敗，只記錄一次。清單刻意處理掉的失敗（`succeeds` 條件的動作、有 `on_error` 的 `WR_try`、被 `WR_retry_block` 或重試策略重跑的那一次嘗試）不算這次執行的失敗：在測試紀錄中，它的錯誤文字會移到 `handled_exception`，報告與 `--rerun-failed` 都不會計入。每個巢狀動作都要通過與頂層動作相同的閘門（被拒絕的命令、任意腳本閘門、MCP 政策），佔位符在動作執行時才展開，所以迴圈每一輪看到的都是當輪的值。
+
+### 呼叫另一個動作檔
+
+`WR_call_file`（`path`、`params`）在原處執行另一個動作檔的動作，共用的流程只要寫一次：
+
+```python
+# flows/login.json
+[
+    ["WR_to_url", {"url": "${base}/login"}],
+    ["WR_find_element_by", {"selector": "#user"}],
+    ["WR_element_input", {"input_value": "${user}"}],
+]
+
+# flows/checkout.json
+[
+    ["WR_call_file", {"path": "login.json", "params": {"base": "${ENV.BASE_URL}", "user": "alice"}}],
+    ["WR_to_url", {"url": "${ENV.BASE_URL}/cart"}],
+]
+```
+
+- `params` 會成為被呼叫檔案的變數，呼叫結束即消失。呼叫端的其他變數也看得到。
+- 相對的 `path` 從發出呼叫的檔案所在目錄算起（`--execute_str`、socket server 與 MCP 工具則從工作目錄算起）。
+- 被呼叫的檔案必須在工作目錄之下，或在這次執行起始檔案的目錄之下；`..` 到不了其他地方。正在執行的檔案不能再被呼叫，呼叫最多巢狀 20 層。
+- 第一個失敗的動作會中止被呼叫的檔案，並讓 `WR_call_file` 這個動作失敗。`WR_execute_files` 是較舊的命令：不接受參數、路徑從工作目錄算起，而且只記錄失敗、自己不會失敗。
+
+### 共用定位器檔
+
+定位器檔把專案裡的元素集中取邏輯名稱，頁面變動時只需改一處：
+
+```json
+{
+  "login_button": {"by": "css selector", "value": "#login"},
+  "user_field": {"by": "id", "value": "user"}
+}
+```
+
+```python
+[
+    ["WR_load_locators", {"path": "locators.json"}],
+    ["WR_find_recorded_element", {"element_name": "user_field"}],
+    ["WR_element_input", {"input_value": "alice"}],
+    ["WR_find_recorded_element", {"element_name": "login_button"}],
+    ["WR_element_click"],
+]
+```
+
+`WR_load_locators`（`path`，相對於動作檔）把每個項目以其名稱存起來；`WR_save_locator`（`name`、`value`、`by`）則存一個。之後兩個後端依記錄名稱查找的命令（`WR_find_recorded_element`、`WR_pw_find_element`……）都可以使用邏輯名稱。`by` 是 Selenium 的定位策略（預設 `css selector`，另有 `id`、`xpath`、`link text`……）。也可以用 `--locators FILE`，或在專案設定檔寫 `locators = ["locators.json"]`，讓整次執行都載入這些檔案。
+
+### 函式庫命令
+
+`je_web_runner/utils` 底下的每個輔助函式庫都可以從動作檔使用。原本只為 Python 呼叫者寫的函式庫，現在有名為 `WR_<函式庫>_<動詞>` 的轉接命令（例如 `WR_sri_verify_html`、`WR_cors_matrix_classify`、`WR_flake_detector_scores`）：它們接收並回傳 JSON 值，所以結果可以搭配 `WR_capture`、`WR_if` 與 `WR_assert_var` 使用。
+
+```python
+[
+    ["WR_to_url", {"url": "${base}/checkout"}],
+    ["WR_sri_verify_assert_all_ok"],                                   # reads the current page
+    ["WR_capture", {"name": "leaks", "action": ["WR_token_leak_detector_scan_page"]}],
+    ["WR_assert_var", {"var": "leaks", "op": "eq", "value": []}],
+    ["WR_wcag22_touch_target_audit_page"],
+    ["WR_download_verify_assert", {"path": "downloads/invoice.pdf", "checks": {"min_size_bytes": 1024}}],
+]
+```
+
+- 一個函式庫的命令通常有三種：依你傳入的資料回傳結果的；名稱含 `_page`（或省略資料參數時自動改讀頁面）、從目前 Selenium 瀏覽器的頁面讀取的；以及名稱含 `assert`、檢查不通過就讓動作失敗的。
+- `python -m je_web_runner --list-commands` 會印出所有名稱；`docs/reference/command_reference.md` 有每個命令的參數與說明，語言伺服器與 `--lint` 也會依此檢查檔案。
+- 只能搭配呼叫者提供的 Python callable 或執行中物件的函式庫（瀏覽器池、函式的扇出、delta-debugging 執行器……）沒有命令；`je_web_runner/utils/executor/_adapter_commands.py` 列出它們與原因。
+- 會連到參數所指定主機的命令（`WR_tls_cipher_audit_handshake`、`WR_graphql_execute`、`WR_otp_interceptor_wait`……）或會啟動本機行程的命令，MCP 的執行工具預設會拒絕，除非設定 `WEBRUNNER_MCP_ALLOW_UNSAFE_COMMANDS=1`。
+
 ### 頂層形態
 
 ```python
@@ -556,7 +693,36 @@ WebRunner 橋接取用 `executor` 與 `execute_one`，Jeffrey_RPA 以那個確�
 }
 ```
 
-`meta.tags` 與 `meta.depends_on` 會被 CLI 擷取，用於過濾和拓撲執行。
+`meta.tags` 與 `meta.depends_on` 會被 CLI 擷取，用於過濾和拓撲執行。`meta` 的其餘部分由執行器讀取：
+
+```json
+{
+  "meta": {
+    "tags": ["checkout"],
+    "vars": {"base": "${ENV.BASE_URL}", "user": "alice"},
+    "setup": [["WR_new_driver", {"webdriver_name": "chrome"}]],
+    "teardown": [["WR_quit_all"]],
+    "retries": 1,
+    "fail_fast": true
+  },
+  "webdriver_wrapper": [
+    ["WR_call_file", {"path": "login.json", "params": {"user": "${user}"}}],
+    ["WR_to_url", {"url": "${base}/cart"}]
+  ]
+}
+```
+
+| 鍵 | 作用 |
+|---|---|
+| `setup` | 在檔案本身的動作之前執行的動作。 |
+| `teardown` | 在其後執行的動作；前面有動作失敗時、以及 fail-fast 之下也照樣執行。 |
+| `vars` | 預設變數：同名變數尚未存在時才設定。 |
+| `skip` | 文字形式的原因。檔案的動作、`setup` 與 `teardown` 都不執行，原因會被記錄。 |
+| `retries`、`retry_backoff` | 這個檔案每個動作的額外嘗試次數，以及兩次之間的秒數；結束後恢復原本的重試策略。 |
+| `fail_fast` | 這個檔案用 `true` 或 `false`，不論執行器的設定為何。 |
+| `dataset` | 動作檔旁邊的 `.csv` 或 `.json` 檔，或直接寫出資料列（物件的清單）。檔案的動作會對每一列執行一次，以 `${ROW.column}` 讀取該列、以 `${ROW_INDEX}` 讀取其位置；`setup` 與 `teardown` 只在所有列的前後各執行一次。 |
+
+**Fail-fast。** 預設情況下，失敗的動作會被記錄，然後繼續執行下一個。`executor.set_fail_fast(True)`、`["WR_set_fail_fast"]`（從下一份清單起生效）或 `meta.fail_fast` 可以改變這點：第一個動作失敗之後，其餘動作會被記錄為已跳過而不執行，`teardown` 除外。它作用於一份清單或一個檔案的動作，不作用於單次的 `execute_one` 呼叫。
 
 ### 新增自訂命令
 
@@ -595,7 +761,7 @@ Selenium 後端也有對應 Playwright 元素與頁面輔助命令的版本：�
 
 ### Playwright
 
-Playwright 後端在 `WR_pw_*` 下涵蓋 Selenium 封裝的大部分日常操作，但不是一對一的複本。`docs/source/Zh/doc/backends/backends_doc.rst` 裡的對照表列出對應的命令與差異（例如逾時用毫秒而不是秒、分頁只能依索引切換）、另一個後端做不到的功能（只有 Selenium：Internet Explorer、Selenium Grid、Appium、作業系統視窗的位置與大小；只有 Playwright：WebKit、trace viewer、每個動作前自動等元素可操作），以及另一個後端還沒有的功能。
+Playwright 後端在 `WR_pw_*` 下涵蓋 Selenium 封裝的大部分日常操作，但不是一對一的複本。`docs/source/Zh/doc/backends/backends_doc.rst` 裡的對照表列出對應的命令與差異（例如逾時用毫秒而不是秒、分頁只能依索引切換）、另一個後端做不到的功能（只有 Selenium：Internet Explorer、Selenium Grid、Appium、作業系統視窗的位置與大小；只有 Playwright：WebKit、trace viewer、每個動作前自動等元素可操作）。
 
 頁面級快捷方法會把額外的 Playwright 選項原樣傳下去（`button`、`modifiers`、`timeout`、`force`、`wait_until` …），頁面級動作會像 Selenium 的步驟一樣寫進測試紀錄，網站自己開的分頁（popup、`window.open`）也會被追蹤，`WR_pw_switch_to_page` 可以切過去。命令如下：
 
@@ -773,7 +939,7 @@ asyncio.run(main())
 
 ## 品質與安全
 
-- **動作 linter** —— `WR_lint_action` / `WR_lint_action_file` 標記舊式命令名、硬編碼 URL、危險腳本、缺失標籤、連續重複動作。
+- **動作 linter** —— `WR_lint_action` / `WR_lint_action_file` 標記舊式命令名、硬編碼 URL、危險腳本、缺失標籤、連續重複動作、未註冊的命令、命令不接受的關鍵字（通常是打錯字）或漏填的必要參數（依命令本身的簽章檢查）、不是動作清單的區塊參數、沒有 `max_iterations` 的 `WR_while`，以及（以資訊等級）檔案內沒有任何動作設定的 `${name}`。區塊內與 `meta.setup` / `meta.teardown` 的動作和頂層動作一樣會被檢查，`--validate` 也會檢查它們的形狀。
 - **遷移小幫手** —— `python -m je_web_runner --migrate ./actions` 將十一個舊式別名重寫為其偏好名稱（`--migrate-dry-run` 只報告而不寫入）。
 - **硬編碼密鑰掃描器** —— `WR_scan_secrets_file` / `WR_assert_no_secrets` 在 AWS / GitHub / Slack / JWT / Google / 私鑰字串落入提交之前將其攔截。
 - **安全回應標頭稽核** —— `WR_audit_security_headers_url` 檢查 HSTS / CSP / X-Frame-Options / X-Content-Type-Options / Referrer-Policy / Permissions-Policy。
@@ -855,10 +1021,10 @@ WebRunner 隨附一個 [Model Context Protocol](https://modelcontextprotocol.io/
 python -m je_web_runner.mcp_server
 ```
 
-預設工具清單（28 個工具）公開：
+預設工具清單（31 個工具）公開：
 
 即時瀏覽器執行：
-- `webrunner_run_actions` —— 執行任意 `WR_*` 動作清單。涵蓋全部 547 個 `WR_*` 命令，包括進階 WebDriverWrapper 新增項：`WR_attach_to_existing_browser`、`WR_execute_cdp_cmd`、`WR_set_timezone` / `_locale` / `_device_metrics` / `_user_agent` / `_extra_http_headers` / `_geolocation` / `_network_conditions`、`WR_block_urls` / `_set_cache_disabled` / `_set_download_directory`、`WR_save_cookies` / `_load_cookies` / `_clear_origin_storage`、`WR_save_full_page_screenshot` / `_print_page`、`WR_reload(ignore_cache=True)`、`WR_bring_to_front`、`WR_switch_to_window_by_url|title`、`WR_new_window` / `_close_window`、頁面中繼資料取值器、Fetch 攔截原語、`WR_add_script_to_evaluate_on_new_document`……
+- `webrunner_run_actions` —— 執行任意 `WR_*` 動作清單。涵蓋全部 1203 個 `WR_*` 命令，包括進階 WebDriverWrapper 新增項：`WR_attach_to_existing_browser`、`WR_execute_cdp_cmd`、`WR_set_timezone` / `_locale` / `_device_metrics` / `_user_agent` / `_extra_http_headers` / `_geolocation` / `_network_conditions`、`WR_block_urls` / `_set_cache_disabled` / `_set_download_directory`、`WR_save_cookies` / `_load_cookies` / `_clear_origin_storage`、`WR_save_full_page_screenshot` / `_print_page`、`WR_reload(ignore_cache=True)`、`WR_bring_to_front`、`WR_switch_to_window_by_url|title`、`WR_new_window` / `_close_window`、頁面中繼資料取值器、Fetch 攔截原語、`WR_add_script_to_evaluate_on_new_document`……
 - `webrunner_run_action_files` —— 批次執行磁碟上的 JSON 檔案
 - `webrunner_list_commands` —— 探索完整的 `WR_*` 介面面
 
@@ -915,8 +1081,14 @@ serve_stdio(server=server)
 - stdio 一律是 UTF-8、行尾 `\n`，與主控台字碼頁無關。行程寫到 stdout 的其他內容（`print`、子行程）都改走 stderr，所以客戶端只會收到協定訊息。
 - 工具執行失敗時回傳 `isError: true` 與錯誤訊息，讓客戶端能修正呼叫。`webrunner_run_actions` 與 `webrunner_run_action_files` 在有動作失敗時也會設 `isError`，並把失敗的紀錄鍵列在 `failed`。
 - 未知的工具或不是物件的 `arguments` 回 JSON-RPC `-32602` 錯誤。通知（notification）一律不回應，批次請求以 `-32600` 拒絕。
-- 執行工具會拒絕 `WR_add_package_to_executor`、`WR_add_package_to_callback_executor`、`WR_set_allow_arbitrary_script` 與操作或讀取桌面的 `WR_ac_*` 命令（`WR_ac_available`、`WR_ac_list_commands` 以外的全部），巢狀的動作清單也一樣：模型不應能載入 `os`、重新打開操作者關掉的腳本閘門，或透過 AutoControl 碰到桌面。設 `WEBRUNNER_MCP_ALLOW_UNSAFE_COMMANDS=1` 可解除。設了 `WEBRUNNER_MCP_ROOT` 時，`webrunner_run_action_files` 與 `webrunner_compute_trend` 只讀取該目錄內的檔案。
+- 執行工具會拒絕 `WR_add_package_to_executor`、`WR_add_package_to_callback_executor`、`WR_set_allow_arbitrary_script` 與操作或讀取桌面的 `WR_ac_*` 命令（`WR_ac_available`、`WR_ac_list_commands` 以外的全部），巢狀的動作清單也一樣：模型不應能載入 `os`、重新打開操作者關掉的腳本閘門，或透過 AutoControl 碰到桌面。設 `WEBRUNNER_MCP_ALLOW_UNSAFE_COMMANDS=1` 可解除。設了 `WEBRUNNER_MCP_ROOT` 時，`webrunner_run_action_files`、`webrunner_compute_trend` 與 `webrunner_lint_action_file` 只讀取該目錄內的檔案，而且透過 `webrunner_run_actions` 或 `webrunner_run_action_files` 執行的動作清單無法把檔案寫到該目錄之外（報告、匯出、截圖：任何由 Python 開啟寫入的檔案；系統暫存目錄仍可寫入）。這是針對檔案引數的圍欄，不是沙箱：瀏覽器自己下載的檔案，或 Playwright driver 行程寫出的檔案不在其範圍內。
 - 每個工具都有 `title` 與 `annotations`：離線工具與 `webrunner_list_commands` 是 `readOnlyHint: true`，兩個執行工具是 `destructiveHint: true`、`openWorldHint: true`。輸入 schema 說明每個參數並拒絕未知參數；參數不符時回傳 `isError` 結果並指出問題。結果是 JSON 物件時也會以 `structuredContent` 送出，兩個執行工具另外宣告 `outputSchema`。
+
+除了工具之外，伺服器在它支援的每個協定版本都提供 **resources** 與 **prompts**：
+
+- Resources：`webrunner://commands`（命令參考）、`webrunner://schema/action`（動作檔的 JSON schema）、`webrunner://guide/action-language`（動作檔寫法：形態、變數、流程控制、`WR_call_file`、`meta`、資料集、定位器檔），以及範本 `webrunner://commands/{name}`（單一命令的簽章與說明；若 MCP 政策拒絕該命令會註明）。內容在讀取時才產生。
+- Prompts：`write_action_file`（`goal`，選填 `start_url`）、`fix_failing_action_file`（`action_json`、`failure_text`）與 `explain_action_file`（`action_json`）。引數以明確分隔的資料插入，絕不當成指示。
+- 不提供 `resources/subscribe` 與 `completion/complete`。
 
 ## 動作 JSON LSP
 
@@ -926,7 +1098,88 @@ serve_stdio(server=server)
 python -m je_web_runner.action_lsp
 ```
 
-`textDocument/completion` 回傳每個已註冊的 `WR_*` 命令；`textDocument/publishDiagnostics` 在 `didOpen` / `didChange` 時執行動作 linter。可與 VS Code 的 *Configure JSON Language Servers* 或 JetBrains LSP 外掛搭配使用。
+也會安裝成主控台指令 `webrunner-lsp`。它提供：
+
+- **補全**依游標位置而定：動作第一個元素補命令名稱，引數物件裡補該命令的參數名稱，`${` 之後補變數名稱。
+- **Hover**：停在命令名稱上會顯示簽章與說明。
+- **診斷**：`didOpen` / `didChange` 時執行動作 linter，每個發現標在它所指的動作或引數那一行（包含巢狀動作），並以規則名稱作為 `code`；`didClose` 時清除。
+- **Quick fix**：只有一個新別名的舊式命令名稱可一鍵替換。
+- **Format Document**：清單形式的動作檔可格式化成標準排版。
+
+不論主控台使用何種編碼，訊息一律以 UTF-8 位元組分框。文件可以是動作清單，也可以是 `webdriver_wrapper` 存放動作清單的物件。可與 VS Code 的 *Configure JSON Language Servers* 或 JetBrains LSP 外掛搭配使用。
+
+## 在 CI、pytest 與外掛中使用
+
+### pytest plugin
+
+安裝 WebRunner 時會註冊一個 pytest plugin，把動作檔變成測試。專案沒有明確啟用之前，它什麼都不做：
+
+```toml
+[tool.pytest.ini_options]
+webrunner_action_paths = ["actions"]
+```
+
+或執行 `pytest --webrunner-actions actions`。之後這些路徑底下的每個動作文件就是一個測試（`actions/login.json::login`）：
+
+- 檔案透過執行器執行，所以 `meta`（setup、teardown、vars、dataset、retries、fail_fast）會生效，`WR_call_file` 也從該檔案解析。每個測試有自己的變數。
+- 有動作失敗時測試失敗；報告會列出失敗的動作與錯誤。
+- `meta.skip` 會以該原因跳過測試。`meta.tags` 會成為 marker（`-m smoke`；字母、數字與 `_` 以外的字元會變成 `_`），每個動作檔另有 `webrunner` 這個 marker。
+- `--webrunner-fail-fast` 讓每個檔案在第一個失敗的動作停下。
+- 資料集、定位器檔與其他不是動作文件的 JSON 會被忽略。只供 `WR_call_file` 呼叫的檔案如果放在已啟用的路徑下也會成為測試：請把這類檔案放在別處，或給它 `meta.skip`。
+
+沒有啟用時，plugin 不收集任何東西，也不會匯入 WebRunner，所以不會拖慢其他專案的 pytest。
+
+### GitHub Action
+
+儲存庫根目錄是一個 composite action，會安裝 WebRunner 並執行一個目錄的動作檔：
+
+```yaml
+- uses: actions/checkout@<commit sha>
+- uses: Integration-Automation/WebRunner@<commit sha>
+  with:
+    actions-dir: actions
+    report: reports/run          # optional; uploads reports/run* as an artifact
+    report-format: json,junit    # optional
+    shard: 1/4                   # optional
+    parallel: 2                  # optional
+    parallel-mode: process       # optional
+    tag: smoke                   # optional
+    fail-fast: "true"            # optional
+    channel: dev                 # optional: je_web_runner_dev instead of je_web_runner
+    extra-args: --env staging --var base=https://staging.example
+```
+
+輸出為 `exit-code` 與 `artifact-name`。它可在 Linux 與 Windows runner 上執行，使用 runner 既有的瀏覽器；動作檔以無頭模式啟動（`["WR_set_driver", {"webdriver_name": "chrome", "options": ["--headless=new"]}]`）。`examples/ci/webrunner-shards.yml` 示範分片矩陣，最後一個 job 用 `--merge-reports` 合併各分片的報告。
+
+### Runner 映像檔
+
+`docker/Runner.Containerfile` 會建出含 Chromium、其 driver 與 `webrunner` 進入點的映像檔：
+
+```bash
+docker build -f docker/Runner.Containerfile -t webrunner-runner docker
+docker run --rm --shm-size=1g -v "$PWD:/work" webrunner-runner -d actions --report reports/run
+```
+
+- 容器以 uid 65532 在 `/work` 執行；把動作檔掛載到那裡並確保可寫入（Linux 上必要時加 `--user "$(id -u):$(id -g)"`）。
+- 在映像檔中，啟動瀏覽器時要用 `"install_driver": false` 與選項 `--headless=new`、`--no-sandbox`、`--disable-dev-shm-usage`。
+- `--build-arg WEBRUNNER_PACKAGE=je_web_runner==<版本>`（或 `je_web_runner_dev`）選擇套件；`--build-context wheels=dist --build-arg WEBRUNNER_PACKAGE=/wheels/<wheel>` 安裝本機的 wheel。需要 BuildKit。
+- 本專案沒有發佈這個映像檔。`k8s_runner.RUNNER_IMAGE`（`ghcr.io/integration-automation/webrunner-runner:latest`，`ShardJobConfig` 的預設映像）只是一個名稱：請自行建置並以該名稱推送，或傳入自己的 `image`。每當這些檔案變更時，workflow `.github/workflows/runner_distribution.yml` 會建置映像檔、在其中執行 `examples/ci/image/smoke.json`，並在 Linux 與 Windows runner 上執行 composite action。
+
+### 命令外掛
+
+已安裝的套件可以透過 entry point 群組 `je_web_runner.commands` 新增 `WR_*` 命令：
+
+```toml
+# the plugin's pyproject.toml
+[project.entry-points."je_web_runner.commands"]
+my_checks = "my_package.webrunner_commands:COMMANDS"   # {"WR_my_check": function, ...}
+```
+
+不會因為安裝了就被載入。由操作者指名要載入的外掛：`--plugin my_checks`（可重複）、專案設定檔的 `plugins = ["my_checks"]`，或從 Python 呼叫 `load_command_plugins(["my_checks"])`；`--list-plugins` 會列出已安裝的外掛。命令名稱已被占用、或不是 `WR_*` 開頭的外掛會被拒絕，而且沒有任何動作命令能載入外掛。
+
+### 逐步執行檔案
+
+`--step` 會在每個頂層動作之前、以及每個 `WR_breakpoint` 暫停：`n`（或 Enter）執行該動作，`c` 繼續到下一個中斷點，`v` 顯示變數，`q` 停止並把其餘動作記為未執行。區塊內的動作會隨區塊一起執行。沒有 `--step` 時 `WR_breakpoint` 什麼都不做，所以留在檔案裡的中斷點不會卡住無人看管的執行。`--step` 只適用於循序執行。
 
 ## 更多能力
 
@@ -935,7 +1188,7 @@ python -m je_web_runner.action_lsp
 ### CLI 與編排優化
 
 - **正規表示式測試選擇器** —— `test_filter.name_filter.filter_paths(paths, include=["smoke.*"], exclude=["slow"])` 只保留相符的候選路徑；與現有的標籤過濾正交。
-- **行程監督者** —— `process_supervisor.ProcessSupervisor().kill_orphans()` 走訪作業系統行程表尋找 `chromedriver` / `geckodriver` / `msedgedriver` 並殺掉殘留（自動跳過 `os.getpid()`）。`with_watchdog(callable, timeout_seconds=300)` 用一個硬性掛鐘逾時擲出來包裹長時可呼叫物件。
+- **行程監督者** —— `process_supervisor.ProcessSupervisor().kill_orphans()` 走訪作業系統行程表尋找 `chromedriver` / `geckodriver` / `msedgedriver` 並依名稱殺掉找到的每一個（它無法分辨孤兒與使用中的 driver；要保留的請用 `protected_pids` 傳入；自動跳過 `os.getpid()`）。`with_watchdog(callable, timeout_seconds=300)` 用一個硬性掛鐘逾時擲出來包裹長時可呼叫物件。
 - **流水線 DSL** —— `pipeline.load_pipeline({"stages": [...]})` + `run_pipeline(pipeline, runner)` 執行多階段閘門：`continue_on_failure=True` 讓某階段非阻塞（linters / 掃描器），否則下游階段跳過。
 
 ### 前端 / 行動端 / 覆蓋率
@@ -966,7 +1219,7 @@ python -m je_web_runner.action_lsp
 ### 撰寫 / 格式化
 
 - **動作 JSON 格式化器** —— `action_formatter.format_actions(actions)` 寫出一個規範的多行陣列，kwargs 按穩定的「偏好優先再字母序」排列；`format_file(path)` 就地重格式化並報告 `(text, changed)`。
-- **Markdown → 動作 JSON** —— `md_authoring.parse_markdown(text)` 理解 `- open <url>`、`- click #id`、`- type "x" into <selector>`、`- wait 3s`、`- assert title "..."`、`- press Enter`、`- screenshot`、`- run template <name>`、`- quit`。不相符的行會保留為 `WR__note`，使往返無損。
+- **Markdown → 動作 JSON** —— `md_authoring.parse_markdown(text)` 理解 `- open <url>`、`- click #id`、`- type "x" into <selector>`、`- wait 3s`、`- assert title "..."`、`- press Enter`、`- screenshot`、`- run template <name>`、`- quit`。不相符的行會保留為 `WR_note`，使往返無損。它產出的每個命令都已註冊，所以結果可以直接執行：`WR_assert_title`、`WR_press_keys`、`WR_render_template`（填入動作範本並執行）與 `WR_note` 可以寫在任何動作檔裡，`accept_cookies` 範本使用的 `WR_dismiss_cookie_consent` 也一樣。
 
 ### 分流 / 生產可觀測性
 
@@ -984,6 +1237,8 @@ python -m je_web_runner.action_lsp
 - **工作區引導器** —— `bootstrapper.init_workspace("my-tests")` 放置 `actions/sample.json`、`.webrunner/ledger.json`、固定驅動範本、JSON schema、pre-commit 掛鉤，以及一個起步的 GitHub Actions 工作流程。
 - **驅動固定器** —— `driver_pin.install_for_browser(".webrunner/drivers.json", "firefox")` 讀取一個 JSON pin 檔案（`name` / `version` / `url` / `archive_format` / `binary_inside`），下載 + 解壓一次，然後從快取提供。繞過 webdriver-manager 在 CI 中命中的 GitHub API 速率限制。
 - **Selenium → Playwright 翻譯器** —— `sel_to_pw.translate_python_source(text)` 將 `driver.find_element(By.ID, "x")` 重寫為 `page.locator("#x")` 之類；`translate_action_list(actions)` 將 `WR_*` 動作 JSON 重寫為其 `WR_pw_*` 等價物（丟棄 `WR_implicitly_wait`，因為 Playwright 會自動等待）。
+- **一份動作檔，兩種後端** —— `--backend playwright`（或 `selenium`；專案設定檔的 `backend = "playwright"`；Python 的 `executor.set_backend(...)`）會在執行前翻譯每個動作檔，包含它用 `WR_call_file` 呼叫的檔案、區塊內的動作以及 `meta.setup` / `meta.teardown`。翻譯是嚴格的：引數會轉換（秒轉毫秒、`by` + 值轉成 selector、`WR_execute_script` 的內容會包裝讓 `arguments[i]` 仍可用），不操作任一瀏覽器的命令原樣通過，而含有沒有忠實對應命令的檔案（視窗最大化、alert、`WR_implicitly_wait`、Appium、遠端 Grid……）會整份被拒絕，並列出每個這樣的命令、位置與原因；不會默默丟掉任何東西。同一套翻譯也是 Python 的 `sel_to_pw.translate_for_backend(actions, backend)`、命令 `WR_sel_to_pw_translate_for_backend` 與 MCP 工具 `webrunner_translate_backend`。兩點須知：`WR_new_driver` 的選項沒有 `--headless` 時會翻成有視窗的 Playwright 瀏覽器；翻譯後的原始 selector 查找會把定位器存在保留名稱 `sel_to_pw.selector` 之下。
+- **函式庫命令兩個後端通用** —— 為 `utils` 函式庫讀取或改變頁面的命令（稽核、`_install` / `_harvest` 成對命令、預算、模擬，共數百個）不綁定後端：它們使用目前開著的瀏覽器，兩者都開著時依 `--backend` 決定。需要 Selenium 才有的功能（window handle、瀏覽器 log、BiDi）的命令，在 Playwright 上會失敗並指出缺少什麼。
 
 ### 測試撰寫
 
@@ -1695,6 +1950,8 @@ recorder_save_recording(
 
 錄製器注入一個靜態 JS 監聽器（無 CDP、無 eval），因此它在 Chrome / Firefox / Edge 上同樣有效。**敏感欄位預設被遮罩** —— `type=password`、名稱相符 `password / card_number / cvv / ssn / secret / token / api_key / otp / passcode` 的欄位，以及 13–19 位數字值，會被替換為 `***MASKED***`。
 
+它會錄下點擊、輸入的值、`<select>` 的選擇、核取方塊與單選鈕的變更、具名按鍵（Enter、Escape、Tab、方向鍵……），以及開始錄製時的頁面與之後不是由點擊或 Enter 造成的網址變更。輸出使用現行的命令名稱（`WR_save_test_object`、`WR_find_recorded_element`、`WR_element_click`、`WR_element_input`、`WR_element_select_by_value`、`WR_element_check`、`WR_press_keys`、`WR_to_url`），`recorder_save_recording(..., backend="playwright")` 則改寫出 `WR_pw_*` 命令；`WR_pw_recorder_save` 預設就是如此。網址裡的密碼、敏感的查詢參數，以及具名按鍵以外的輸入字元也會被遮罩。事件緩衝區存在頁面裡：導覽到新文件之後，請先取回事件再重新啟動錄製器。對元素 **Alt+點擊** 會記錄一個斷言而不是點擊：錄下它顯示的文字，重播時成為 `WR_element_assert`（Playwright 為 `WR_pw_element_assert`），而且這次點擊不會傳到頁面。
+
 ## CI / 整合
 
 ```python
@@ -1710,7 +1967,7 @@ from je_web_runner.utils.ci_annotations.github_annotations import (
 
 `docker/docker-compose.yml` 提供一個 Selenium Grid 4 堆疊（hub + Chrome + Firefox 節點）；`docker/.env.example` 公開版本固定和並行設定。
 
-[`docs/ide/`](../docs/ide/) 下的 IDE 設定範例將 VS Code 和 JetBrains 接線到由 `WR_export_action_schema` 產出的動作 JSON schema。
+[`docs/ide/`](../docs/ide/) 下的 IDE 設定範例將 VS Code 和 JetBrains 接線到由 `WR_export_action_schema` 產出的動作 JSON schema；[`docs/ide/action-lsp.md`](../docs/ide/action-lsp.md) 說明如何把動作 JSON 語言伺服器接到編輯器。這份 schema 不只檢查命令名稱：對寫成 `["WR_x", {...}]` 的動作，它知道該命令接受哪些引數名稱、哪些必填，以及寬鬆的型別，所以編輯器會在你輸入時標出拼錯或漏掉的引數。任何引數都可以寫成 `${placeholder}`。
 
 ## 桌面控制（AutoControl）
 
@@ -1815,12 +2072,55 @@ python -m je_web_runner -d ./actions --ledger ledger.json
 python -m je_web_runner -d ./actions --rerun-failed ledger.json
 python -m je_web_runner -d ./actions --shard 1/4
 python -m je_web_runner -d ./actions --watch ./actions
-python -m je_web_runner --report run                          # JSON + HTML + XML + JUnit
+python -m je_web_runner -d ./actions --report run             # JSON + HTML + XML + JUnit；執行期間自動開啟記錄
 python -m je_web_runner --validate ./action_smoke.json
 python -m je_web_runner --migrate ./actions --migrate-dry-run
 python -m je_web_runner -d ./actions --affected-by locator:login_button --affected-by url:/checkout
 python -m je_web_runner -d ./actions --changed-since origin/main --impact-cache .webrunner_impact_cache.json
+python -m je_web_runner -d ./actions --var base=https://staging.example --var retries=3   # ${base}, ${retries}
+python -m je_web_runner -d ./actions --env staging --env-dir ./config                     # 供 ${ENV.KEY} 使用的 .env.staging
+python -m je_web_runner -d ./actions --dataset users.csv     # 每個檔案對每一列執行一次，以 ${ROW.column} 讀取
+python -m je_web_runner -d ./actions --fail-fast             # 檔案與目錄都在第一個失敗處停止
+python -m je_web_runner -d ./actions --failure-bundle ./bundles  # 每個失敗的動作一個 zip：動作、錯誤、截圖、頁面 HTML
+python -m je_web_runner -d ./actions --isolate-files          # 每個檔案有自己的變數與已存的定位器
+python -m je_web_runner -d ./actions --backend playwright    # 用 Playwright 執行以 Selenium 命令寫的檔案（或反過來）
+python -m je_web_runner -e ./actions/login.json --step       # 每個動作前暫停：n 執行、c 繼續、v 看變數、q 停止
+python -m je_web_runner -d ./actions --plugin my_checks      # 載入已安裝外掛的命令；--list-plugins 列出名稱
+python -m je_web_runner --lint ./actions                     # 有 warning 時以 1 結束
+python -m je_web_runner --list-commands
+python -m je_web_runner -d ./actions --report run --report-format junit,json   # 只產生這些；另有 allure、interactive
+python -m je_web_runner --merge-reports all shard1 shard2 shard3                # 把各 shard 的報告合併成一份
+python -m je_web_runner --format ./actions                   # 標準排版；--format-check 只回報並以 1 結束
+python -m je_web_runner --export-schema schema.json --export-command-reference commands.md   # 供編輯器與文件使用
+python -m je_web_runner --init ./my_project                  # 起始工作區；既有檔案會保留
+python -m je_web_runner -d ./actions --config ci.toml        # 或 --no-config
 ```
+
+**專案設定檔。** 執行的預設值可以放在工作目錄的 `webrunner.toml`，或 `pyproject.toml` 的 `[tool.webrunner]` 表格裡。旗標優先於設定檔，設定檔優先於內建預設；沒有設定檔時行為完全不變。`--config FILE` 指定另一個檔案，`--no-config` 則不讀取任何設定檔。
+
+```toml
+# webrunner.toml（在 pyproject.toml 裡，同樣的鍵放在 [tool.webrunner] 之下）
+env = "staging"                 # 執行前載入 .env.staging
+fail_fast = true
+retries = 1
+retry_backoff = 0.5
+failure_screenshot_dir = "artifacts/failures"
+failure_bundle_dir = "artifacts/bundles"
+isolate_files = true
+report = "reports/run"
+ledger = ".webrunner/ledger.json"
+parallel = 4
+parallel_mode = "process"
+exclude_tag = ["sub-flow"]
+
+[vars]
+base = "${ENV.BASE_URL}"
+user = "alice"
+```
+
+`vars` 會成為變數（同名時 `--var` 優先）；`tag` 與 `exclude_tag` 是清單。未知的鍵或型別錯誤的值會在任何動作執行之前中止。在 `--parallel-mode process` 之下，每個工作行程都會拿到相同的變數、`.env` 檔、fail-fast 與重試設定。
+
+另有三個主控台指令用來啟動各自有模組的伺服器：`webrunner-mcp`（`python -m je_web_runner.mcp_server`）、`webrunner-lsp`（`python -m je_web_runner.action_lsp`）與 `webrunner-issue-worker`（`python -m je_web_runner.issue_worker`）。
 
 安裝套件時也會裝上兩個主控台指令 `webrunner` 與 `web_runner`，旗標、輸出與結束碼都和 `python -m je_web_runner` 相同（`webrunner -e actions.json`、`pipx run --spec je_web_runner webrunner -d ./actions`）。
 

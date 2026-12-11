@@ -10,6 +10,12 @@ review is still required, especially for:
 
 For action JSON the translator rewrites well-known ``WR_*`` commands to
 their ``WR_pw_*`` Playwright equivalents.
+
+:func:`translate_action_list` is the draft form: it covers a few commands and
+passes the rest through. To run one action file on either backend use
+:func:`je_web_runner.utils.sel_to_pw.backend_translate.translate_for_backend`,
+which covers the equivalents table of the backends page, converts arguments,
+and refuses what it cannot translate faithfully.
 """
 from __future__ import annotations
 
@@ -26,6 +32,8 @@ class SelToPwError(WebRunnerException):
 
 @dataclass
 class Translation:
+    """One translated source line: its number, the Selenium text, the Playwright draft and what changed."""
+
     line: int
     original: str
     translated: str
@@ -167,8 +175,10 @@ def translate_action_list(actions: list[Any]) -> list[list[Any]]:
 
 
 def supported_python_patterns() -> list[str]:
+    """The regular expressions :func:`translate_python_source` rewrites, as text."""
     return [pat.pattern for pat, _replacement, _note in _PYTHON_PATTERNS]
 
 
 def supported_action_commands() -> list[str]:
+    """The Selenium commands :func:`translate_action_list` rewrites or drops, sorted."""
     return sorted(_ACTION_COMMAND_MAP.keys())

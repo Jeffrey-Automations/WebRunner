@@ -31,12 +31,20 @@ INSTALL_SCRIPT = r"""
       const sentinel = await origRequest(type || 'screen');
       events.push({kind: 'acquire', type: type || 'screen', ts: Date.now()});
       const origRelease = sentinel.release.bind(sentinel);
+      // One release event per sentinel: release() also fires the sentinel's 'release' event, and a
+      // second release() of a released sentinel does nothing.
+      let logged = false;
       sentinel.release = async function () {
-        events.push({kind: 'release', type: sentinel.type, ts: Date.now(),
-                     by: 'app'});
+        if (!logged) {
+          logged = true;
+          events.push({kind: 'release', type: sentinel.type, ts: Date.now(),
+                       by: 'app'});
+        }
         return origRelease();
       };
       sentinel.addEventListener('release', () => {
+        if (logged) return;
+        logged = true;
         events.push({kind: 'release', type: sentinel.type,
                      ts: Date.now(), by: 'os'});
       });
@@ -52,6 +60,7 @@ INSTALL_SCRIPT = r"""
 
 @dataclass
 class WakeLockEvent:
+    """One wake-lock acquire or release recorded in the page."""
     kind: str        # "acquire" | "release"
     type: str = "screen"
     ts_ms: int = 0
@@ -60,18 +69,25 @@ class WakeLockEvent:
 
 @dataclass
 class WakeLockLog:
+    """The wake-lock events of a page, in recorded order."""
     events: list[WakeLockEvent] = field(default_factory=list)
 
     @property
     def acquired_count(self) -> int:
+        """Number of acquire events."""
         return sum(1 for e in self.events if e.kind == "acquire")
 
     @property
     def released_count(self) -> int:
+        """Number of release events."""
         return sum(1 for e in self.events if e.kind == "release")
 
 
 def parse_log(payload: Any) -> WakeLockLog:
+    """Build a ``WakeLockLog`` from the list recorded in the page, keeping only the
+    ``acquire`` and ``release`` entries. Raises ``WakeLockAssertError`` when the payload
+    is not a list.
+    """
     if not isinstance(payload, list):
         raise WakeLockAssertError("payload must be a list")
     events: list[WakeLockEvent] = []
@@ -91,6 +107,7 @@ def parse_log(payload: Any) -> WakeLockLog:
 
 
 def assert_acquired(log: WakeLockLog) -> None:
+    """Raise ``WakeLockAssertError`` when the page never acquired a wake lock."""
     if log.acquired_count == 0:
         raise WakeLockAssertError(
             "page never called navigator.wakeLock.request()"

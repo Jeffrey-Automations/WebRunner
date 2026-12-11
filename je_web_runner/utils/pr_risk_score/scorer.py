@@ -25,7 +25,7 @@ class PrRiskScoreError(WebRunnerException):
 # ---------- inputs ------------------------------------------------------
 
 @dataclass
-class PrSignals:
+class PrSignals:  # pylint: disable=too-many-instance-attributes  # value object, one field per risk signal
     """
     Per-PR aggregate signals. Each field is optional so a partial signal
     set still produces a (less-confident) score.
@@ -80,6 +80,7 @@ class RiskWeights:
     security: float = 1.0
 
     def total(self) -> float:
+        """Sum of every weight."""
         return sum(asdict(self).values())
 
 
@@ -93,6 +94,7 @@ class RiskReport:
     contributions: dict[str, float] = field(default_factory=dict)
 
     def is_blocking(self, block_at: float = 75.0) -> bool:
+        """Return True when the score reaches ``block_at``."""
         return self.score >= block_at
 
 
@@ -179,15 +181,14 @@ def score_pr(
         contributions[name] = round(contrib, 4)
     normalised = weighted_sum / weight_total
     score = round(_clip(normalised) * 100.0, 2)
-    reasons = sorted(
-        (
-            r for r in (
-                _format_reason(name, components[name], getattr(weights, name))
-                for name in _SIGNAL_NAMES
-            ) if r is not None
-        ),
-        key=lambda s: -float(s.split("%")[0].rsplit(":", 1)[-1].strip()),
-    )
+    # Largest contribution to the score first; ``sorted`` keeps the signal order for equal ones.
+    by_contribution = sorted(_SIGNAL_NAMES, key=lambda name: -contributions[name])
+    reasons = [
+        reason for reason in (
+            _format_reason(name, components[name], getattr(weights, name))
+            for name in by_contribution
+        ) if reason is not None
+    ]
     return RiskReport(
         score=score,
         level=_level_for(score),
@@ -212,7 +213,7 @@ def report_markdown(report: RiskReport) -> str:
     return "\n".join(lines) + "\n"
 
 
-def aggregate_signals(per_file: Sequence[dict[str, Any]]) -> PrSignals:  # NOSONAR S3776 — cohesive logic; planned refactor in follow-up
+def aggregate_signals(per_file: Sequence[dict[str, Any]]) -> PrSignals:  # NOSONAR S3776 — cohesive logic
     """
     Reduce a per-file signal list (from upstream tools) into one
     :class:`PrSignals`. Unknown keys are ignored so callers can pass

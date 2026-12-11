@@ -29,14 +29,15 @@ class FailureClusterDbscanError(WebRunnerException):
 
 @dataclass
 class FailureRecord:
+    """A failed test and its failure message."""
     test_name: str
     message: str
 
 
 # These patterns are regex strings used to *strip* noise from failure
 # messages; the module never opens any file or directory.
-_TMP_PATH_FRAGMENT = "/" + "tmp"   # split avoids the "/tmp" literal being
-                                   # flagged as a writable-directory use.
+# Split so the "/tmp" literal is not flagged as a writable-directory use.
+_TMP_PATH_FRAGMENT = "/" + "tmp"
 _NOISE_PATTERNS = (
     re.compile(r"\b0x[0-9a-fA-F]+\b"),
     re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-"
@@ -70,16 +71,19 @@ def _jaccard_distance(a: set[str], b: set[str]) -> float:
 
 @dataclass
 class Cluster:
+    """A group of tests whose failure messages are alike, with one representative message."""
     representative: str
     members: list[str] = field(default_factory=list)
 
     @property
     def size(self) -> int:
+        """Number of tests in the cluster."""
         return len(self.members)
 
 
 def _neighbours_fn(tokens: list[set[str]], eps: float):
     n = len(tokens)
+
     def find(i: int) -> list[int]:
         return [j for j in range(n)
                 if j != i and _jaccard_distance(tokens[i], tokens[j]) <= eps]
@@ -163,6 +167,7 @@ def cluster(
 
 
 def cluster_summary(clusters: Iterable[Cluster]) -> list[dict[str, Any]]:
+    """Return each cluster as a dict: truncated representative, size and up to five test names."""
     return [{"representative": c.representative[:120],
              "size": c.size,
              "tests": c.members[:5]} for c in clusters]
