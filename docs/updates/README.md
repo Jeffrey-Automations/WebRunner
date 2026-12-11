@@ -58,6 +58,57 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261126-01 | 2026-11-26 | Leave text under data-secret out of agent observations | #fix #security #agent | [2026-11](2026-11.md) |
+| U-20261116-48 | 2026-11-16 | Settle the 89 library observations: fix the real ones with a failing test first | #fix #quality #security #done | [2026-11](2026-11.md) |
+| U-20261116-47 | 2026-11-16 | Fence MCP runs to their root for writes; report writers fail on a failed write | #fix #security #mcp #reports | [2026-11](2026-11.md) |
+| U-20261116-46 | 2026-11-16 | Use the downloaded driver; fail option builders and element screenshots properly | #fix #webdriver | [2026-11](2026-11.md) |
+| U-20261116-45 | 2026-11-16 | Run the library commands on either backend | #feature #backends #playwright | [2026-11](2026-11.md) |
+| U-20261116-44 | 2026-11-16 | Remove the duplicated blocks; Pylint, mypy and flake8 report nothing | #quality #lint #typing #fix #done | [2026-11](2026-11.md) |
+| U-20261116-43 | 2026-11-16 | Fail a run whose report was not written; add the Playwright lookup twins | #fix #cli #feature #playwright #done | [2026-11](2026-11.md) |
+| U-20261116-42 | 2026-11-16 | Translate the commands the flow example uses; run it on both backends | #feature #backends #fix | [2026-11](2026-11.md) |
+| U-20261116-41 | 2026-11-16 | Clear Pylint except for duplicated blocks | #quality #lint #docs | [2026-11](2026-11.md) |
+| U-20261116-40 | 2026-11-16 | Run the composite action and the runner image in a workflow | #ci #verification | [2026-11](2026-11.md) |
+| U-20261116-39 | 2026-11-16 | Correct the note on MCP reports; state where the expansion plan stands | #correction #status | [2026-11](2026-11.md) |
+| U-20261116-38 | 2026-11-16 | Check arguments in the schema; add failure bundles, file isolation and recorded assertions | #feature #schema #cli #recorder #fix | [2026-11](2026-11.md) |
+| U-20261116-37 | 2026-11-16 | Clear the Sphinx warnings and give Pylint the project line limit | #quality #docs #lint | [2026-11](2026-11.md) |
+| U-20261116-36 | 2026-11-16 | Offer MCP resources, prompts and three authoring tools | #feature #mcp #done | [2026-11](2026-11.md) |
+| U-20261116-35 | 2026-11-16 | Add a composite GitHub Action, a runner container file and a default runner image name | #feature #ci #k8s | [2026-11](2026-11.md) |
+| U-20261116-34 | 2026-11-16 | Add a pytest plugin, command plugins and console scripts for the servers | #feature #pytest #plugins #packaging | [2026-11](2026-11.md) |
+| U-20261116-33 | 2026-11-16 | Run one action file on either backend with --backend | #feature #cli #backends #done | [2026-11](2026-11.md) |
+| U-20261116-32 | 2026-11-16 | Add --step and WR_breakpoint | #feature #cli #flow | [2026-11](2026-11.md) |
+| U-20261116-31 | 2026-11-16 | Record navigation, keys and selects; emit commands that replay | #feature #recorder #fix | [2026-11](2026-11.md) |
+| U-20261116-30 | 2026-11-16 | Give the action JSON language server hover, cursor-aware completion, formatting and byte framing | #feature #lsp #fix | [2026-11](2026-11.md) |
+| U-20261116-29 | 2026-11-16 | Fix the Playwright clock unit and where type_text types | #fix #playwright | [2026-11](2026-11.md) |
+| U-20261116-28 | 2026-11-16 | Clear the type and lint debt of the utils subpackages | #quality #typing #lint | [2026-11](2026-11.md) |
+| U-20261116-27 | 2026-11-16 | Clear the type and lint debt of the Selenium and Playwright wrappers | #quality #typing #webdriver | [2026-11](2026-11.md) |
+| U-20261116-26 | 2026-11-16 | Async lists get their own variables, file, fail-fast and retries (closes #28) | #done #executor #async #flow | [2026-11](2026-11.md) |
+| U-20261116-25 | 2026-11-16 | Library leads reported while the adapters were written | #snapshot #quality | [2026-11](2026-11.md) |
+| U-20261116-24 | 2026-11-16 | Adapter commands: every utils subpackage reachable from action files (closes #30) | #done #executor #commands | [2026-11](2026-11.md) |
+| U-20261116-23 | 2026-11-16 | utils index went stale when utils/cli gained a module | #incident #ci #docs | [2026-11](2026-11.md) |
+| U-20261116-22 | 2026-11-16 | Shared locator file: logical names for elements (closes #29) | #done #cli #locators | [2026-11](2026-11.md) |
+| U-20261116-21 | 2026-11-16 | JUnit suites per action file with times; --report-format; --merge-reports | #feature #cli #report | [2026-11](2026-11.md) |
+| U-20261116-20 | 2026-11-16 | depends_on runs in the pool by level; fail-fast in the pools; --format and export flags | #feature #cli | [2026-11](2026-11.md) |
+| U-20261116-19 | 2026-11-16 | Linter checks an action's arguments against its command's signature | #feature #linter | [2026-11](2026-11.md) |
+| U-20261116-18 | 2026-11-16 | meta.dataset and --dataset: run an action file once per row | #feature #cli #flow #data | [2026-11](2026-11.md) |
+| U-20261116-17 | 2026-11-16 | Directory runs had no defined file order outside Windows | #incident #ci #cli | [2026-11](2026-11.md) |
+| U-20261116-16 | 2026-11-16 | Example files under parts/ were ignored by git and never committed | #incident #ci #examples | [2026-11](2026-11.md) |
+| U-20261116-15 | 2026-11-16 | Project configuration file and CLI flags --var, --env, --fail-fast, --lint, --init | #feature #cli #config | [2026-11](2026-11.md) |
+| U-20261116-14 | 2026-11-16 | Example: the action-file language against local pages | #docs #examples #flow | [2026-11](2026-11.md) |
+| U-20261116-13 | 2026-11-16 | A failure the action list handled is not a failure in the reports | #bugfix #executor #report #flow | [2026-11](2026-11.md) |
+| U-20261116-12 | 2026-11-16 | Linter and validator read the actions inside blocks | #feature #linter #flow | [2026-11](2026-11.md) |
+| U-20261116-11 | 2026-11-16 | File meta: setup, teardown, vars, skip, retries; fail-fast | #feature #executor #flow | [2026-11](2026-11.md) |
+| U-20261116-10 | 2026-11-16 | WR_call_file: run another action file with parameters | #feature #executor #flow | [2026-11](2026-11.md) |
+| U-20261116-09 | 2026-11-16 | Control flow in action files: WR_if, loops, WR_try, WR_retry_block | #feature #executor #flow | [2026-11](2026-11.md) |
+| U-20261116-08 | 2026-11-16 | Dev workflow failed three pushes on a fake process pool | #incident #ci #tests | [2026-11](2026-11.md) |
+| U-20261116-07 | 2026-11-16 | Action variables: WR_set_var, WR_capture and ${name} placeholders | #feature #executor #flow | [2026-11](2026-11.md) |
+| U-20261116-06 | 2026-11-16 | Correct four statements the code no longer matched | #docs | [2026-11](2026-11.md) |
+| U-20261116-05 | 2026-11-16 | Register the commands md_authoring and the action templates emit | #bugfix #executor #authoring | [2026-11](2026-11.md) |
+| U-20261116-04 | 2026-11-16 | --report turns recording on for the run | #bugfix #cli #report | [2026-11](2026-11.md) |
+| U-20261116-03 | 2026-11-16 | Directory runs find action files in subdirectories | #bugfix #cli | [2026-11](2026-11.md) |
+| U-20261116-02 | 2026-11-16 | Language server no longer crashes on lint findings | #bugfix #lsp | [2026-11](2026-11.md) |
+| U-20261116-01 | 2026-11-16 | Plan the next expansion as progress items #28 to #32 | #decision #planning | [2026-11](2026-11.md) |
+| U-20261102-02 | 2026-11-02 | Require Python 3.11 so every install gets Pillow 13 | #done #deps #security #ci | [2026-11](2026-11.md) |
+| U-20261102-01 | 2026-11-02 | Raise the Pillow floor to 13.0.0 through je_auto_control 1.1.0 | #done #deps #security | [2026-11](2026-11.md) |
 | U-20261101-02 | 2026-11-01 | Install the issue-worker image's review tools as wheels only | #bugfix #security #docker | [2026-11](2026-11.md) |
 | U-20261101-01 | 2026-11-01 | Patch the dependencies named in Dependabot security alerts | #bugfix #deps #security #ci | [2026-11](2026-11.md) |
 | U-20261025-01 | 2026-10-25 | Retain original managed context for permanent read-only review | #done #agent #verification | [2026-10-b](2026-10-b.md) |
@@ -177,7 +228,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | File | Period | Entries |
 |---|---|---:|
-| [2026-11.md](2026-11.md) | 2026-11 | 2 |
+| [2026-11.md](2026-11.md) | 2026-11 | 52 |
 | [2026-10-b.md](2026-10-b.md) | 2026-10 | 8 |
 | [2026-10.md](2026-10.md) | 2026-10 | 80 |
 | [2026-09.md](2026-09.md) | 2026-09 | 25 |

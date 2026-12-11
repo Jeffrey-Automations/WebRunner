@@ -32,6 +32,7 @@ class WebRtcAssertError(WebRunnerException):
 # ---------- enums -------------------------------------------------------
 
 class ConnectionState(str, Enum):
+    """Values of ``RTCPeerConnection.connectionState``."""
     NEW = "new"
     CONNECTING = "connecting"
     CONNECTED = "connected"
@@ -41,6 +42,7 @@ class ConnectionState(str, Enum):
 
 
 class IceState(str, Enum):
+    """Values of ``RTCPeerConnection.iceConnectionState``."""
     NEW = "new"
     CHECKING = "checking"
     CONNECTED = "connected"
@@ -51,6 +53,7 @@ class IceState(str, Enum):
 
 
 class SignalingState(str, Enum):
+    """Values of ``RTCPeerConnection.signalingState``."""
     STABLE = "stable"
     HAVE_LOCAL_OFFER = "have-local-offer"
     HAVE_REMOTE_OFFER = "have-remote-offer"
@@ -73,7 +76,7 @@ class TrackInfo:
 
 
 @dataclass
-class PeerSnapshot:
+class PeerSnapshot:  # pylint: disable=too-many-instance-attributes  # value object; its fields are the public shape
     """A point-in-time view of an ``RTCPeerConnection``."""
 
     connection_state: ConnectionState
@@ -137,7 +140,7 @@ class RtpStats:
     jitter: float = 0.0
 
 
-def aggregate_stats(stats_report: Sequence[dict[str, Any]]) -> list[RtpStats]:  # NOSONAR S3776 — cohesive logic; planned refactor in follow-up
+def aggregate_stats(stats_report: Sequence[dict[str, Any]]) -> list[RtpStats]:  # NOSONAR S3776 — cohesive logic
     """Reduce a raw ``getStats()`` list into one :class:`RtpStats` per direction+kind."""
     if not isinstance(stats_report, list):
         raise WebRtcAssertError(
@@ -207,6 +210,8 @@ def assert_sdp_has_codec(snapshot: PeerSnapshot, codec_name: str, *, side: str =
     """Assert the SDP for the chosen side advertises ``codec_name`` (e.g. 'opus')."""
     if not isinstance(codec_name, str) or not codec_name:
         raise WebRtcAssertError("codec_name must be a non-empty string")
+    if side not in ("remote", "local"):
+        raise WebRtcAssertError(f"side must be 'remote' or 'local', got {side!r}")
     sdp = snapshot.local_sdp if side == "local" else snapshot.remote_sdp
     if not sdp:
         raise WebRtcAssertError(f"{side} SDP is empty")

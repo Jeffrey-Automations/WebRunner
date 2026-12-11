@@ -19,6 +19,7 @@ class BootstrapError(WebRunnerException):
 
 @dataclass
 class StarterFile:
+    """A file of the starter workspace: its path relative to the target directory and its content."""
     relative_path: str
     content: str
 
@@ -85,7 +86,7 @@ python -m je_web_runner --validate ./actions
 """
 
 
-_DRIVERS_PIN_TEMPLATE = {
+_DRIVERS_PIN_TEMPLATE: dict[str, list] = {
     "drivers": []
 }
 
@@ -154,6 +155,7 @@ def init_workspace(
             try:
                 target.chmod(0o755)
             except OSError:
-                pass
+                # The hook is written either way; a file system without mode bits cannot mark it executable.
+                pass  # noqa: S110  # NOSONAR S2486 — justified above
         report[entry.relative_path] = "created"
     return report

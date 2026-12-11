@@ -49,6 +49,9 @@ class CostTrend:
     previous_usd: float
 
     def delta_pct(self) -> float:
+        """Percentage change from the previous to the current cost. With no previous
+        cost it is 0 when the current cost is also zero, else 100.
+        """
         if self.previous_usd <= 0:
             return 0.0 if self.current_usd <= 0 else 100.0
         return ((self.current_usd - self.previous_usd) / self.previous_usd) * 100.0
@@ -202,7 +205,7 @@ def build_teams_card(inputs: DigestInputs) -> dict[str, Any]:
         "type": "AdaptiveCard",
         # S5332 ok: this is the well-known AdaptiveCards $schema literal that
         # Microsoft Teams expects verbatim; it is NOT fetched.
-        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",  # NOSONAR S5332 — intentional plain HTTP (localhost/dev-configured endpoint), not a security-sensitive transport
+        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",  # NOSONAR S5332 — intentional plain HTTP
         "version": "1.5",
         "body": body,
     }

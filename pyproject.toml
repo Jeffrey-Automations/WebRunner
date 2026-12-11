@@ -11,7 +11,7 @@ authors = [
     { name = "JE-Chen", email = "jechenmailman@gmail.com" },
 ]
 description = "WEB Automation Framework"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
 keywords = [
@@ -31,9 +31,9 @@ dependencies = [
     # 4.x is the line this package is developed and tested against.
     "webdriver-manager>=4.0.0",
     "defusedxml>=0.7.1",
-    # Floor set to the first release without the known Pillow advisories;
-    # wheels cover cp310-cp315, so it excludes no supported interpreter.
-    "Pillow>=12.3.0",
+    # Floor set to the first release without the known Pillow advisories; it needs
+    # Python 3.11, the supported floor, and its wheels cover every supported interpreter.
+    "Pillow>=13.0.0",
     # The action executor is built on the workspace's shared executor core; 0.0.3 adds the hooks it uses
     # (attempt, failure_record, numbered record keys, collect_action_results).
     "je_action_core>=0.0.3",
@@ -42,7 +42,6 @@ classifiers = [
     "Development Status :: 2 - Pre-Alpha",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -60,12 +59,20 @@ classifiers = [
 # only when one of them runs.
 [project.optional-dependencies]
 # 0.0.225 is the first release with AC_write_secret, which WR_ac_basic_auth refuses to run without.
-autocontrol = ["je_auto_control>=0.0.225"]
+autocontrol = ["je_auto_control>=1.1.0"]
 
-# Console scripts: the same entry point as ``python -m je_web_runner``.
+# Console scripts: ``webrunner`` / ``web_runner`` are ``python -m je_web_runner``; the others start the
+# servers that have their own ``python -m`` module.
 [project.scripts]
 webrunner = "je_web_runner.__main__:run"
 web_runner = "je_web_runner.__main__:run"
+webrunner-mcp = "je_web_runner.utils.cli.entry_points:mcp_main"
+webrunner-lsp = "je_web_runner.utils.cli.entry_points:lsp_main"
+webrunner-issue-worker = "je_web_runner.utils.cli.entry_points:issue_worker_main"
+
+# The pytest plugin (inert unless a project sets webrunner_action_paths or passes --webrunner-actions).
+[project.entry-points.pytest11]
+webrunner = "je_web_runner_pytest"
 
 [project.urls]
 Homepage = "https://github.com/Integration-Automation/WebRunner"
@@ -76,6 +83,10 @@ Code = "https://github.com/Integration-Automation/WebRunner"
 file = "README.md"
 content-type = "text/markdown"
 
+
+[tool.setuptools]
+# The pytest plugin's hooks, outside the package so that loading them does not import je_web_runner.
+py-modules = ["je_web_runner_pytest"]
 
 [tool.setuptools.packages]
 find = { namespaces = false }
@@ -92,3 +103,26 @@ je_web_runner = ["py.typed"]
 # the test_*.py pattern keeps `python -m pytest test/` from crashing on them.
 testpaths = ["test"]
 python_files = ["test_*.py"]
+
+[tool.pylint.format]
+# The project line limit, the same as flake8 --max-line-length=120; Pylint's default is 100.
+max-line-length = 120
+
+[tool.pylint.design]
+# The project limits: at most 7 parameters per function. Pylint's defaults are 5.
+max-args = 7
+max-positional-arguments = 7
+
+[tool.pylint."messages control"]
+disable = [
+    # Log lines are written as f-strings throughout the package; the logger is at WARNING and above, so
+    # the cost of formatting a dropped line is not what this message is about here.
+    "logging-fstring-interpolation",
+    # Imports inside functions are deliberate: `import je_web_runner` must stay fast and must not load
+    # optional packages (Playwright, je_auto_control, the adapter libraries) until a command needs them.
+    "import-outside-toplevel",
+    # A consequence of those lazy imports: the cycles are never entered at import time.
+    "cyclic-import",
+    # Value objects, error classes and protocol stand-ins have few methods by design.
+    "too-few-public-methods",
+]

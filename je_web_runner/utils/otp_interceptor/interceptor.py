@@ -30,6 +30,7 @@ from typing import Any, Callable, Pattern
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
 from je_web_runner.utils.logging.loggin_instance import web_runner_logger
+from je_web_runner.utils.run_ledger.timestamps import parse_iso_utc
 
 
 class OtpInterceptError(WebRunnerException):
@@ -72,11 +73,11 @@ class OtpProvider(ABC):
 def _http_get_json(url: str, timeout: float = 10.0) -> Any:
     # S5332 ok: MailHog / Mailpit are local-only services that expose plain
     # HTTP REST APIs by design; the caller passes a localhost URL.
-    if not url.startswith(("http://", "https://")):  # NOSONAR S5332 — intentional plain HTTP (localhost/dev-configured endpoint), not a security-sensitive transport
+    if not url.startswith(("http://", "https://")):  # NOSONAR S5332 — intentional plain HTTP
         raise OtpInterceptError(f"refusing non-http URL: {url!r}")
     req = urllib.request.Request(url, method="GET")
     req.add_header("Accept", "application/json")
-    if url.startswith("http://"):  # NOSONAR S5332 — intentional plain HTTP (localhost/dev-configured endpoint), not a security-sensitive transport
+    if url.startswith("http://"):  # NOSONAR S5332 — intentional plain HTTP
         context = None  # plain HTTP for local MailHog / Mailpit
     else:
         context = ssl.create_default_context()
@@ -88,11 +89,13 @@ def _http_get_json(url: str, timeout: float = 10.0) -> Any:
             body = response.read().decode("utf-8")
     except (OSError, ValueError) as error:
         raise OtpInterceptError(f"HTTP GET failed for {url}: {error!r}") from error
+    # pylint: disable=duplicate-code  # same shape as other JSON readers, but this module's own error and message
     if not body:
         return None
     try:
         return json.loads(body)
     except ValueError as error:
+        # pylint: enable=duplicate-code
         raise OtpInterceptError(f"non-JSON response from {url}: {error}") from error
 
 
@@ -197,10 +200,11 @@ def _mailpit_to_message(raw: Any) -> InterceptedMessage | None:
         return None
     to_list = raw.get("To") or []
     first_to = to_list[0] if to_list else {}
+    recipient = first_to.get("Address") if isinstance(first_to, dict) else first_to
     return InterceptedMessage(
         message_id=str(raw.get("ID") or ""),
         sender=str((raw.get("From") or {}).get("Address") or ""),
-        recipient=str(first_to.get("Address") if isinstance(first_to, dict) else first_to),
+        recipient=str(recipient or ""),
         subject=str(raw.get("Subject") or ""),
         body=str(raw.get("Text") or raw.get("Snippet") or ""),
         received_at=_parse_time(raw.get("Created")),
@@ -253,11 +257,18 @@ class ImapProvider(OtpProvider):
         return msg
 
     def _close_quietly(self, conn: Any) -> None:
-        for method_name in ("close", "logout"):
+        """
+        Close the mailbox and log out, whatever state the connection is in.
+
+        ``close`` is only legal once a mailbox is selected, so it fails whenever ``login`` or
+        ``select`` failed, and that failure is already on its way to the caller: it is logged at
+        debug level. A failing ``logout`` is a connection that was not ended, and is a warning.
+        """
+        for method_name, log in (("close", web_runner_logger.debug), ("logout", web_runner_logger.warning)):
             try:
                 getattr(conn, method_name)()
-            except Exception:  # nosec B110 — best-effort cleanup
-                pass
+            except Exception as error:  # pylint: disable=broad-exception-caught  # best-effort cleanup, logged
+                log(f"IMAP {method_name} failed during cleanup: {error!r}")
 
     def fetch_messages(
         self,
@@ -289,7 +300,8 @@ def _imap_bytes_to_message(message_id: str, raw_bytes: bytes) -> InterceptedMess
 
     try:
         msg = email.message_from_bytes(raw_bytes, policy=policy.default)
-    except Exception:
+    except Exception as error:  # pylint: disable=broad-exception-caught  # an unparseable message is skipped, logged
+        web_runner_logger.warning(f"IMAP message {message_id!r} could not be parsed: {error!r}")
         return None
     body = ""
     if msg.is_multipart():
@@ -300,7 +312,8 @@ def _imap_bytes_to_message(message_id: str, raw_bytes: bytes) -> InterceptedMess
     else:
         try:
             body = msg.get_content()
-        except Exception:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # an undecodable body reads as empty
+            web_runner_logger.warning(f"IMAP message {message_id!r} body not decodable: {error!r}")
             body = ""
     return InterceptedMessage(
         message_id=message_id,
@@ -375,9 +388,11 @@ class InMemoryProvider(OtpProvider):
         self.messages: list[InterceptedMessage] = []
 
     def push(self, message: InterceptedMessage) -> None:
+        """Add a message for later fetches to return."""
         self.messages.append(message)
 
     def clear(self) -> None:
+        """Remove every stored message."""
         self.messages.clear()
 
     def fetch_messages(
@@ -405,16 +420,8 @@ def _parse_time(value: Any) -> float:
         return float(value)
     if isinstance(value, str) and value:
         # ISO-8601: 2026-05-24T10:00:00Z or 2026-05-24T10:00:00.000Z
-        from datetime import datetime, timezone
-
-        text = value
-        if text.endswith("Z"):
-            text = text[:-1] + "+00:00"
         try:
-            dt = datetime.fromisoformat(text)
-            if dt.tzinfo is None:
-                dt = dt.replace(tzinfo=timezone.utc)
-            return dt.timestamp()
+            return parse_iso_utc(value).timestamp()
         except ValueError:
             return time.time()
     return time.time()
@@ -477,7 +484,7 @@ def _validate_wait_args(
         raise OtpInterceptError("poll_interval must be positive")
 
 
-def wait_for_otp(
+def wait_for_otp(  # pylint: disable=too-many-arguments  # public signature
     provider: OtpProvider,
     recipient: str,
     *,

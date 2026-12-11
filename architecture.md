@@ -1,7 +1,7 @@
 # WebRunner Architecture
 
 > Short overview for people and agents.
-> Last verified: 2026-10-25 on feat/managed-browser-sessions (managed SDK contracts).
+> Last verified: 2026-11-16 on dev (action-file language, project configuration, CLI flags, language server).
 
 ## 1. Purpose
 
@@ -13,19 +13,21 @@ a wide set of self-contained testing helpers (API, security, performance, access
 ## 2. Layers and directories
 
 Layering: entry points (CLI, TCP, MCP, LSP, Python) → `utils/executor/` (`WR_*` dispatch) → wrappers in
-`webdriver/`, `element/`, `manager/` → Selenium / Playwright. Most `utils/` subpackages are leaf libraries: some are
-wired into the executor as `WR_*` commands, others are reachable only from Python.
+`webdriver/`, `element/`, `manager/` → Selenium / Playwright. Most `utils/` subpackages are leaf libraries. Every one
+has a `WR_*` command or a stated reason for having none (`utils/executor/_adapter_commands.py`, guarded by
+`test/unit_test/test_adapter_commands.py`).
 
 | Path | Responsibility |
 | --- | --- |
 | `je_web_runner/__init__.py` | Facade: the original Selenium-flavoured public API plus selected helpers, listed in `__all__`. |
 | `je_web_runner/api/` | Thematic re-export facade (`accessibility_i18n`, `ai`, `api_testing`, `audit`, `authoring`, `debugging`, `diagnostics`, `frontend`, `governance`, `infra`, `messaging`, `mobile`, `mobile_pwa`, `networking`, `observability`, `orchestration`, `performance`, `platform`, `quality`, `reliability`, `security`, `test_data`, `tooling`, `web_platform`); every `utils` subpackage outside the core engine is in exactly one theme (`test/unit_test/test_api_facade.py` fails otherwise); no logic of its own. |
-| `je_web_runner/webdriver/` | `webdriver_wrapper.py` (`WebDriverWrapper`, singleton `webdriver_wrapper_instance`) composed from `_wrapper_mixins/` (actions, cookies, media, navigation, scripting, parity: JSON waits / raw selectors / dialogs / CDP emulation; the Selenium event capture, HAR and response mocks live in `utils/bidi/selenium_events.py`, over W3C BiDi); `webdriver_with_options.py`; Playwright backend `playwright_wrapper.py` (`PlaywrightWrapper`: launch, context, quit, plus the `pw_*` module functions) composed from `_playwright_mixins/` (context, page, interaction, state, recording, scope: current frame / user-facing lookup / dialogs, connect: CDP attach / browser server / persistent profile, sessions: several browsers switched by index), `playwright_element_wrapper.py`, `playwright_locator.py`. |
+| `je_web_runner/webdriver/` | `webdriver_wrapper.py` (`WebDriverWrapper`, singleton `webdriver_wrapper_instance`) composed from `_wrapper_mixins/` (`_base.py` is the typing-only description of the wrapper the mixins are mixed into, as `_playwright_mixins/_host.py` is for Playwright; actions, cookies, media, navigation, scripting, parity: JSON waits / raw selectors / dialogs / CDP emulation; the Selenium event capture, HAR and response mocks live in `utils/bidi/selenium_events.py`, over W3C BiDi); `webdriver_with_options.py`; Playwright backend `playwright_wrapper.py` (`PlaywrightWrapper`: launch, context, quit, plus the `pw_*` module functions) composed from `_playwright_mixins/` (context, page, interaction, state, recording, scope: current frame / user-facing lookup / dialogs, connect: CDP attach / browser server / persistent profile, sessions: several browsers switched by index), `playwright_element_wrapper.py`, `playwright_locator.py`. |
 | `je_web_runner/element/` | `web_element_wrapper.py`: operations on the currently selected Selenium element. |
 | `je_web_runner/manager/` | `webrunner_manager.py`: `WebdriverManager` (singleton `web_runner`) for multiple live drivers. |
-| `je_web_runner/utils/executor/` | `action_executor.py`: `Executor`, a `je_action_core.ActionExecutor` (WebRunner's action parser and list rules, command gate, retry and span through `attempt`, failure screenshots in the failure record), and the `executor` singleton; its `event_dict` is built by `_event_table.build_event_dict()` from `COMMANDS` plus `_playwright_commands.PLAYWRIGHT_COMMANDS`. |
+| `je_web_runner/utils/executor/` | `action_executor.py`: `Executor`, a `je_action_core.ActionExecutor` (WebRunner's action parser and list rules, command gate, retry and span through `attempt`, failure screenshots in the failure record), and the `executor` singleton; its `event_dict` is built by `_event_table.build_event_dict()` from `COMMANDS`, which merges `_playwright_commands.PLAYWRIGHT_COMMANDS`, `_adapter_commands.ADAPTER_COMMANDS` (the `_commands_<theme>.py` adapters that give the libraries written for Python callers `WR_<library>_<verb>` commands taking and returning JSON values, each importing its library only when called), `_flow_commands.FLOW_COMMANDS` (variables and the control-flow blocks of `utils/flow/blocks.py`, whose actions run through `Executor.run_nested`, and `WR_call_file` of `utils/flow/subflow.py`), `_authoring_commands.AUTHORING_COMMANDS` (what `md_authoring` and the action templates emit) and the async stand-ins; `_bound.Bound` marks an entry that needs the executor. |
 | `je_web_runner/mcp_server/` | MCP stdio server: `McpServer` and per-request era routing (`server.py`), versions and identity (`_protocol.py`), the stateless 2026-07-28 revision (`_stateless.py`), `Tool` / `ToolResult` / errors (`_types.py`), offline tools (`offline_tools.py`, `build_default_tools()`), live-browser tools (`browser_tools.py`) and the caller policy (`_policy.py`). |
-| `je_web_runner/action_lsp/` | Language server for action JSON files. |
+| `je_web_runner/action_lsp/` | Language server for action JSON files: `server.py` (dispatch), `_framing.py` (UTF-8 byte framing), `_cursor.py` / `_text.py` (what the cursor is in), `_completion.py`, `_hover.py`, `_diagnostics.py`, `_edits.py` (formatting, quick fix), `_positions.py` (finding → line). |
+| `je_web_runner/pytest_plugin/`, `je_web_runner_pytest.py` | pytest plugin that collects action files as tests. The hooks are the top-level module `je_web_runner_pytest` (standard library and pytest only), so the `pytest11` entry point does not import `je_web_runner`; `pytest_plugin/nodes.py` runs the files and is imported only once a project has opted in. |
 | `je_web_runner/utils/` | One flat level of subpackages; functional areas below. |
 | `test/` | `unit_test/` (mock-based), `integration_test/` (real I/O, MCP / LSP / CLI subprocesses), `e2e_test/` (Selenium Grid). |
 | `docs/` | Sphinx sources (`docs/source/Eng`, `Zh`, `API`; longer architecture chapter in `docs/source/Eng/doc/architecture/architecture_doc.rst`), generated `docs/reference/command_reference.md` and `webrunner-action-schema.json`, IDE samples in `docs/ide/`. |
@@ -35,7 +37,7 @@ wired into the executor as `WR_*` commands, others are reachable only from Pytho
 
 | Area | Example subpackages |
 | --- | --- |
-| Core engine and action I/O | `executor`, `callback`, `package_manager`, `json`, `test_object`, `test_record`, `exception`, `logging`, `file_process`, `xml` |
+| Core engine and action I/O | `executor`, `flow` (variables, `${name}` placeholders, conditions and control-flow blocks), `callback`, `package_manager`, `json`, `test_object`, `test_record`, `exception`, `logging`, `file_process`, `xml` |
 | Run orchestration and CI | `async_executor` (asyncio engine, `WR_apw_*`), `cli`, `socket_server`, `watch_mode`, `scheduler`, `sharding`, `test_filter`, `run_ledger`, `pipeline`, `k8s_runner`, `fanout`, `multi_user`, `ab_run` |
 | Browser and driver control | `cdp`, `cdp_tap`, `bidi`, `bidi_backend`, `driver_dispatch`, `chrome_profile`, `browser_pool`, `process_supervisor`, `driver_pin`, `cloud_grid` (self-hosted Grid), `appium_integration`, `dom_traversal`, `storage`, `network_emulation`, `smart_wait`, `autocontrol_bridge` (desktop control through AutoControl) |
 | Authoring and code generation | `recorder`, `action_formatter`, `action_templates`, `md_authoring`, `linter`, `schema`, `docs`, `pom_generator`, `sel_to_pw`, `session_to_test`, `openapi_to_e2e`, `project` |
@@ -54,13 +56,17 @@ wired into the executor as `WR_*` commands, others are reachable only from Pytho
 | --- | --- | --- |
 | Python facade | `import je_web_runner` | `webdriver_wrapper_instance`, `web_element_wrapper`, `get_webdriver_manager`, `execute_action`, `execute_one`, `execute_files`, `executor`, `add_command_to_executor`, `TestObject`, `test_record_instance`, report generators, `playwright_wrapper_instance`, `pw_*`. |
 | Thematic facade | `je_web_runner.api.<theme>` | Same objects as `je_web_runner.utils.<area>`, grouped for discovery. |
-| CLI | `python -m je_web_runner` and the console scripts `webrunner` / `web_runner` → `__main__.py:run` → `utils/cli/cli_main.py:main` | `run` prints an escaping error as one `repr` line on stderr and exits 1. Legacy flags: `-e/--execute_file FILE`, `-d/--execute_dir DIR`, `--execute_str JSON` (double-encoded JSON accepted on Windows). Newer: `--validate`, `--validate_dir`, `--parallel N`, `--parallel-mode thread\|process\|async`, `--report BASE`, `--tag`, `--exclude-tag`, `--ledger`, `--rerun-failed`, `--watch`, `--migrate`, `--migrate-dry-run`, `--shard I/N`, `--affected-by KIND:VALUE`, `--changed-since REF`, `--impact-cache PATH` (impact selection: `utils/impact_analysis/selection.py`). There is no `-c` flag; scaffolding is `create_project_dir()`. |
-| MCP server | `python -m je_web_runner.mcp_server` → `serve_stdio()` | Newline-delimited JSON-RPC over stdio; `build_default_tools()` (offline tools) + `build_browser_tools()` (`webrunner_run_actions`, `webrunner_run_action_files`, `webrunner_list_commands`). |
-| LSP | `python -m je_web_runner.action_lsp` → `action_lsp/server.py:serve_stdio` | Completion from `executor.event_dict`; diagnostics from the action linter. |
+| CLI | `python -m je_web_runner` and the console scripts `webrunner` / `web_runner` → `__main__.py:run` → `utils/cli/cli_main.py:main` | `run` prints an escaping error as one `repr` line on stderr and exits 1. Legacy flags: `-e/--execute_file FILE`, `-d/--execute_dir DIR`, `--execute_str JSON` (double-encoded JSON accepted on Windows). Newer: `--validate`, `--validate_dir`, `--parallel N`, `--parallel-mode thread\|process\|async`, `--report BASE`, `--tag`, `--exclude-tag`, `--ledger`, `--rerun-failed`, `--watch`, `--migrate`, `--migrate-dry-run`, `--shard I/N`, `--affected-by KIND:VALUE`, `--changed-since REF`, `--impact-cache PATH` (impact selection: `utils/impact_analysis/selection.py`), `--var NAME=VALUE`, `--env NAME`, `--env-dir DIR`, `--fail-fast`, `--dataset FILE`, `--locators FILE`, `--config FILE`, `--no-config`, `--backend NAME`, `--failure-bundle DIR`, `--isolate-files`, `--step`, `--plugin NAME`, `--list-plugins`, `--lint PATH`, `--list-commands`, `--init DIR`, `--format PATH`, `--format-check`, `--export-schema FILE`, `--export-command-reference FILE` (the parser is `utils/cli/arguments.py`, the tool flags `utils/cli/tooling.py`). Files with `meta.depends_on` run in topological order, or level by level through the pool when `--parallel` is above 1 (`utils/cli/dependency_levels.py`). Defaults come from `webrunner.toml` or `[tool.webrunner]` of `pyproject.toml` in the working directory (`utils/project_config/`; flag over file over built-in default); the settings that live in the executor are a picklable `utils/cli/run_settings.py` `RunSettings`, applied in each process-pool worker too. There is no `-c` flag; scaffolding is `create_project_dir()`. |
+| MCP server | `python -m je_web_runner.mcp_server` → `serve_stdio()` | Newline-delimited JSON-RPC over stdio; `python -m je_web_runner.mcp_server` is also the console script `webrunner-mcp`. `build_default_tools()` (offline tools, including `authoring_tools.py`) + `build_browser_tools()` (`webrunner_run_actions`, `webrunner_run_action_files`, `webrunner_list_commands`, then the agent tools of `agent_tools.py`: `webrunner_observe_page`, `webrunner_agent_step`, `webrunner_run_agent`, and the issue tools of `issue_tools.py`: `webrunner_issue_metrics`, `webrunner_issue_status`, `webrunner_issue_enqueue`). Resources (`resources.py`: `webrunner://commands`, `webrunner://schema/action`, `webrunner://guide/action-language`, template `webrunner://commands/{name}`) and prompts (`prompts.py`) are served in every protocol version. |
+| LSP | `python -m je_web_runner.action_lsp` / `webrunner-lsp` → `action_lsp/server.py:serve_stdio` | Cursor-aware completion (commands, parameters, variables), hover, formatting, legacy-name quick fix; diagnostics from the action linter. |
 | TCP server | `start_web_runner_socket_server()` in `utils/socket_server/web_runner_socket_server.py` | Default `localhost:9941`, optional `auth_token` and TLS; client helpers `send_command`, `read_frame`, `encode_frame`. |
 | HTTP dashboards | `utils/dashboard/live_dashboard.py` (per-run progress), `utils/live_dashboard/server.py` (`DashboardServer`: routes; `_data.py` loaders, `_pages.py` pages, `_widgets.py` escaping HTML helpers, `_charts.py` SVG, `_assets.py` stylesheet / script / icon, `_config.py`) | Local progress and summary views; there is no general REST API. |
+| Console scripts | `webrunner`, `web_runner`, `webrunner-mcp`, `webrunner-lsp`, `webrunner-issue-worker` | The last three are `utils/cli/entry_points.py` wrappers around the servers' own `python -m` modules. |
 | PyPI packages | `je_web_runner` (stable), `je_web_runner_dev` (dev channel) | Stable: a push to `main` runs `publish_stable.yml`, which bumps `pyproject.toml`, tags and uploads. Dev: the `publish-dev` job of `test_dev.yml` runs after the tests on a push to `dev`, builds from `dev.toml` and uploads when the commit is still the tip of `dev` and the wheel differs from the newest published one; `scripts/dev_release.py` takes the version from PyPI (newest release plus one patch), so nothing is committed back. Both jobs install only the hash-locked `.github/requirements/publish.txt` and build with `python -m build --no-isolation`, so the build backend is the locked `setuptools` too. |
-| pytest plugin, GUI | none | GUI access is provided by consumers (AutoControlGUI `gui/webrunner_tab.py`, PyBreeze menus). |
+| pytest plugin | entry point `pytest11` `webrunner = je_web_runner_pytest` | Inert unless the project sets the ini option `webrunner_action_paths` or passes `--webrunner-actions`; then one test per action file, `meta.skip` → skip, `meta.tags` → markers, marker `webrunner`, `--webrunner-fail-fast`. |
+| Command plugins | entry-point group `je_web_runner.commands` | Loaded only by name: `--plugin`, `plugins` in the project configuration, `load_command_plugins` (`utils/package_manager/entry_point_commands.py`). |
+| GitHub Action, runner image | `action.yml` (composite), `docker/Runner.Containerfile` | The action installs the package and runs a directory; the image is not published by this repository (`k8s_runner.RUNNER_IMAGE` is only its intended name). |
+| GUI | none | GUI access is provided by consumers (AutoControlGUI `gui/webrunner_tab.py`, PyBreeze menus). |
 
 ## 4. Main flows
 
@@ -68,9 +74,9 @@ wired into the executor as `WR_*` commands, others are reachable only from Pytho
 
 ```
 action file → utils/json/json_file/json_file.read_action_json
-  → Executor.execute_action              (je_action_core's loop; logs the list, then action_list_of: dict input must carry "webdriver_wrapper")
+  → Executor.execute_action              (je_action_core's loop; logs the list, then document_actions: dict input must carry "webdriver_wrapper"; its meta may add setup / teardown, default vars or a skip)
   → attempt → _execute_with_retry        (optional span factory, global retry policy)
-  → _execute_event                       (refused commands and the arbitrary-script gate → _ActionParser.bind looks up event_dict[cmd]; shapes [cmd] | [cmd, {kw}] | [cmd, [args]] | [cmd, [args], {kw}])
+  → _execute_event                       (refused commands and the arbitrary-script gate → expand_placeholders replaces ${name} / ${ENV.KEY} in the arguments from executor.variables → _ActionParser.bind looks up event_dict[cmd]; shapes [cmd] | [cmd, {kw}] | [cmd, [args]] | [cmd, [args], {kw}])
   → webdriver_wrapper_instance / web_element_wrapper / web_runner (WebdriverManager) | playwright_wrapper (WR_pw_*)
   → Selenium / Playwright; wrappers append to test_record_instance
   → result dict {"execute: [...]": return value or the error text}; a repeated key gets " #2" …; each entry is also printed to stdout
@@ -84,7 +90,7 @@ A failing action is logged and recorded (with an optional auto-screenshot path),
 python -m je_web_runner -d DIR [--tag/--exclude-tag] [--rerun-failed LEDGER] [--shard I/N]
   → cli_main._select_files → dependency graph (meta.depends_on) → sequential | thread pool | process pool
   → flow A per file → utils/run_ledger/ledger.record_run (optional)
-  → --report: JSON + HTML + XML + JUnit reports built from test_record_instance
+  → --report: JSON + HTML + XML + JUnit reports built from test_record_instance (--report-format picks among them, allure and interactive); each record carries the action file it was made in, so JUnit has one suite per file; --merge-reports joins the reports of several runs
 ```
 
 **C. External drivers** (TCP `socket_server`, MCP `browser_tools`, AutoControlGUI bridge, TestPioneer) all call
@@ -98,7 +104,9 @@ python -m je_web_runner -d DIR [--tag/--exclude-tag] [--rerun-failed LEDGER] [--
    `webdriver/_wrapper_mixins/_*_mixin.py`, `element/web_element_wrapper.py` or
    `webdriver/_playwright_mixins/_*_mixin.py` (with a `pw_*` function in `webdriver/playwright_wrapper.py`).
 2. Register `"WR_<name>"` in the command table: `COMMANDS` in `utils/executor/_event_table.py`, or
-   `PLAYWRIGHT_COMMANDS` in `utils/executor/_playwright_commands.py` for `WR_pw_*`. Add aliases instead of
+   `PLAYWRIGHT_COMMANDS` in `utils/executor/_playwright_commands.py` for `WR_pw_*`. `_event_table.py` is close to
+   the 750-line limit, so a new group of commands gets its own `utils/executor/_<group>_commands.py` dict merged into
+   `COMMANDS` (as `_authoring_commands.py` is). Add aliases instead of
    renaming existing names. Commands that ship JS or CDP strings to the browser also go into `_ARBITRARY_SCRIPT_COMMANDS`.
 3. If callbacks must reach it, add it to the separate `event_dict` in `utils/callback/callback_function_executor.py`.
 4. For a Python-level public name, re-export it in `je_web_runner/__init__.py` (`__all__`) and/or the matching
@@ -135,6 +143,16 @@ in this repository substitutes for that consumer integration or native evidence.
 | AutoControlGUI | Optional `utils/webrunner_bridge/bridge.py` (not a declared dependency; found with `importlib.util.find_spec`, imported lazily). | `je_web_runner.utils.executor.action_executor`: `execute_one` (one action through the gates, raising `WebRunnerExecuteException`), falling back to `executor.event_dict` on releases without it; `executor.event_dict` `WR_*` keys for listing; the commands `WR_get_webdriver_manager`, `WR_to_url`, `WR_quit`, `WR_save_screenshot`, `WR_get_current_url` (guarded by `test/unit_test/test_public_api.py`); `je_web_runner.utils.exception.exceptions.WebRunnerException` as the failure it wraps. |
 | TestPioneer | Declared dependency; `from je_web_runner import execute_action` in-process, and `parallel_run` spawns `python -m je_web_runner --execute_file <script>`. It sets `TEST_PIONEER_ARTIFACT_DIR` for both. | `execute_action`; the exit status of the CLI, 1 when an action or file failed (`utils/cli/failure_count.py`); the `<name>_success.json` / `<name>_failure.json` pair, written below the artifact directory for a relative name (`utils/generate_report/report_path.py`). |
 | PyBreeze | Subprocess `python -m je_web_runner --execute_str <json>` / `--execute_file <path>`, reading stdout. | Legacy CLI flags, Windows double-encoded `--execute_str`, results printed to stdout; guarded by `test/unit_test/test_legacy_cli_contract.py`. |
+
+**Offered to any project (new in 2026-11, no known consumer yet):** names that projects are told to use, so they are contracts from now on.
+
+- pytest: the entry point `pytest11` `webrunner = je_web_runner_pytest`, the ini option `webrunner_action_paths`, the options `--webrunner-actions` and `--webrunner-fail-fast`, the marker `webrunner`, and that the plugin collects nothing and imports nothing of `je_web_runner` without the opt-in. Every environment with this package and pytest loads `je_web_runner_pytest`, the sibling repositories included.
+- Command plugins: the entry-point group `je_web_runner.commands` and the shape of its value (a dict of `WR_*` name to function, or a function returning one).
+- `action.yml`: its input names (`actions-dir`, `python-version`, `channel`, `package-version`, `report`, `report-format`, `shard`, `parallel`, `parallel-mode`, `tag`, `exclude-tag`, `fail-fast`, `extra-args`, `artifact-name`) and outputs (`exit-code`, `artifact-name`).
+- Runner image: working directory `/work`, uid 65532, entry point `webrunner`, and the name `k8s_runner.RUNNER_IMAGE`.
+- Project configuration: the keys of `webrunner.toml` / `[tool.webrunner]`; an unknown key is an error, so removing one breaks the projects that set it.
+- Action files: the `meta` keys, the block commands' argument names and the `${name}` syntax.
+- Backend translation: `--backend`, `executor.set_backend`, `sel_to_pw.translate_for_backend` and the reserved locator name `sel_to_pw.selector`. What translates is the equivalents table of `docs/source/Eng/doc/backends/backends_doc.rst`, which `test_sel_to_pw_backend_doc.py` holds against `utils/sel_to_pw/backend_rules.py`; `Executor.document_actions` is the one place every list passes before it runs (top-level lists, called files, the async executor), so the translation lives there.
 
 **Outbound (required):** `je_action_core>=0.0.3` (PyPI), the executor core shared with APITestka, LoadDensity,
 MailThunder and FileAutomation. `utils/executor/action_executor.py` relies on `ActionExecutor` (its loop,
@@ -191,8 +209,29 @@ process share one driver (`--parallel-mode process` exists for isolation).
   `executor.set_allow_arbitrary_packages(...)` are Python-only, never `WR_*` commands, so an action file cannot open
   its own gate. Unconfigured, any package loads with a `DeprecationWarning` (progress #22 flips the default).
 - MCP calls run inside `executor.restricted(...)`, which refuses the package-loading commands and
-  `WR_set_allow_arbitrary_script` in nested action lists too (`mcp_server/_policy.py`;
+  `WR_set_allow_arbitrary_script` in nested action lists too, and the adapter commands that contact a host an
+  argument names or start a local process (`_adapter_commands.NETWORK_COMMANDS`, `PROCESS_COMMANDS`)
+  (`mcp_server/_policy.py`;
   `WEBRUNNER_MCP_ALLOW_UNSAFE_COMMANDS=1` lifts it, `WEBRUNNER_MCP_ROOT` fences the file tools).
+- `${name}` placeholders are expanded in the arguments only, after the gates looked at the command name, so a
+  variable cannot pick a refused command. Unknown placeholders stay as written (`${ROW.col}`, JavaScript template
+  literals). Commands that hold actions to run later are in `_flow_commands.DEFERRED_EXPANSION`: their nested
+  actions are expanded when each one runs. A new block command must be added to that set.
+- An object document's `meta` is read in two places: `tags` / `depends_on` by the CLI's file selection, and `setup`,
+  `teardown`, `vars`, `skip`, `retries`, `retry_backoff`, `fail_fast`, `dataset` (one `WR_use_row` action per row,
+  `utils/flow/dataset.py`) by `Executor.document_actions` and
+  `_document_run` (`utils/flow/document.py`). A document without those keys runs as before. Fail-fast
+  (`utils/flow/failfast.py`, off by default) skips the actions of a list after a failed one, never `teardown`.
+- Tools that read an action file without running it (linter, validator) find the actions inside blocks through
+  `utils/flow/structure.py`. A new block command must be added there as well as to `DEFERRED_EXPANSION`.
+- State of one run is per context (`contextvars`), not per process: `Executor.isolated_variables`, `executor.files`,
+  the fail-fast run, a file's `meta.retries` (`Executor.document_run`) and the record tracking of
+  `test_record_class`. A thread of `--parallel`, a list of the async executor and the worker thread it starts for a
+  sync command each see the right one. `executor.retry_policy`, `fail_fast.enabled` and the shared variable store are
+  still process-wide settings.
+- `WR_call_file` reads only files below the working directory or below the directory of the file the run started
+  from (`executor.files`, a per-thread `FileStack`, set by `execute_files` / `execute_file` and the CLI), refuses a
+  file that is already running and stops at 20 nested calls.
 - Validate all external input (URLs, action JSON, socket messages, CLI args); prevent path traversal; socket server binds
   localhost unless configured; escape dynamic content in HTML reports; parameterize values passed to JS. → same section
 - Credentials are never logged or stored in plaintext; use `python-dotenv`. → same section
@@ -216,7 +255,7 @@ process share one driver (`--parallel-mode process` exists for isolation).
 
 - A top-level subpackage of `je_web_runner/` is added, removed or renamed, or a `utils/` subpackage does not fit any area in §2.
 - An entry point changes: CLI flag, `python -m` module, MCP tool family, LSP, socket server defaults or framing.
-- The executor contract changes: action shapes, the `webdriver_wrapper` / `meta` top-level keys, retry, gate or error handling.
+- The executor contract changes: action shapes, the `webdriver_wrapper` / `meta` top-level keys, placeholders, retry, gate or error handling.
 - Anything in the §6 promise or de-facto public list changes (top-level names, wrapper methods, `loggin_instance`,
   `action_executor.executor`, the log file name or location).
 - A sibling repo starts or stops depending on WebRunner, or changes how it loads it.
