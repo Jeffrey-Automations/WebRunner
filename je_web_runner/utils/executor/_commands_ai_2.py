@@ -12,7 +12,6 @@ from __future__ import annotations
 # pylint: disable=import-outside-toplevel  # each library is imported by the command that uses it
 import json
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any, Callable
 
 from je_web_runner.utils.executor._command_helpers import to_plain
@@ -120,6 +119,21 @@ def story_to_actions_build_prompt(
     return build_prompt_text(prompt)
 
 
+class _FixedReply:
+    """
+    回傳固定回覆的模型用戶端
+    A model client that answers every prompt with the reply it was given.
+    """
+
+    def __init__(self, reply: str) -> None:
+        self._reply = reply
+
+    def generate(self, prompt_text: str) -> str:
+        """Return the fixed reply, whatever the prompt."""
+        del prompt_text
+        return self._reply
+
+
 def story_to_actions_parse_reply(reply: str, start_url: str | None = None) -> list[dict[str, Any]]:
     """
     Parse and validate the action list a model replied with (a JSON array, optionally in a code fence).
@@ -129,7 +143,7 @@ def story_to_actions_parse_reply(reply: str, start_url: str | None = None) -> li
     """
     from je_web_runner.utils.story_to_actions.generator import StoryPrompt, generate_actions
     prompt = StoryPrompt(story="reply given as text", start_url=start_url)
-    return generate_actions(prompt, SimpleNamespace(generate=lambda _prompt: reply))
+    return generate_actions(prompt, _FixedReply(reply))
 
 
 def story_to_actions_validate(actions: list[dict[str, Any]]) -> int:

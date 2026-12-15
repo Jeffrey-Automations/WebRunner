@@ -60,6 +60,8 @@ def _is_checks(value: Any) -> bool:
     return isinstance(value, dict) and bool(value)
 
 
+# 錯誤訊息中的型別說明 / How a text argument is described in an error
+_A_STRING = "a string"
 _SELECTOR = _Argument("selector", _is_filled_text, "a non-empty string")
 _BY = _Argument("by", _LOCATOR_BY.__contains__, f"one of {sorted(_LOCATOR_BY)}", required=False)
 
@@ -74,11 +76,11 @@ _COMMANDS: dict[str, tuple[_Argument, ...]] = {
     "WR_element_click": (),
     "WR_element_clear": (),
     "WR_element_submit": (),
-    "WR_element_input": (_Argument("input_value", _is_text, "a string"),),
+    "WR_element_input": (_Argument("input_value", _is_text, _A_STRING),),
     "WR_element_assert": (_Argument("check_dict", _is_checks, "a non-empty object of attribute to value"),),
-    "WR_assert_title": (_Argument("value", _is_text, "a string"),),
+    "WR_assert_title": (_Argument("value", _is_text, _A_STRING),),
     "WR_implicitly_wait": (_Argument("time_to_wait", _is_seconds, "a number of seconds >= 0"),),
-    "WR_note": (_Argument("text", _is_text, "a string"),),
+    "WR_note": (_Argument("text", _is_text, _A_STRING),),
 }
 
 ALLOWED_ACTIONS = frozenset(_COMMANDS)

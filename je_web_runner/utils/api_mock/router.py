@@ -17,6 +17,9 @@ from typing import Any
 from je_web_runner.utils.exception.exceptions import WebRunnerException
 from je_web_runner.utils.logging.loggin_instance import web_runner_logger
 
+# 預設的回應內容類型 / Default content type of a mocked response
+_JSON_CONTENT_TYPE = "application/json"
+
 
 class ApiMockError(WebRunnerException):
     """Raised when route configuration is invalid."""
@@ -32,7 +35,7 @@ class MockResponse:
     status: _HttpStatus = 200
     body: Any = ""
     headers: dict[str, str] = field(default_factory=dict)
-    content_type: str = "application/json"
+    content_type: str = _JSON_CONTENT_TYPE
 
     def to_payload(self) -> dict[str, Any]:
         """Return the ``status`` / ``headers`` / ``body`` dict to fulfil a route with; dict and list bodies as JSON."""
@@ -99,7 +102,7 @@ class MockRouter:
         body: Any = "",
         status: int = 200,
         headers: dict[str, str] | None = None,
-        content_type: str = "application/json",
+        content_type: str = _JSON_CONTENT_TYPE,
         times: int | None = None,
     ) -> MockRoute:
         """Append a mock route and return it; raise ``ApiMockError`` for an empty method or URL pattern."""
@@ -172,7 +175,7 @@ def register_route(
     times: int | None = None,
     *,
     headers: dict[str, str] | None = None,
-    content_type: str = "application/json",
+    content_type: str = _JSON_CONTENT_TYPE,
 ) -> MockRoute:
     """Register a route on the module-level singleton; ``headers`` and ``content_type`` go on its response."""
     return _GLOBAL.add(

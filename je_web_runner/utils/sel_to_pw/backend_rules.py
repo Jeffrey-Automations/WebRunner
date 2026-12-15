@@ -94,6 +94,8 @@ _ELEMENT_FIELDS = Conversion(
     _fields({"tag_name": "tag_name", "text": "text"}, "Playwright"),
     _fields({"tag_name": "tag_name", "text": "text"}, "Selenium"))
 
+# Selenium 預設的定位方式 / Selenium's default locator strategy
+_CSS_SELECTOR = "css selector"
 _GLOB_CHARACTERS = "*{}[]\\"
 
 
@@ -125,7 +127,7 @@ def _mock_response(response: Any) -> Any:
 _MOCK_RESPONSE = Conversion(_mock_response, lambda response: response)
 
 
-def playwright_selector(selector: Any, by: Any = "css selector") -> str:
+def playwright_selector(selector: Any, by: Any = _CSS_SELECTOR) -> str:
     """The Playwright selector for a Selenium ``(by, selector)`` pair, as the ``TestObject`` translation gives it."""
     try:
         return test_object_to_selector(TestObject(_text(selector, "selector"), strategy_name(by)))
@@ -195,7 +197,7 @@ def _stored_lookup(command: str, args: dict[str, Any]) -> list[Action]:
     selector = _text(args.get("selector"), "selector")
     return [
         ["WR_save_locator", {"name": TRANSLATED_LOCATOR, "value": selector,
-                             "by": strategy_name(args.get("by", "css selector"))}],
+                             "by": strategy_name(args.get("by", _CSS_SELECTOR))}],
         [command, {"element_name": TRANSLATED_LOCATOR}],
     ]
 
@@ -203,7 +205,7 @@ def _stored_lookup(command: str, args: dict[str, Any]) -> list[Action]:
 def _find_by(twin: str, command: str, must_match: bool) -> Builder:
     """A raw-selector lookup: the Playwright twin when it is registered, else the stored lookup."""
     def build(args: dict[str, Any]) -> list[Action]:
-        playwright_selector(args.get("selector"), args.get("by", "css selector"))  # refuses what has no selector
+        playwright_selector(args.get("selector"), args.get("by", _CSS_SELECTOR))  # refuses what has no selector
         if available(twin):
             return [[twin, {key: args[key] for key in ("selector", "by") if key in args}]]
         lookup = _stored_lookup(command, args)
@@ -231,7 +233,7 @@ def _wait_for_element(args: dict[str, Any]) -> list[Action]:
     if state not in _WAIT_STATES:
         raise Untranslatable(f"unknown wait state {state!r}")
     arguments = {
-        "selector": playwright_selector(args.get("selector"), args.get("by", "css selector")),
+        "selector": playwright_selector(args.get("selector"), args.get("by", _CSS_SELECTOR)),
         "timeout": seconds_to_ms(args.get("timeout", 10.0)),
         "state": _WAIT_STATES[state],
     }
