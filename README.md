@@ -2120,7 +2120,7 @@ python -m je_web_runner --init ./my_project                  # starter workspace
 python -m je_web_runner -d ./actions --config ci.toml        # or --no-config
 ```
 
-**Project configuration.** Defaults for a run can live in `webrunner.toml`, or in the `[tool.webrunner]` table of `pyproject.toml`, in the working directory. A flag wins over the file, the file over the built-in default; without a file nothing changes. `--config FILE` names another file and `--no-config` reads none. Paths given to `--config`, `--init`, `--export-schema` and `--merge-reports` (and to `load_config`, `init_workspace`, `export_schema` and `merge_reports`) must lie inside the working directory; a path outside it is refused.
+**Project configuration.** Defaults for a run can live in `webrunner.toml`, or in the `[tool.webrunner]` table of `pyproject.toml`, in the working directory. A flag wins over the file, the file over the built-in default; without a file nothing changes. `--config FILE` names another file and `--no-config` reads none. Paths given to `--config`, `--init`, `--export-schema`, `--merge-reports`, `--report`, `--lint` and `--format` (and to `load_config`, `init_workspace`, `export_schema` and `merge_reports`) must lie inside the working directory; a path outside it is refused.
 
 ```toml
 # webrunner.toml (in pyproject.toml the same keys go under [tool.webrunner])

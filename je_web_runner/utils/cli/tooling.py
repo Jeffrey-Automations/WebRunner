@@ -6,7 +6,6 @@ the command reference, write a starter workspace.
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 
 from je_web_runner.utils.action_formatter.formatter import format_file
 from je_web_runner.utils.bootstrapper.bootstrapper import init_workspace
@@ -14,6 +13,7 @@ from je_web_runner.utils.cli.failure_count import note_failed_file
 from je_web_runner.utils.docs.command_reference import export_command_reference
 from je_web_runner.utils.executor.action_executor import executor
 from je_web_runner.utils.file_process.get_dir_file_list import get_dir_files_as_list
+from je_web_runner.utils.file_process.working_dir import inside_working_dir
 from je_web_runner.utils.linter.action_linter import lint_action_file
 from je_web_runner.utils.package_manager.entry_point_commands import available_plugins
 from je_web_runner.utils.schema.action_schema import export_schema
@@ -26,11 +26,17 @@ TOOL_FLAGS = ("list_commands", "list_plugins", "lint", "init", "format_path", "e
 
 
 def _action_files(target: str, flag: str) -> list[str]:
-    """``target`` itself, or the sorted ``.json`` files below it when it is a directory."""
-    path = Path(target)
+    """
+    ``target`` itself, or the sorted ``.json`` files below it when it is a directory. ``target`` must be
+    inside the working directory.
+
+    :raises PermissionError: when ``target`` lies outside the working directory
+    :raises FileNotFoundError: when ``target`` does not exist
+    """
+    path = inside_working_dir(target, flag, PermissionError)
     if not path.exists():
         raise FileNotFoundError(f"{flag} target not found: {target}")
-    return get_dir_files_as_list(target) if path.is_dir() else [target]
+    return get_dir_files_as_list(str(path)) if path.is_dir() else [str(path)]
 
 
 def list_commands() -> list[str]:

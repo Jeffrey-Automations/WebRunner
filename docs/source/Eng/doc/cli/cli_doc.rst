@@ -225,13 +225,14 @@ These flags run no action file and can be combined with the others:
   ``--export-command-reference FILE`` writes the Markdown table of every
   ``WR_*`` command. Both reflect the commands registered in this installation.
 
-The directory of ``--init`` and the file of ``--export-schema`` must lie inside the
-working directory; a path outside it is refused with an error and nothing is written.
+The targets of ``--lint`` and ``--format``, the directory of ``--init`` and the file of
+``--export-schema`` must lie inside the working directory; a path outside it is refused with an error and nothing is written.
 
 Reports
 -------
 
-``--report BASE`` writes the JSON, HTML, XML and JUnit reports after the run. They are built from the
+``--report BASE`` writes the JSON, HTML, XML and JUnit reports after the run. ``BASE`` must lie
+inside the working directory. They are built from the
 test records, so the flag turns recording on before anything runs, in the workers of
 ``--parallel-mode process`` too; an action file does not need ``WR_set_record_enable``.
 

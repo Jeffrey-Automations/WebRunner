@@ -209,6 +209,19 @@ class TestToolFlags(_CleanExecutor):
         with self.assertRaises(FileNotFoundError):
             self._main(["--lint", str(self.root / "nowhere")])
 
+    def test_lint_and_format_refuse_a_target_outside_the_working_directory(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        action_file = Path(outside.name) / "a.json"
+        action_file.write_text('[["WR_quit_all"],["WR_note",{"text":"x"}]]', encoding="utf-8")
+        lint_args = ["--lint", str(action_file)]
+        format_args = ["--format", str(action_file)]
+        with self.assertRaises(PermissionError):
+            self._main(lint_args)
+        with self.assertRaises(PermissionError):
+            self._main(format_args)
+        self.assertEqual(action_file.read_text(encoding="utf-8"), '[["WR_quit_all"],["WR_note",{"text":"x"}]]')
+
     def test_init_writes_a_starter_workspace(self):
         target = self.root / "new_project"
         code, out, _err = self._main(["--init", str(target)])
