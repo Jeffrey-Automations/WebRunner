@@ -7,6 +7,7 @@ one set under the output base name. An input that lacks one of the files simply 
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 # Element/SubElement/tostring build XML; parsing goes through defusedxml.
 from xml.etree.ElementTree import Element, tostring  # nosec B405 # nosemgrep: use-defused-xml
@@ -14,6 +15,7 @@ from xml.etree.ElementTree import Element, tostring  # nosec B405 # nosemgrep: u
 from defusedxml.ElementTree import parse as parse_xml
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.file_process.working_dir import inside_working_dir
 from je_web_runner.utils.generate_report.report_path import report_path
 
 _JSON_PARTS = (("_success.json", "Success_Test"), ("_failure.json", "Failure_Test"))
@@ -22,6 +24,20 @@ _COUNTERS = ("tests", "failures", "errors")
 
 class ReportMergeError(WebRunnerException):
     """Raised when there is nothing to merge or an input report cannot be read."""
+
+
+def _input(name: str) -> Path:
+    """The input report ``name``, which must be inside the working directory."""
+    return inside_working_dir(name, "merge input", ReportMergeError)
+
+
+def _output(name: str) -> str:
+    """
+    Where the merged report ``name`` is written. ``name`` must be inside the working directory; a relative
+    name stays relative, so ``report_path`` can still place it below the artifact directory.
+    """
+    resolved = inside_working_dir(name, "merge output", ReportMergeError)
+    return report_path(str(resolved) if os.path.isabs(name) else os.path.relpath(resolved))
 
 
 def _read_json(path: Path) -> dict:
@@ -40,13 +56,13 @@ def _merge_json(output_base: str, bases: list[str], suffix: str, prefix: str) ->
     entries: list = []
     found = False
     for base in bases:
-        path = Path(base + suffix)
+        path = _input(base + suffix)
         if path.is_file():
             found = True
             entries.extend(_read_json(path).values())
     if not found:
         return None
-    target = report_path(output_base + suffix)
+    target = _output(output_base + suffix)
     with open(target, "w", encoding="utf-8") as report_file:
         json.dump({f"{prefix}{number}": entry for number, entry in enumerate(entries, start=1)},
                   report_file, indent=4, ensure_ascii=False)
@@ -75,7 +91,7 @@ def _merge_junit(output_base: str, bases: list[str]) -> str | None:
     merged: list[Element] = []
     names: set[str] = set()
     for base in bases:
-        path = Path(base + "_junit.xml")
+        path = _input(base + "_junit.xml")
         if not path.is_file():
             continue
         for suite in _suites_of(path):
@@ -91,7 +107,7 @@ def _merge_junit(output_base: str, bases: list[str]) -> str | None:
     root = Element("testsuites", {"name": "webrunner", **totals,
                                   "time": f"{sum(_seconds(suite) for suite in merged):.3f}"})
     root.extend(merged)
-    target = report_path(output_base + "_junit.xml")
+    target = _output(output_base + "_junit.xml")
     with open(target, "w", encoding="utf-8") as report_file:
         report_file.write('<?xml version="1.0" encoding="UTF-8"?>\n')
         report_file.write(str(tostring(root, encoding="utf-8"), encoding="utf-8"))
@@ -104,7 +120,8 @@ def merge_reports(output_base: str, bases: list[str]) -> list[str]:
     Merge the JSON and JUnit reports of ``bases`` (report base names, as given to ``--report``) into
     ``output_base`` and return the files written.
 
-    :raises ReportMergeError: when ``bases`` is empty, an input cannot be read, or no input has any report.
+    :raises ReportMergeError: when ``bases`` is empty, a base name is outside the working directory, an input
+        cannot be read, or no input has any report.
     """
     if not bases:
         raise ReportMergeError("nothing to merge: give at least one report base name")

@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261216-01 | 2026-12-16 | Keep file paths of config, init, schema and report merge inside the working directory | #fix #security #quality | [2026-12](2026-12.md) |
 | U-20261126-01 | 2026-11-26 | Leave text under data-secret out of agent observations | #fix #security #agent | [2026-11](2026-11.md) |
 | U-20261116-48 | 2026-11-16 | Settle the 89 library observations: fix the real ones with a failing test first | #fix #quality #security #done | [2026-11](2026-11.md) |
 | U-20261116-47 | 2026-11-16 | Fence MCP runs to their root for writes; report writers fail on a failed write | #fix #security #mcp #reports | [2026-11](2026-11.md) |
@@ -228,6 +229,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | File | Period | Entries |
 |---|---|---:|
+| [2026-12.md](2026-12.md) | 2026-12 | 1 |
 | [2026-11.md](2026-11.md) | 2026-11 | 52 |
 | [2026-10-b.md](2026-10-b.md) | 2026-10 | 8 |
 | [2026-10.md](2026-10.md) | 2026-10 | 80 |

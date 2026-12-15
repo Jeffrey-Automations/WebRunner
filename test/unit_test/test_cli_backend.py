@@ -1,5 +1,6 @@
 """``--backend``: every list is translated before it runs, and an untranslatable command is refused."""
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -101,6 +102,8 @@ class TestBackendSettings(_BackendCase):
         self.assertEqual(_run_settings(args).backend, "playwright")
 
     def test_configuration_key(self):
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.folder)  # the configuration file must be inside the working directory
         path = self.folder / "webrunner.toml"
         path.write_text('backend = "playwright"\n', encoding="utf-8")
         self.assertEqual(load_config(str(path)).backend, "playwright")

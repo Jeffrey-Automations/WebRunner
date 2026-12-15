@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from pathlib import Path
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.file_process.working_dir import inside_working_dir
 
 
 class BootstrapError(WebRunnerException):
@@ -137,8 +137,10 @@ def init_workspace(
     建立 starter 結構。回傳 ``{relative_path: 'created' | 'skipped'}``。
     Write each starter file under ``directory``; existing files are skipped
     unless ``overwrite=True``.
+
+    :raises BootstrapError: when ``directory`` is outside the working directory or is not a directory.
     """
-    base = Path(directory)
+    base = inside_working_dir(directory, "init_workspace", BootstrapError)
     if base.exists() and not base.is_dir():
         raise BootstrapError(f"target {directory!r} is not a directory")
     base.mkdir(parents=True, exist_ok=True)

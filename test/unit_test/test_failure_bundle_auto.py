@@ -1,5 +1,6 @@
 """A failed action writes a failure bundle when a bundle directory is set; a skipped one writes nothing."""
 import json
+import os
 import tempfile
 import unittest
 import zipfile
@@ -123,6 +124,8 @@ class TestBundleSettings(_BundleCase):
         self.assertEqual(_run_settings(args).failure_bundle_dir, "from/config")
 
     def test_configuration_key(self):
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.folder)  # the configuration file must be inside the working directory
         path = self.folder / "webrunner.toml"
         path.write_text('failure_bundle_dir = "artifacts/bundles"\n', encoding="utf-8")
         self.assertEqual(load_config(str(path)).failure_bundle_dir, "artifacts/bundles")

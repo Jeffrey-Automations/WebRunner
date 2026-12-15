@@ -115,7 +115,8 @@ Project Configuration
 Defaults for a run can live in ``webrunner.toml``, or in the ``[tool.webrunner]``
 table of ``pyproject.toml``, in the working directory. A flag wins over the file,
 the file over the built-in default; without a file nothing changes.
-``--config FILE`` names another file and ``--no-config`` reads none.
+``--config FILE`` names another file and ``--no-config`` reads none. The file must lie
+inside the working directory; a path outside it is refused.
 
 .. code-block:: toml
 
@@ -224,6 +225,9 @@ These flags run no action file and can be combined with the others:
   ``--export-command-reference FILE`` writes the Markdown table of every
   ``WR_*`` command. Both reflect the commands registered in this installation.
 
+The directory of ``--init`` and the file of ``--export-schema`` must lie inside the
+working directory; a path outside it is refused with an error and nothing is written.
+
 Reports
 -------
 
@@ -243,7 +247,8 @@ file (``--execute_str``) are one suite called ``webrunner`` with time 0.
 ``--merge-reports OUT BASE [BASE ...]`` merges the ``_success.json``, ``_failure.json`` and
 ``_junit.xml`` reports of the given base names, for example one per ``--shard``, into the
 same three files under ``OUT``. JSON entries are renumbered in input order; a JUnit suite
-name that repeats gets the input's name appended.
+name that repeats gets the input's name appended. The input base names must lie inside
+the working directory; a name outside it is refused.
 
 Running Under TestPioneer
 -------------------------

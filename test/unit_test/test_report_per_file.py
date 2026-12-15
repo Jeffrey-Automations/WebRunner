@@ -189,6 +189,17 @@ class TestMergeReports(_Recording):
         with self.assertRaises(ReportMergeError):
             merge_reports("all", ["worse"])
 
+    def test_names_outside_the_working_directory_are_refused(self):
+        self._shard("shard1", [("open", None)])
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        elsewhere = str(Path(outside.name) / "all")
+        with self.assertRaises(ReportMergeError):
+            merge_reports(elsewhere, ["shard1"])
+        self.assertEqual(list(Path(outside.name).iterdir()), [])
+        with self.assertRaises(ReportMergeError):
+            merge_reports("all", [os.path.join("..", "shard1")])
+
     def test_cli_flag(self):
         self._shard("shard1", [("open", None)])
         out = io.StringIO()

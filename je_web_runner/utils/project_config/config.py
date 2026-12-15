@@ -31,12 +31,14 @@ from pathlib import Path
 from typing import Any, Callable
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.file_process.working_dir import inside_working_dir
 
 CONFIG_FILE = "webrunner.toml"
 PYPROJECT_FILE = "pyproject.toml"
 PARALLEL_MODES = ("thread", "process", "async")
 BACKENDS = ("selenium", "playwright")
 MAX_RETRIES = 100
+_A_DIRECTORY = "a directory"
 
 
 class ProjectConfigError(WebRunnerException):
@@ -63,13 +65,13 @@ def _seconds(value: Any) -> bool:
 _KEYS: dict[str, tuple[Callable[[Any], bool], str]] = {
     "vars": (lambda value: isinstance(value, dict), "a table of name = value"),
     "env": (_text, "an environment name"),
-    "env_dir": (_text, "a directory"),
+    "env_dir": (_text, _A_DIRECTORY),
     "fail_fast": (lambda value: isinstance(value, bool), "true or false"),
     "isolate_files": (lambda value: isinstance(value, bool), "true or false"),
     "retries": (_whole(0, MAX_RETRIES), f"an integer from 0 to {MAX_RETRIES}"),
     "retry_backoff": (_seconds, "a number of seconds"),
-    "failure_screenshot_dir": (_text, "a directory"),
-    "failure_bundle_dir": (_text, "a directory"),
+    "failure_screenshot_dir": (_text, _A_DIRECTORY),
+    "failure_bundle_dir": (_text, _A_DIRECTORY),
     "report": (_text, "a report base name"),
     "ledger": (_text, "a file path"),
     "parallel": (_whole(1, 256), "an integer from 1 to 256"),
@@ -142,10 +144,11 @@ def load_config(path: str | Path) -> ProjectConfig:
     Read the configuration file at ``path`` (``webrunner.toml``, or a ``pyproject.toml`` whose
     ``[tool.webrunner]`` table is used).
 
-    :raises ProjectConfigError: when the file cannot be read, a key is unknown or a value has the wrong type.
+    :raises ProjectConfigError: when the file is outside the working directory or cannot be read, a key is
+        unknown or a value has the wrong type.
     """
     file_path = Path(path)
-    table = _table(file_path)
+    table = _table(inside_working_dir(path, "configuration file", ProjectConfigError))
     unknown = sorted(set(table) - set(_KEYS))
     if unknown:
         raise ProjectConfigError(
@@ -158,16 +161,21 @@ def load_config(path: str | Path) -> ProjectConfig:
 
 
 def find_config(directory: str | Path = ".") -> Path | None:
-    """``webrunner.toml`` in ``directory``, else its ``pyproject.toml`` when that has ``[tool.webrunner]``."""
+    """
+    ``webrunner.toml`` in ``directory``, else its ``pyproject.toml`` when that has ``[tool.webrunner]``.
+
+    :raises ProjectConfigError: when ``directory`` is outside the working directory.
+    """
     base = Path(directory)
+    scoped = inside_working_dir(directory, "configuration directory", ProjectConfigError)
     own = base / CONFIG_FILE
-    if own.is_file():
+    if (scoped / CONFIG_FILE).is_file():
         return own
     shared = base / PYPROJECT_FILE
-    if not shared.is_file():
+    if not (scoped / PYPROJECT_FILE).is_file():
         return None
     try:
-        return shared if _table(shared) else None
+        return shared if _table(scoped / PYPROJECT_FILE) else None
     except ProjectConfigError:
         # A pyproject.toml that cannot be read is not a WebRunner configuration; the run goes on.
         return None

@@ -7,10 +7,10 @@ that IDEs can use to validate and autocomplete.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.file_process.working_dir import inside_working_dir
 from je_web_runner.utils.logging.loggin_instance import web_runner_logger
 from je_web_runner.utils.schema.command_arguments import (
     NUMBER_TEXT_SCHEMA,
@@ -139,9 +139,11 @@ def export_schema(path: str) -> str:
     """
     將 Schema 寫到 ``path`` 並回傳寫出的路徑
     Write the schema to ``path`` and return the resolved path.
+
+    :raises SchemaExportError: when ``path`` is outside the working directory or cannot be written.
     """
     web_runner_logger.info(f"export_schema: {path}")
-    target = Path(path)
+    target = inside_working_dir(path, "export_schema", SchemaExportError)
     target.parent.mkdir(parents=True, exist_ok=True)
     try:
         target.write_text(schema_text(build_action_schema()), encoding="utf-8")

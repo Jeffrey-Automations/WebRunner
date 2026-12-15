@@ -2096,7 +2096,7 @@ python -m je_web_runner --init ./my_project                  # 起始工作區�
 python -m je_web_runner -d ./actions --config ci.toml        # 或 --no-config
 ```
 
-**專案設定檔。** 執行的預設值可以放在工作目錄的 `webrunner.toml`，或 `pyproject.toml` 的 `[tool.webrunner]` 表格裡。旗標優先於設定檔，設定檔優先於內建預設；沒有設定檔時行為完全不變。`--config FILE` 指定另一個檔案，`--no-config` 則不讀取任何設定檔。
+**專案設定檔。** 執行的預設值可以放在工作目錄的 `webrunner.toml`，或 `pyproject.toml` 的 `[tool.webrunner]` 表格裡。旗標優先於設定檔，設定檔優先於內建預設；沒有設定檔時行為完全不變。`--config FILE` 指定另一個檔案，`--no-config` 則不讀取任何設定檔。 傳給 `--config`、`--init`、`--export-schema` 與 `--merge-reports` 的路徑（以及 `load_config`、`init_workspace`、`export_schema` 與 `merge_reports`）必須位於工作目錄之內；之外的路徑會被拒絕。
 
 ```toml
 # webrunner.toml（在 pyproject.toml 裡，同樣的鍵放在 [tool.webrunner] 之下）

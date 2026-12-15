@@ -3,7 +3,7 @@ import os
 import tempfile
 import unittest
 
-from je_web_runner.utils.schema.action_schema import build_action_schema, export_schema
+from je_web_runner.utils.schema.action_schema import SchemaExportError, build_action_schema, export_schema
 
 
 class TestBuildSchema(unittest.TestCase):
@@ -37,6 +37,8 @@ class TestExportSchema(unittest.TestCase):
 
     def test_writes_file(self):
         with tempfile.TemporaryDirectory() as tmpdir:
+            self.addCleanup(os.chdir, os.getcwd())
+            os.chdir(tmpdir)  # the schema must be written inside the working directory
             target = os.path.join(tmpdir, "schema.json")
             written = export_schema(target)
             self.assertTrue(os.path.exists(written))
@@ -44,6 +46,15 @@ class TestExportSchema(unittest.TestCase):
                 payload = json.load(schema_file)
             self.assertEqual(payload["$schema"],
                              "https://json-schema.org/draft/2020-12/schema")
+
+    def test_refuses_a_path_outside_the_working_directory(self):
+        with tempfile.TemporaryDirectory() as inside, tempfile.TemporaryDirectory() as outside:
+            self.addCleanup(os.chdir, os.getcwd())
+            os.chdir(inside)
+            target = os.path.join(outside, "schema.json")
+            with self.assertRaises(SchemaExportError):
+                export_schema(target)
+            self.assertFalse(os.path.exists(target))
 
 
 if __name__ == "__main__":
