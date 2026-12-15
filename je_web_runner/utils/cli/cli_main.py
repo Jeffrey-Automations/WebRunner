@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import threading
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
@@ -21,6 +22,7 @@ from je_web_runner.utils.exception.exception_tags import argparse_get_wrong_data
 from je_web_runner.utils.exception.exceptions import WebRunnerExecuteException
 from je_web_runner.utils.executor._isolation import file_isolation
 from je_web_runner.utils.executor.action_executor import execute_action, execute_files, executor
+from je_web_runner.utils.file_process.working_dir import inside_working_dir
 from je_web_runner.utils.file_process.get_dir_file_list import get_dir_files_as_list
 from je_web_runner.utils.json.json_file.json_file import read_action_json
 from je_web_runner.utils.json.json_validator import validate_action_file
@@ -390,12 +392,23 @@ def _report_files(base_name: str, formats: Sequence[str]) -> list[Path]:
     return [Path(report_path(base_name + suffix)) for name, suffix in _REPORT_FILES.items() if name in formats]
 
 
+def _report_base(base_name: str) -> str:
+    """
+    報告基底名稱必須在工作目錄內；相對名稱維持相對，讓 ``report_path`` 仍可放到 artifact 目錄
+    The ``--report`` base name, which must be inside the working directory. A relative name stays relative,
+    so ``report_path`` can still place the reports below the artifact directory.
+    """
+    resolved = inside_working_dir(base_name, "--report", WebRunnerExecuteException)
+    return str(resolved) if os.path.isabs(base_name) else os.path.relpath(resolved)
+
+
 def _generate_reports(base_name: str, formats: Sequence[str] = _DEFAULT_REPORT_FORMATS) -> None:
     """
     Write the reports of ``formats`` under ``base_name``. The directory is created when it is missing.
 
     :raises WebRunnerExecuteException: when a report cannot be written, or is not there afterwards.
     """
+    base_name = _report_base(base_name)
     expected = _report_files(base_name, formats)
     for target in expected:
         try:

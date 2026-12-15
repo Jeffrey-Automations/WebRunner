@@ -2096,7 +2096,7 @@ python -m je_web_runner --init ./my_project                  # 起始工作区�
 python -m je_web_runner -d ./actions --config ci.toml        # 或 --no-config
 ```
 
-**项目配置文件。** 运行的默认值可以放在工作目录的 `webrunner.toml`，或 `pyproject.toml` 的 `[tool.webrunner]` 表里。旗标优先于配置文件，配置文件优先于内置默认；没有配置文件时行为完全不变。`--config FILE` 指定另一个文件，`--no-config` 则不读取任何配置文件。 传给 `--config`、`--init`、`--export-schema` 与 `--merge-reports` 的路径（以及 `load_config`、`init_workspace`、`export_schema` 与 `merge_reports`）必须位于工作目录之内；之外的路径会被拒绝。
+**项目配置文件。** 运行的默认值可以放在工作目录的 `webrunner.toml`，或 `pyproject.toml` 的 `[tool.webrunner]` 表里。旗标优先于配置文件，配置文件优先于内置默认；没有配置文件时行为完全不变。`--config FILE` 指定另一个文件，`--no-config` 则不读取任何配置文件。 传给 `--config`、`--init`、`--export-schema`、`--merge-reports`、`--report`、`--lint` 与 `--format` 的路径（以及 `load_config`、`init_workspace`、`export_schema` 与 `merge_reports`）必须位于工作目录之内；之外的路径会被拒绝。
 
 ```toml
 # webrunner.toml（在 pyproject.toml 里，同样的键放在 [tool.webrunner] 之下）

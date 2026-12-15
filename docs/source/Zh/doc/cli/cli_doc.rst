@@ -188,13 +188,13 @@ entry point，其值為 ``WR_*`` 名稱對應函式的 dict，或回傳這種 di
   接受的引數名稱、必填引數與寬鬆的型別）；``--export-command-reference FILE``
   寫出所有 ``WR_*`` 指令的 Markdown 表格。兩者都反映這份安裝中已註冊的指令。
 
-``--init`` 的目錄與 ``--export-schema`` 的檔案必須位於工作目錄之內；工作目錄之外的路徑會
+``--lint`` 與 ``--format`` 的目標、``--init`` 的目錄與 ``--export-schema`` 的檔案必須位於工作目錄之內；工作目錄之外的路徑會
 以錯誤拒絕，且不寫入任何東西。
 
 報告
 ----
 
-``--report BASE`` 在執行結束後寫出 JSON、HTML、XML 與 JUnit 報告。報告由測試紀錄產生，
+``--report BASE`` 在執行結束後寫出 JSON、HTML、XML 與 JUnit 報告；``BASE`` 必須位於工作目錄之內。報告由測試紀錄產生，
 所以這個旗標會在執行前開啟紀錄，``--parallel-mode process`` 的工作行程也一樣；
 動作檔不需要自己呼叫 ``WR_set_record_enable``。
 

@@ -1,4 +1,5 @@
 """``--report BASE``: a missing directory is created, and a report that was not written fails the run."""
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -18,13 +19,14 @@ class TestReportDirectory(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.folder)
         saved = list(test_record_instance.test_record_list)
         self.addCleanup(setattr, test_record_instance, "test_record_list", saved)
         test_record_instance.test_record_list = [dict(_RECORD)]
         clean_environment = patch.dict("os.environ", {}, clear=False)
         clean_environment.start()
         self.addCleanup(clean_environment.stop)
-        import os
         os.environ.pop("TEST_PIONEER_ARTIFACT_DIR", None)
 
     def test_a_directory_that_does_not_exist_is_created(self):
@@ -38,6 +40,14 @@ class TestReportDirectory(unittest.TestCase):
         base = self.folder / "reports" / "run"
         _generate_reports(str(base), ("junit",))
         self.assertEqual([path.name for path in base.parent.iterdir()], ["run_junit.xml"])
+
+    def test_a_base_outside_the_working_directory_is_refused(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        elsewhere = str(Path(outside.name) / "run")
+        with self.assertRaises(WebRunnerExecuteException):
+            _generate_reports(elsewhere, ("junit",))
+        self.assertEqual(list(Path(outside.name).iterdir()), [])
 
     def test_a_report_that_cannot_be_written_fails_the_run(self):
         blocker = self.folder / "is_a_file"
