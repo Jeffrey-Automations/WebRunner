@@ -23,10 +23,8 @@ def inside_working_dir(path: str | os.PathLike[str], what: str, error: type[Exce
     """
     base = os.path.realpath(os.getcwd())
     target = os.path.realpath(os.path.join(base, os.fspath(path)))
-    try:
-        common = os.path.commonpath([base, target])
-    except ValueError:  # on Windows, two different drives have no common path
-        common = ""
-    if common != base:
+    # 用前綴比對，另一個磁碟機或同名前綴的兄弟目錄（/work 與 /work2）都不會通過
+    # A prefix check with the separator: another drive, or a sibling such as /work2 for /work, never passes
+    if target != base and not target.startswith(base.rstrip(os.sep) + os.sep):
         raise error(f"{what}: {os.fspath(path)!r} is outside the working directory {base}")
     return Path(target)

@@ -197,8 +197,9 @@ class TestMergeReports(_Recording):
         with self.assertRaises(ReportMergeError):
             merge_reports(elsewhere, ["shard1"])
         self.assertEqual(list(Path(outside.name).iterdir()), [])
+        parent_shard = os.path.join("..", "shard1")
         with self.assertRaises(ReportMergeError):
-            merge_reports("all", [os.path.join("..", "shard1")])
+            merge_reports("all", [parent_shard])
 
     def test_cli_flag(self):
         self._shard("shard1", [("open", None)])
