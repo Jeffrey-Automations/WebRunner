@@ -1,5 +1,6 @@
 """``--isolate-files``: a file's variables and saved locators end with the file."""
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -101,6 +102,8 @@ class TestIsolateFilesCli(_IsolationCase):
         self.assertTrue(_run_settings(args).isolate_files)
 
     def test_configuration_key_and_apply(self):
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.folder)  # the configuration file must be inside the working directory
         path = self.folder / "webrunner.toml"
         path.write_text("isolate_files = true\n", encoding="utf-8")
         self.assertTrue(load_config(str(path)).isolate_files)

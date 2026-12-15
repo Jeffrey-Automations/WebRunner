@@ -21,6 +21,7 @@ class FailureBundleError(WebRunnerException):
 
 
 _MANIFEST_NAME = "manifest.json"
+_ARTIFACTS_DIR = "artifacts/"
 
 
 def _utc_now_iso() -> str:
@@ -66,21 +67,21 @@ class FailureBundle:
         or ``name`` could leave the bundle."""
         if not isinstance(png_bytes, (bytes, bytearray)):
             raise FailureBundleError("screenshot must be bytes")
-        self._entries[_entry_name(name, "artifacts/")] = bytes(png_bytes)
+        self._entries[_entry_name(name, _ARTIFACTS_DIR)] = bytes(png_bytes)
 
     def add_dom(self, html: str, name: str = "dom.html") -> None:
         """Add the page HTML under ``artifacts/``; raise ``FailureBundleError`` if ``name`` could leave the bundle."""
-        self._entries[_entry_name(name, "artifacts/")] = html.encode("utf-8")
+        self._entries[_entry_name(name, _ARTIFACTS_DIR)] = html.encode("utf-8")
 
     def add_console(self, messages: list[dict[str, Any]]) -> None:
         """Add the console messages as ``artifacts/console.json``."""
-        self._entries["artifacts/console.json"] = json.dumps(
+        self._entries[f"{_ARTIFACTS_DIR}console.json"] = json.dumps(
             messages, ensure_ascii=False, indent=2
         ).encode("utf-8")
 
     def add_network(self, responses: list[dict[str, Any]]) -> None:
         """Add the network responses as ``artifacts/network.json``."""
-        self._entries["artifacts/network.json"] = json.dumps(
+        self._entries[f"{_ARTIFACTS_DIR}network.json"] = json.dumps(
             responses, ensure_ascii=False, indent=2
         ).encode("utf-8")
 
@@ -89,7 +90,7 @@ class FailureBundle:
         path = Path(trace_path)
         if not path.is_file():
             raise FailureBundleError(f"trace file not found: {trace_path!r}")
-        self._entries[_entry_name(path.name, "artifacts/")] = path.read_bytes()
+        self._entries[_entry_name(path.name, _ARTIFACTS_DIR)] = path.read_bytes()
 
     def add_file(self, source: str | Path, inside_name: str | None = None) -> None:
         """Add any file, under ``inside_name`` or ``artifacts/<file name>``; raise ``FailureBundleError`` if it
@@ -97,13 +98,13 @@ class FailureBundle:
         path = Path(source)
         if not path.is_file():
             raise FailureBundleError(f"file not found: {source!r}")
-        target = _entry_name(inside_name) if inside_name else _entry_name(path.name, "artifacts/")
+        target = _entry_name(inside_name) if inside_name else _entry_name(path.name, _ARTIFACTS_DIR)
         self._entries[target] = path.read_bytes()
 
     def add_text(self, name: str, text: str) -> None:
         """Add ``text`` as a UTF-8 file under ``artifacts/``; raise ``FailureBundleError`` if ``name`` could leave
         the bundle."""
-        self._entries[_entry_name(name, "artifacts/")] = text.encode("utf-8")
+        self._entries[_entry_name(name, _ARTIFACTS_DIR)] = text.encode("utf-8")
 
     def _manifest(self) -> dict[str, Any]:
         return {

@@ -19,6 +19,8 @@ class TestProjectConfig(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.root)  # configuration files must be inside the working directory
 
     def _write(self, name: str, text: str) -> Path:
         path = self.root / name
@@ -83,6 +85,16 @@ class TestProjectConfig(unittest.TestCase):
             load_config(path)
         self.assertIn("retry", str(raised.exception))
         self.assertIn("retries", str(raised.exception))
+
+    def test_files_outside_the_working_directory_are_refused(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        path = Path(outside.name) / "webrunner.toml"
+        path.write_text("retries = 1\n", encoding="utf-8")
+        with self.assertRaises(ProjectConfigError):
+            load_config(path)
+        with self.assertRaises(ProjectConfigError):
+            find_config(outside.name)
 
     def test_wrong_values(self):
         cases = ["retries = -1", "retries = true", 'retries = "2"', "parallel = 0", 'parallel_mode = "fork"',

@@ -43,8 +43,8 @@ class ShardJobConfig:  # pylint: disable=too-many-instance-attributes  # one fie
 
     name_prefix: str
     image: str = RUNNER_IMAGE
-    total_shards: int = _REQUIRED
-    actions_dir: str = _REQUIRED
+    total_shards: int = field(default=_REQUIRED)
+    actions_dir: str = field(default=_REQUIRED)
     namespace: str = "default"
     command: Sequence[str] = field(default_factory=lambda: ["python", "-m", "je_web_runner"])
     env: dict[str, str] = field(default_factory=dict)

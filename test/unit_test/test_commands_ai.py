@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -687,6 +688,8 @@ class TestAuthoringHelpers(TempDirCase):
         self.assertEqual(run("WR_action_formatter_assert_formatted", str(path)), str(path))
 
     def test_bootstrapper(self):
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.tmp)  # the workspace must be inside the working directory
         files = run("WR_bootstrapper_starter_files")
         self.assertIn("actions/sample.json", [entry["relative_path"] for entry in files])
         workspace = self.tmp / "workspace"

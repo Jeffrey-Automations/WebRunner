@@ -94,7 +94,8 @@ JSON 時就當作 JSON（``3``、``true``、``[1, 2]``），否則就是文字�
 
 執行的預設值可以放在工作目錄的 ``webrunner.toml``，或 ``pyproject.toml`` 的
 ``[tool.webrunner]`` 表格裡。旗標優先於設定檔，設定檔優先於內建預設；沒有設定檔時行為完全
-不變。``--config FILE`` 指定另一個檔案，``--no-config`` 則不讀取任何設定檔。
+不變。``--config FILE`` 指定另一個檔案，``--no-config`` 則不讀取任何設定檔。設定檔必須位於
+工作目錄之內；工作目錄之外的路徑會被拒絕。
 
 .. code-block:: toml
 
@@ -187,6 +188,9 @@ entry point，其值為 ``WR_*`` 名稱對應函式的 dict，或回傳這種 di
   接受的引數名稱、必填引數與寬鬆的型別）；``--export-command-reference FILE``
   寫出所有 ``WR_*`` 指令的 Markdown 表格。兩者都反映這份安裝中已註冊的指令。
 
+``--init`` 的目錄與 ``--export-schema`` 的檔案必須位於工作目錄之內；工作目錄之外的路徑會
+以錯誤拒絕，且不寫入任何東西。
+
 報告
 ----
 
@@ -204,7 +208,8 @@ JUnit 報告中每個動作檔是一個 ``<testsuite>``，以檔案命名。步�
 
 ``--merge-reports OUT BASE [BASE ...]`` 把指定基底名稱（例如每個 ``--shard`` 一個）的
 ``_success.json``、``_failure.json`` 與 ``_junit.xml`` 合併成 ``OUT`` 底下同樣的三個檔案。
-JSON 條目依輸入順序重新編號；重複的 JUnit suite 名稱會加上該輸入的名稱。
+JSON 條目依輸入順序重新編號；重複的 JUnit suite 名稱會加上該輸入的名稱。輸入的基底名稱
+必須位於工作目錄之內；之外的名稱會被拒絕。
 
 在 TestPioneer 之下執行
 -----------------------
