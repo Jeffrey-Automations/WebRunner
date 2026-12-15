@@ -14,7 +14,6 @@ Classification follows MDN's split:
 """
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import asdict, dataclass
 from enum import Enum
@@ -22,6 +21,7 @@ from typing import Any, Iterable, Sequence
 from urllib.parse import urlparse
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.har_diff.har_input import coerce_har
 
 
 class MixedContentAuditError(WebRunnerException):
@@ -61,6 +61,7 @@ class MixedFinding:
     source_url: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        """Return the finding as a dict with the severity as its string value."""
         return {**asdict(self), "severity": self.severity.value}
 
 
@@ -105,10 +106,12 @@ def scan_har(  # NOSONAR S3776 — cohesive logic; planned refactor in follow-up
 ) -> list[MixedFinding]:
     """
     Parse a HAR object/string, returning one finding per http request on
-    an https page. When ``page_url`` is None, we assume the first entry's
-    page URL is the document.
+    an https page. When ``page_url`` is None, the first page of the HAR
+    (``log.pages[0]``) is taken as the document. When the HAR names no page
+    either, the document is assumed to be https and every http request is
+    reported: pass ``page_url`` for a HAR recorded on an http page.
     """
-    har_obj = _coerce_har(har)
+    har_obj = coerce_har(har, MixedContentAuditError, "scan_har")
     entries = ((har_obj.get("log") or {}).get("entries")) or []
     if not isinstance(entries, list):
         raise MixedContentAuditError("har log.entries must be a list")
@@ -140,22 +143,6 @@ def scan_har(  # NOSONAR S3776 — cohesive logic; planned refactor in follow-up
             source_url=document_url,
         ))
     return findings
-
-
-def _coerce_har(har: str | dict[str, Any]) -> dict[str, Any]:
-    if isinstance(har, str):
-        try:
-            parsed = json.loads(har)
-        except ValueError as error:
-            raise MixedContentAuditError(f"har not JSON: {error}") from error
-        if not isinstance(parsed, dict):
-            raise MixedContentAuditError("har JSON must be an object")
-        return parsed
-    if isinstance(har, dict):
-        return har
-    raise MixedContentAuditError(
-        f"scan_har expects str/dict, got {type(har).__name__}"
-    )
 
 
 def _first_page_url(har: dict[str, Any]) -> str | None:

@@ -21,6 +21,7 @@ from urllib.parse import urlparse
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
 from je_web_runner.utils.logging.loggin_instance import web_runner_logger
+from je_web_runner.utils.socket_server.background_server import BackgroundServer
 
 
 class HarReplayError(WebRunnerException):
@@ -29,12 +30,19 @@ class HarReplayError(WebRunnerException):
 
 @dataclass
 class HarEntry:
+    """One recorded response: method, path, status, headers and body (optionally base64).
+
+    ``path`` of a hand-written entry may be a pattern: ``*`` matches any run of characters and
+    ``re:<regex>`` is searched in the request path. With ``literal_path`` the path is compared as
+    written; :func:`load_har` sets it, because a recorded URL can hold ``*`` (``?fields=*``).
+    """
     method: str
     path: str
     status: int
     headers: dict[str, str] = field(default_factory=dict)
     body: str = ""
     body_is_base64: bool = False
+    literal_path: bool = False
 
 
 def load_har(source: str | Path) -> list[HarEntry]:
@@ -80,13 +88,16 @@ def _entry_from_har(entry: dict[str, Any]) -> HarEntry:
         headers=headers,
         body=str(content.get("text") or ""),
         body_is_base64=str(content.get("encoding", "")).lower() == "base64",
+        literal_path=True,
     )
 
 
 _PathMatcher = Callable[[str], bool]
 
 
-def _build_matcher(pattern: str) -> _PathMatcher:
+def _build_matcher(pattern: str, literal: bool = False) -> _PathMatcher:
+    if literal:
+        return lambda path: path == pattern
     if pattern.startswith("re:"):
         regex = re.compile(pattern[3:])
         return lambda path: regex.search(path) is not None
@@ -104,7 +115,7 @@ class _Bucket:
     cursor: int = 0
 
 
-class HarReplayServer:
+class HarReplayServer(BackgroundServer):  # pylint: disable=too-many-instance-attributes  # settings plus server state
     """In-process HTTP server that replays HAR responses."""
 
     def __init__(
@@ -127,18 +138,22 @@ class HarReplayServer:
         self.calls: list[tuple[str, str]] = []
 
     def _build_buckets(self) -> None:
-        grouped: dict[tuple[str, str], list[HarEntry]] = defaultdict(list)
+        grouped: dict[tuple[str, str, bool], list[HarEntry]] = defaultdict(list)
         for entry in self.entries:
-            grouped[(entry.method, entry.path)].append(entry)
-        for (method, path), group in grouped.items():
+            grouped[(entry.method, entry.path, entry.literal_path)].append(entry)
+        for (method, path, literal), group in grouped.items():
             bucket = _Bucket(
-                matcher=_build_matcher(path),
+                matcher=_build_matcher(path, literal),
                 pattern=path,
                 entries=group,
             )
             self._buckets[method].append(bucket)
 
     def find(self, method: str, path: str) -> HarEntry | None:
+        """Record the request in ``calls`` and return the next recorded entry for it, or None.
+
+        Repeated requests walk through the recorded entries in order and stay on the last one.
+        """
         method_upper = method.upper()
         self.calls.append((method_upper, path))
         candidates = self._buckets.get(method_upper) or []
@@ -151,24 +166,25 @@ class HarReplayServer:
         return None
 
     def start(self) -> str:
+        """Start serving on a daemon thread and return the base URL.
+
+        Raises HarReplayError when the server is already started.
+        """
         if self._server is not None:
             raise HarReplayError("HAR replay server already started")
         handler = _make_handler(self)
         srv = HTTPServer((self.host, self.port), handler)
-        thread = threading.Thread(target=srv.serve_forever, daemon=True)
-        thread.start()
-        self._server = srv
-        self._thread = thread
-        self.port = srv.server_address[1]
+        self._serve_in_background(srv)
         web_runner_logger.info(f"har_replay listening on {self.host}:{self.port}")
         return f"http://{self.host}:{self.port}"  # NOSONAR — local mock
 
-    def stop(self) -> None:
-        if self._server is not None:
-            self._server.shutdown()
-            self._server.server_close()
-            self._server = None
-            self._thread = None
+
+def _replayed_headers(entry: HarEntry) -> list[tuple[str, str]]:
+    """The recorded response headers, minus the framing ones the replay recomputes."""
+    return [
+        (name, value) for name, value in entry.headers.items()
+        if name.lower() not in {"content-length", "transfer-encoding"}
+    ]
 
 
 def _make_handler(server: HarReplayServer) -> Callable:
@@ -209,20 +225,22 @@ def _make_handler(server: HarReplayServer) -> Callable:
                 return
             body_bytes = _entry_body_bytes(entry)
             self.send_response(entry.status)
-            for name, value in entry.headers.items():
-                if name.lower() not in {"content-length", "transfer-encoding"}:
-                    self.send_header(name, value)
+            for name, value in _replayed_headers(entry):
+                self.send_header(name, value)
             self.send_header("Content-Length", str(len(body_bytes)))
             self.end_headers()
             self.wfile.write(body_bytes)
 
-        def do_GET(self):
+        def do_GET(self):  # pylint: disable=invalid-name  # name fixed by BaseHTTPRequestHandler
+            """Answer a GET with the recorded response."""
             self._serve()
 
-        def do_DELETE(self):
+        def do_DELETE(self):  # pylint: disable=invalid-name  # name fixed by BaseHTTPRequestHandler
+            """Answer a DELETE with the recorded response."""
             self._serve()
 
-        def do_POST(self):
+        def do_POST(self):  # pylint: disable=invalid-name  # name fixed by BaseHTTPRequestHandler
+            """Read and discard the request body, then answer with the recorded response."""
             self._drain_body()
             self._serve()
 

@@ -11,6 +11,10 @@ Catches sloppy cookie config where:
   but stores something session-shaped (>= 20 chars, alphanumeric).
 * Cookie name suggests session/auth (``sid`` / ``session`` / ``token`` /
   ``jwt``) and one of the above is true.
+
+The "apex" of a host is taken as its last two labels. That is wrong under a multi-label public
+suffix (``example.co.uk``, ``example.com.tw``): two unrelated sites there share the "apex", so
+``session-on-apex`` can be reported for a cookie of another site. No public suffix list is used.
 """
 from __future__ import annotations
 
@@ -27,6 +31,7 @@ class CookieScopeAbuseError(WebRunnerException):
 
 
 class Severity(str, Enum):
+    """How serious a cookie-scope finding is."""
     INFO = "info"
     WARN = "warn"
     ERROR = "error"
@@ -34,17 +39,21 @@ class Severity(str, Enum):
 
 @dataclass
 class CookieScopeFinding:
+    """One scope or security rule a session-like cookie broke."""
     severity: Severity
     rule: str
     cookie: str
     message: str
 
     def to_dict(self) -> dict[str, Any]:
+        """Return the finding as a dict, with the severity as its string value."""
         return {**asdict(self), "severity": self.severity.value}
 
 
+# ``session`` / ``sessid`` / ``token`` / ``jwt`` anywhere in the name (``sessionid``, ``JSESSIONID``,
+# ``PHPSESSID``); the short ``sid`` and ``auth`` only as a word of it (``connect.sid``, not ``outside``).
 _SESSION_LIKE_NAMES = re.compile(
-    r"(?:^|[_-])(sid|session|token|jwt|auth)(?:[_-]|$)", re.IGNORECASE,
+    r"session|sessid|token|jwt|(?:^|[._-])(?:sid|auth)(?:[._-]|$)", re.IGNORECASE,
 )
 _SESSION_LIKE_VALUE = re.compile(r"^[A-Za-z0-9._-]{20,}$")
 
@@ -131,6 +140,7 @@ def _security_findings(c: _SessionCookie) -> list[CookieScopeFinding]:
 def audit_cookie(
     cookie: dict[str, Any], *, page_host: str,
 ) -> list[CookieScopeFinding]:
+    """Return the scope and security findings of one cookie; empty when it does not look like a session cookie."""
     if not isinstance(cookie, dict):
         raise CookieScopeAbuseError("cookie must be a dict")
     if not isinstance(page_host, str) or not page_host:
@@ -145,6 +155,7 @@ def audit_cookie(
 def audit_many(
     cookies: Iterable[dict[str, Any]], *, page_host: str,
 ) -> list[CookieScopeFinding]:
+    """Audit every cookie with ``audit_cookie`` and return all findings in one list."""
     out: list[CookieScopeFinding] = []
     for c in cookies:
         out.extend(audit_cookie(c, page_host=page_host))
@@ -152,6 +163,7 @@ def audit_many(
 
 
 def assert_no_errors(findings: Iterable[CookieScopeFinding]) -> None:
+    """Raise ``CookieScopeAbuseError`` naming every cookie that has an ERROR finding."""
     errors = [f for f in findings if f.severity == Severity.ERROR]
     if errors:
         details = [f"{f.cookie}({f.rule})" for f in errors]

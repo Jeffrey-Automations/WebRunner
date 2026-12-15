@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from pathlib import Path
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.file_process.working_dir import inside_working_dir
 
 
 class BootstrapError(WebRunnerException):
@@ -19,6 +19,7 @@ class BootstrapError(WebRunnerException):
 
 @dataclass
 class StarterFile:
+    """A file of the starter workspace: its path relative to the target directory and its content."""
     relative_path: str
     content: str
 
@@ -85,7 +86,7 @@ python -m je_web_runner --validate ./actions
 """
 
 
-_DRIVERS_PIN_TEMPLATE = {
+_DRIVERS_PIN_TEMPLATE: dict[str, list] = {
     "drivers": []
 }
 
@@ -136,8 +137,10 @@ def init_workspace(
     建立 starter 結構。回傳 ``{relative_path: 'created' | 'skipped'}``。
     Write each starter file under ``directory``; existing files are skipped
     unless ``overwrite=True``.
+
+    :raises BootstrapError: when ``directory`` is outside the working directory or is not a directory.
     """
-    base = Path(directory)
+    base = inside_working_dir(directory, "init_workspace", BootstrapError)
     if base.exists() and not base.is_dir():
         raise BootstrapError(f"target {directory!r} is not a directory")
     base.mkdir(parents=True, exist_ok=True)
@@ -154,6 +157,7 @@ def init_workspace(
             try:
                 target.chmod(0o755)
             except OSError:
-                pass
+                # The hook is written either way; a file system without mode bits cannot mark it executable.
+                pass  # noqa: S110  # NOSONAR S2486 — justified above
         report[entry.relative_path] = "created"
     return report

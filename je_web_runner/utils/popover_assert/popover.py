@@ -32,6 +32,8 @@ class PopoverKind(str, Enum):
     POPOVER_HINT = "hint"
 
 
+# An expression whose value is the snapshot list (``page.evaluate`` / CDP ``Runtime.evaluate``). As a
+# Selenium ``execute_script`` body it returns nothing: run it there as ``"return " + HARVEST_SCRIPT``.
 HARVEST_SCRIPT = """
 (function() {
   function describe(el) {
@@ -80,6 +82,7 @@ class PopoverState:
     bounding_rect: dict[str, float] | None = None
 
     def to_dict(self) -> dict[str, Any]:
+        """Return the state as a dict with the kind as its string value."""
         return {**asdict(self), "kind": self.kind.value}
 
 

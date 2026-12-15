@@ -30,17 +30,20 @@ class FailureBundle:
     network_errors: list[dict[str, Any]] = field(default_factory=list)
 
     def is_empty(self) -> bool:
+        """True when the bundle holds no exception text, last action, console error or network error."""
         return not (self.exception_text or self.last_action
                     or self.console_errors or self.network_errors)
 
 
 @dataclass
 class Tag:
+    """A label put on a failure, with a confidence and the reason it was chosen."""
     name: str
     confidence: float = 1.0
     reason: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        """Return the tag as a plain dict."""
         return asdict(self)
 
 
@@ -66,15 +69,23 @@ _PATTERN_TAGS: list[tuple] = [
 ]
 
 
+def _status(entry: dict[str, Any]) -> int:
+    """The HTTP status of a network entry; 0 when it has none or it is not a number (``"(failed)"``)."""
+    try:
+        return int(entry.get("status") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
 def _network_tag(bundle: FailureBundle) -> Tag | None:
     server_errors = [e for e in bundle.network_errors
-                     if isinstance(e, dict) and 500 <= int(e.get("status", 0)) < 600]
+                     if isinstance(e, dict) and 500 <= _status(e) < 600]
     if server_errors:
         urls = ", ".join(str(e.get("url", "?")) for e in server_errors[:3])
         return Tag(name="network-5xx", confidence=1.0,
                    reason=f"Backend 5xx during run: {urls}")
     failed = [e for e in bundle.network_errors
-              if isinstance(e, dict) and int(e.get("status", 0)) >= 400]
+              if isinstance(e, dict) and _status(e) >= 400]
     if failed:
         return Tag(name="network-4xx", confidence=0.7,
                    reason="Client-side HTTP error during run.")
@@ -128,6 +139,7 @@ def _coerce_confidence(value: Any) -> float:
 
 
 def llm_tags(bundle: FailureBundle, tagger: LlmTagger) -> list[Tag]:
+    """Ask ``tagger`` for tags and return the well-formed ones; raise ``FailureAutoTagError`` if it fails."""
     if not callable(tagger):
         raise FailureAutoTagError("tagger must be callable")
     try:
@@ -163,6 +175,7 @@ def merge_tags(*streams: Sequence[Tag]) -> list[Tag]:
 
 
 def assert_tagged_with(tags: Sequence[Tag], expected: str) -> None:
+    """Raise ``FailureAutoTagError`` unless one of ``tags`` is named ``expected``."""
     if not any(t.name == expected for t in tags):
         raise FailureAutoTagError(
             f"expected tag {expected!r}, got {[t.name for t in tags]}"

@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,8 +12,16 @@ from je_web_runner.utils.bootstrapper import (
 
 class TestBootstrapper(unittest.TestCase):
 
+    def setUp(self):
+        self.addCleanup(os.chdir, os.getcwd())
+
+    def _inside(self, tmpdir: str) -> None:
+        """The workspace must be inside the working directory."""
+        os.chdir(tmpdir)
+
     def test_creates_all_starter_files(self):
         with tempfile.TemporaryDirectory() as tmpdir:
+            self._inside(tmpdir)
             report = init_workspace(tmpdir)
             for entry in starter_files():
                 self.assertTrue(
@@ -23,6 +32,7 @@ class TestBootstrapper(unittest.TestCase):
 
     def test_skips_existing_files(self):
         with tempfile.TemporaryDirectory() as tmpdir:
+            self._inside(tmpdir)
             init_workspace(tmpdir)
             (Path(tmpdir) / "README.md").write_text("custom", encoding="utf-8")
             report = init_workspace(tmpdir, overwrite=False)
@@ -31,6 +41,7 @@ class TestBootstrapper(unittest.TestCase):
 
     def test_overwrite_replaces(self):
         with tempfile.TemporaryDirectory() as tmpdir:
+            self._inside(tmpdir)
             init_workspace(tmpdir)
             (Path(tmpdir) / "README.md").write_text("custom", encoding="utf-8")
             init_workspace(tmpdir, overwrite=True)
@@ -39,10 +50,25 @@ class TestBootstrapper(unittest.TestCase):
 
     def test_target_not_dir_raises(self):
         with tempfile.TemporaryDirectory() as tmpdir:
+            self._inside(tmpdir)
             target = Path(tmpdir) / "f.txt"
             target.write_text("file", encoding="utf-8")
             with self.assertRaises(BootstrapError):
                 init_workspace(str(target))
+
+    def test_relative_directory_is_taken_from_the_working_directory(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            self._inside(tmpdir)
+            init_workspace("project")
+            self.assertTrue((Path(tmpdir) / "project" / "README.md").is_file())
+
+    def test_directory_outside_the_working_directory_raises(self):
+        with tempfile.TemporaryDirectory() as inside, tempfile.TemporaryDirectory() as outside:
+            self._inside(inside)
+            for target in (outside, os.path.join("..", Path(outside).name)):
+                with self.subTest(target=target), self.assertRaises(BootstrapError):
+                    init_workspace(target)
+            self.assertEqual(list(Path(outside).iterdir()), [])
 
     def test_starter_includes_workflow(self):
         paths = [f.relative_path for f in starter_files()]

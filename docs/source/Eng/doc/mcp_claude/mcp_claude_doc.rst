@@ -169,9 +169,9 @@ subsequent ``webrunner_run_actions`` calls reuse it until you issue
 Tool catalog
 ============
 
-The server registers 28 tools out of the box. Use
+The server registers 31 tools out of the box. Use
 ``webrunner_list_commands`` for the *full* runtime command list (every
-``WR_*`` registered in the action executor, 547 of them).
+``WR_*`` registered in the action executor, 1203 of them).
 
 Authoring & lint
 ----------------
@@ -209,8 +209,8 @@ Quality & triage
 * ``webrunner_compute_trend`` — Pass-rate / duration trend from a
   ledger file.
 
-Security
---------
+Security tools
+--------------
 
 * ``webrunner_scan_pii`` — Detect email / phone / Luhn-card / SSN /
   ROC-ID / IPv4 in text.
@@ -328,9 +328,18 @@ Two environment variables, set in the client's server entry (``env``):
 
 * ``WEBRUNNER_MCP_ALLOW_UNSAFE_COMMANDS=1`` lifts the refusal, for a trusted
   client that needs to load its own helper package.
-* ``WEBRUNNER_MCP_ROOT=<dir>`` limits ``webrunner_run_action_files`` and
-  ``webrunner_compute_trend`` to files inside ``<dir>`` (``..`` and symlinks
-  are resolved first). Unset, they read any path the process can.
+* ``WEBRUNNER_MCP_ROOT=<dir>`` limits ``webrunner_run_action_files``,
+  ``webrunner_compute_trend`` and ``webrunner_lint_action_file`` to files inside
+  ``<dir>`` (``..`` and symlinks are resolved first). Unset, they read any path
+  the process can.
+* With the same variable set, an action list run through ``webrunner_run_actions``
+  or ``webrunner_run_action_files`` cannot write a file outside ``<dir>``: opening
+  one for writing fails with a ``PermissionError`` that names the variable, and the
+  action fails. That covers what Python writes in the server process (reports,
+  exports, Selenium screenshots, recordings, ledgers); the system temporary
+  directory stays writable. It is a fence for file arguments, not a sandbox: a
+  download by the browser, or a file written by Playwright's driver process, is
+  not seen by it.
 
 ----
 
@@ -363,6 +372,29 @@ Troubleshooting
 
 See also
 ========
+
+Resources and prompts
+---------------------
+
+Besides tools the server offers resources and prompts in every protocol version it speaks,
+and names them in the capabilities of ``initialize`` and ``server/discover``.
+
+* Resources: ``webrunner://commands`` (the Markdown command reference),
+  ``webrunner://schema/action`` (the JSON schema of action files),
+  ``webrunner://guide/action-language`` (a guide to writing action files) and the template
+  ``webrunner://commands/{name}`` (one command's signature and docstring, with a note when
+  the MCP policy refuses it). Content is built when it is read.
+* Prompts: ``write_action_file`` (``goal``, optional ``start_url``),
+  ``fix_failing_action_file`` (``action_json``, ``failure_text``) and
+  ``explain_action_file`` (``action_json``). Each argument is inserted as a data block
+  delimited by a per-request random token, so an argument cannot end its own block or add
+  instructions.
+* An unknown resource URI is error ``-32002`` in the handshake versions and ``-32602`` in
+  ``2026-07-28``. ``resources/subscribe`` and ``completion/complete`` are not served.
+* Two more offline tools: ``webrunner_validate_action`` (structure of a list or a
+  ``{meta, webdriver_wrapper}`` document) and ``webrunner_lint_action_file`` (lints a file
+  on disk; ``WEBRUNNER_MCP_ROOT`` fences it like the other file tools).
+* ``webrunner-mcp`` is installed as a console script for ``python -m je_web_runner.mcp_server``.
 
 * :doc:`../integrations/integrations_doc` — Recorder, CI, JIRA / Slack
   notifiers, and the overview of MCP and the action JSON LSP.

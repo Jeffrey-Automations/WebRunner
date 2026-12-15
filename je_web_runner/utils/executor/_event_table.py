@@ -118,6 +118,10 @@ from je_web_runner.utils.bidi.selenium_events import selenium_bidi_events as _bi
 from je_web_runner.utils import autocontrol_bridge as _autocontrol
 from je_web_runner.utils.async_executor.commands import ASYNC_COMMANDS as _ASYNC_COMMANDS
 from je_web_runner.utils.exception.exceptions import WebRunnerExecuteException
+from je_web_runner.utils.executor._adapter_commands import ADAPTER_COMMANDS
+from je_web_runner.utils.executor._authoring_commands import AUTHORING_COMMANDS
+from je_web_runner.utils.executor._bound import Bound as _Bound
+from je_web_runner.utils.executor._flow_commands import FLOW_COMMANDS
 from je_web_runner.utils.executor._playwright_commands import PLAYWRIGHT_COMMANDS
 from je_web_runner.utils.json.json_validator import validate_action_file, validate_action_json
 from je_web_runner.utils.package_manager.package_manager_class import package_manager
@@ -154,17 +158,10 @@ def _async_only(name: str, command: Callable[..., Any]) -> Callable[..., Any]:
             f"{name} runs only in the async executor: python -m je_web_runner -d DIR --parallel-mode async, "
             "or je_web_runner.utils.async_executor.AsyncExecutor")
     parameters = list(inspect.signature(command).parameters.values())[1:]  # the executor passes the session
-    refuse.__signature__ = inspect.signature(command).replace(parameters=parameters)
+    setattr(refuse, "__signature__", inspect.signature(command).replace(parameters=parameters))
     refuse.__doc__ = f"{(command.__doc__ or '').strip()}\n\nAsync executor only (``--parallel-mode async``)."
     refuse.__name__ = command.__name__
     return refuse
-
-
-class _Bound:
-    """A table entry that needs the owning executor, e.g. ``WR_execute_action``."""
-
-    def __init__(self, factory: Callable[[Any], Callable[..., Any]]) -> None:
-        self.factory = factory
 
 
 # 事件字典：將字串名稱對應到實際可執行的函式
@@ -256,8 +253,9 @@ COMMANDS: dict[str, Any] = {
         "WR_save_cookies": webdriver_wrapper_instance.save_cookies,
         "WR_load_cookies": webdriver_wrapper_instance.load_cookies,
         "WR_clear_origin_storage": webdriver_wrapper_instance.clear_origin_storage,
-        "WR_add_script_to_evaluate_on_new_document":
-            webdriver_wrapper_instance.add_script_to_evaluate_on_new_document,
+        "WR_add_script_to_evaluate_on_new_document": (
+            webdriver_wrapper_instance.add_script_to_evaluate_on_new_document
+        ),
         "WR_set_user_agent": webdriver_wrapper_instance.set_user_agent,
         "WR_set_extra_http_headers": webdriver_wrapper_instance.set_extra_http_headers,
         "WR_set_geolocation": webdriver_wrapper_instance.set_geolocation,
@@ -627,8 +625,8 @@ COMMANDS: dict[str, Any] = {
         "WR_recorder_start": lambda: _recorder_start(webdriver_wrapper_instance),
         "WR_recorder_stop": lambda: _recorder_stop(webdriver_wrapper_instance),
         "WR_recorder_pull_events": lambda: _recorder_pull_events(webdriver_wrapper_instance),
-        "WR_recorder_save": lambda output_path, raw_events_path=None: _recorder_save_recording(
-            webdriver_wrapper_instance, output_path, raw_events_path
+        "WR_recorder_save": lambda output_path, raw_events_path=None, backend="selenium": (
+            _recorder_save_recording(webdriver_wrapper_instance, output_path, raw_events_path, backend)
         ),
 
         **PLAYWRIGHT_COMMANDS,
@@ -703,6 +701,15 @@ COMMANDS: dict[str, Any] = {
         "WR_ac_assert_image_on_screen": _autocontrol.assert_image_on_screen,
         "WR_ac_click_element_native": _autocontrol.click_element_native,
         "WR_ac_basic_auth": _autocontrol.basic_auth_native,
+
+        # ----- variables of the action-file language -----
+        **FLOW_COMMANDS,
+
+        # ----- adapters for the libraries written for Python callers (_commands_<theme>.py) -----
+        **ADAPTER_COMMANDS,
+
+        # ----- what md_authoring and the action templates emit -----
+        **AUTHORING_COMMANDS,
 
         # ----- async executor only (WR_apw_*): listed here so references, schema and validation know them -----
         **{name: _async_only(name, command) for name, command in _ASYNC_COMMANDS.items()},

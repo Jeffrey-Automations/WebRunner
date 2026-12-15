@@ -15,7 +15,6 @@ background thread, picks a free port automatically, and exposes:
 from __future__ import annotations
 
 import json
-import socket
 import threading
 import time
 from dataclasses import asdict, dataclass, field
@@ -45,9 +44,11 @@ class ReceivedRequest:
     timestamp: float = field(default_factory=time.time)
 
     def body_text(self, encoding: str = "utf-8") -> str:
+        """Return the body decoded as text, with undecodable bytes replaced."""
         return self.body.decode(encoding, errors="replace")
 
     def body_json(self) -> Any:
+        """Return the body parsed as JSON; raises ``WebhookReceiverError`` when it is not JSON."""
         try:
             return json.loads(self.body_text())
         except ValueError as error:
@@ -56,6 +57,7 @@ class ReceivedRequest:
             ) from error
 
     def to_dict(self) -> dict[str, Any]:
+        """Return the request as a plain dict, with the body decoded as UTF-8 text."""
         out = asdict(self)
         out["body"] = self.body.decode("utf-8", errors="replace")
         return out
@@ -66,10 +68,47 @@ class ReceivedRequest:
 ResponseFn = Callable[[ReceivedRequest], dict[str, Any] | None]
 
 
-def _free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+def _response_for(request: ReceivedRequest, response_fn: ResponseFn | None) -> dict[str, Any]:
+    """The default 200 response, overridden by whatever ``response_fn`` returns for ``request``."""
+    response: dict[str, Any] = {
+        "status": 200,
+        "headers": {"Content-Type": "application/json"},
+        "body": b'{"received":true}',
+    }
+    if response_fn is not None:
+        try:
+            override = response_fn(request)
+        except Exception as error:  # pylint: disable=broad-exception-caught  # logged; the default is sent
+            web_runner_logger.warning(f"response_fn raised: {error!r}")
+            override = None
+        if override:
+            response.update(override)
+            body = response.get("body")
+            if isinstance(body, str):
+                response["body"] = body.encode("utf-8")
+    return response
+
+
+class _ResponseWriter(BaseHTTPRequestHandler):
+    """The response plumbing every webhook handler shares; it holds no server state."""
+
+    protocol_version = "HTTP/1.1"
+
+    # Parameter names match the BaseHTTPRequestHandler signature.
+    def log_message(self, format: str, *args: Any) -> None:  # pylint: disable=redefined-builtin
+        web_runner_logger.debug("webhook %s", format % args)
+
+    def _respond(self, response: dict[str, Any]) -> None:
+        self.send_response(int(response["status"]))
+        response_body = response.get("body") or b""
+        if isinstance(response_body, str):
+            response_body = response_body.encode("utf-8")
+        for name, value in (response.get("headers") or {}).items():
+            self.send_header(str(name), str(value))
+        self.send_header("Content-Length", str(len(response_body)))
+        self.end_headers()
+        if response_body:
+            self.wfile.write(response_body)
 
 
 def _build_handler(
@@ -77,11 +116,8 @@ def _build_handler(
     lock: threading.Lock,
     response_fn: ResponseFn | None,
 ) -> type:
-    class WebhookHandler(BaseHTTPRequestHandler):
-        protocol_version = "HTTP/1.1"
-
-        def log_message(self, format: str, *args: Any) -> None:  # pylint: disable=redefined-builtin — match BaseHTTPRequestHandler signature
-            web_runner_logger.debug("webhook " + (format % args))
+    class WebhookHandler(_ResponseWriter):
+        """Records each request of one server and answers it."""
 
         def _handle(self, method: str) -> None:
             length = int(self.headers.get("Content-Length") or 0)
@@ -96,46 +132,38 @@ def _build_handler(
             )
             with lock:
                 received.append(request)
-            response: dict[str, Any] = {
-                "status": 200,
-                "headers": {"Content-Type": "application/json"},
-                "body": b'{"received":true}',
-            }
-            if response_fn is not None:
-                try:
-                    override = response_fn(request)
-                except Exception as error:
-                    web_runner_logger.warning(f"response_fn raised: {error!r}")
-                    override = None
-                if override:
-                    response.update(override)
-                    body = response.get("body")
-                    if isinstance(body, str):
-                        response["body"] = body.encode("utf-8")
-            self.send_response(int(response["status"]))
-            response_body = response.get("body") or b""
-            if isinstance(response_body, str):
-                response_body = response_body.encode("utf-8")
-            for name, value in (response.get("headers") or {}).items():
-                self.send_header(str(name), str(value))
-            self.send_header("Content-Length", str(len(response_body)))
-            self.end_headers()
-            if response_body:
-                self.wfile.write(response_body)
+            self._respond(_response_for(request, response_fn))
 
-        # noinspection PyPep8Naming
-        def do_GET(self) -> None: self._handle("GET")
-        def do_POST(self) -> None: self._handle("POST")
-        def do_PUT(self) -> None: self._handle("PUT")
-        def do_PATCH(self) -> None: self._handle("PATCH")
-        def do_DELETE(self) -> None: self._handle("DELETE")
-        def do_OPTIONS(self) -> None: self._handle("OPTIONS")
+        def do_GET(self) -> None:  # pylint: disable=invalid-name  # stdlib HTTP verb dispatch contract
+            """Record and answer a GET request."""
+            self._handle("GET")
+
+        def do_POST(self) -> None:  # pylint: disable=invalid-name  # stdlib HTTP verb dispatch contract
+            """Record and answer a POST request."""
+            self._handle("POST")
+
+        def do_PUT(self) -> None:  # pylint: disable=invalid-name  # stdlib HTTP verb dispatch contract
+            """Record and answer a PUT request."""
+            self._handle("PUT")
+
+        def do_PATCH(self) -> None:  # pylint: disable=invalid-name  # stdlib HTTP verb dispatch contract
+            """Record and answer a PATCH request."""
+            self._handle("PATCH")
+
+        def do_DELETE(self) -> None:  # pylint: disable=invalid-name  # stdlib HTTP verb dispatch contract
+            """Record and answer a DELETE request."""
+            self._handle("DELETE")
+
+        def do_OPTIONS(self) -> None:  # pylint: disable=invalid-name  # stdlib HTTP verb dispatch contract
+            """Record and answer an OPTIONS request."""
+            self._handle("OPTIONS")
+
     return WebhookHandler
 
 
 # ---------- server ------------------------------------------------------
 
-class WebhookServer:
+class WebhookServer:  # pylint: disable=too-many-instance-attributes  # settings plus server state
     """Threaded HTTP server. Use as a context manager."""
 
     def __init__(
@@ -150,7 +178,10 @@ class WebhookServer:
         if port is not None and (port <= 0 or port >= 65536):
             raise WebhookReceiverError("port must be a valid TCP port")
         self._host = host
-        self._port = port or _free_port()
+        # Without a port the system picks one when the server binds, in ``start``. Picking it here
+        # and binding later would leave a moment in which another process can take it.
+        self._system_port = port is None
+        self._port = port or 0
         self._response_fn = response_fn
         self._received: list[ReceivedRequest] = []
         self._lock = threading.Lock()
@@ -159,22 +190,34 @@ class WebhookServer:
 
     @property
     def base_url(self) -> str:
+        """The ``http://host:port`` URL the app under test should send its webhooks to.
+
+        Raises ``WebhookReceiverError`` before ``start`` when no port was given: the system
+        chooses the port when the server binds.
+        """
+        if not self._port:
+            raise WebhookReceiverError("base_url is known once the server is started (no port was given)")
         # S5332 ok: this is a localhost test-fixture HTTP server with random
         # port, intentionally plain HTTP so callers can hit it without certs.
-        return f"http://{self._host}:{self._port}"  # NOSONAR S5332 — intentional plain HTTP (localhost/dev-configured endpoint), not a security-sensitive transport
+        return f"http://{self._host}:{self._port}"  # NOSONAR S5332 — intentional plain HTTP
 
     def start(self) -> WebhookServer:
+        """Bind the server and serve from a daemon thread; returns ``self``.
+        Raises ``WebhookReceiverError`` when it is already started or the address cannot be bound.
+        """
         if self._server is not None:
             raise WebhookReceiverError("server already started")
         handler_cls = _build_handler(
             self._received, self._lock, self._response_fn,
         )
+        port = 0 if self._system_port else self._port
         try:
-            self._server = ThreadingHTTPServer((self._host, self._port), handler_cls)
+            self._server = ThreadingHTTPServer((self._host, port), handler_cls)
         except OSError as error:
             raise WebhookReceiverError(
-                f"failed to bind {self._host}:{self._port}: {error}"
+                f"failed to bind {self._host}:{port}: {error}"
             ) from error
+        self._port = self._server.server_address[1]
         self._thread = threading.Thread(
             target=self._server.serve_forever, daemon=True, name="wr-webhook",
         )
@@ -183,6 +226,7 @@ class WebhookServer:
         return self
 
     def stop(self) -> None:
+        """Shut the server down and wait up to 5 seconds for its thread; does nothing when not started."""
         if self._server is None:
             return
         self._server.shutdown()
@@ -199,10 +243,12 @@ class WebhookServer:
         self.stop()
 
     def received(self) -> list[ReceivedRequest]:
+        """Return a copy of the requests received so far, in arrival order."""
         with self._lock:
             return list(self._received)
 
     def clear(self) -> None:
+        """Forget the requests received so far."""
         with self._lock:
             self._received.clear()
 
@@ -224,7 +270,7 @@ class WebhookServer:
                 try:
                     if predicate(request):
                         return request
-                except Exception as error:
+                except Exception as error:  # pylint: disable=broad-exception-caught  # logged; polling goes on
                     web_runner_logger.warning(f"wait_for predicate raised: {error!r}")
             time.sleep(interval)
         raise WebhookReceiverError(
@@ -242,12 +288,12 @@ def assert_received_path(
     method: str | None = None,
     minimum: int = 1,
 ) -> int:
-    """Assert at least ``minimum`` requests hit ``path``."""
+    """Assert at least ``minimum`` requests hit ``path``; ``method`` (any case) narrows them to one HTTP method."""
     if not isinstance(path, str) or not path:
         raise WebhookReceiverError("path must be non-empty string")
     matches = [
         r for r in server.received()
-        if r.path == path and (method is None or r.method == method)
+        if r.path == path and (method is None or r.method.upper() == method.upper())
     ]
     if len(matches) < minimum:
         raise WebhookReceiverError(
@@ -289,8 +335,8 @@ def assert_received_json_matching(
         try:
             if predicate(payload):
                 return request
-        except Exception:  # nosec B112 — user predicate may legitimately raise; skip + continue
-            continue
+        except Exception as error:  # pylint: disable=broad-exception-caught  # user predicate; logged, skipped
+            web_runner_logger.warning(f"webhook json predicate raised: {error!r}")
     raise WebhookReceiverError(
         f"no JSON webhook matched: {description}"
     )

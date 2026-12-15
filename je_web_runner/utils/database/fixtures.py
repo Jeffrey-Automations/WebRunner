@@ -22,7 +22,7 @@ class DbFixtureError(WebRunnerException):
     """Raised when a fixture file or shape is invalid."""
 
 
-_AllowedScalar = (str, int, float, bool, type(None))
+_ALLOWED_SCALAR = (str, int, float, bool, type(None))
 _IDENTIFIER_RE = re.compile(r"^[A-Za-z_]\w*$")
 
 
@@ -71,7 +71,7 @@ def _validate_rows(table: str, rows: list[Any]) -> list[dict[str, Any]]:
                 f"{table!r} row {index} must be an object, got {type(row).__name__}"
             )
         for column, value in row.items():
-            if not isinstance(value, _AllowedScalar):
+            if not isinstance(value, _ALLOWED_SCALAR):
                 raise DbFixtureError(
                     f"{table!r}.{column}: unsupported type {type(value).__name__}"
                 )
@@ -114,8 +114,9 @@ def _build_insert(table: str, columns: list[str], quote: str) -> str:
     """Construct an INSERT with already-validated identifiers."""
     placeholder = ", ".join(f":{col}" for col in columns)
     column_text = ", ".join(f"{quote}{col}{quote}" for col in columns)
+    # B608: the identifiers are validated by _safe_identifier.
     # nosemgrep: python_sql_rule-hardcoded-sql-expression
-    return f"INSERT INTO {quote}{table}{quote} ({column_text}) VALUES ({placeholder})"  # nosec B608 — identifiers validated by _safe_identifier
+    return f"INSERT INTO {quote}{table}{quote} ({column_text}) VALUES ({placeholder})"  # nosec B608
 
 
 def _build_delete(table: str, quote: str) -> str:

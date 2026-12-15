@@ -9,7 +9,10 @@ please throttle your background work". This module:
   (``nominal``/``fair``/``serious``/``critical``).
 * Records every reaction the app makes (the page-side helper
   ``__wr_cp__.recordReaction(name)`` is exposed for app code to call
-  when it throttles).
+  when it throttles), the levels the driver fired
+  (``__wr_cp__.fire(level)``) and the observer's disconnects.
+  ``return window.__wr_cp__.drainLog();`` reads the log in the shape
+  ``parse_log`` takes.
 * Provides assertions: at least one reaction at critical pressure, no
   CPU-heavy work at serious+, no observer leaks (close called).
 """
@@ -27,6 +30,7 @@ class ComputePressureError(WebRunnerException):
 
 
 class PressureLevel(str, Enum):
+    """The pressure states of the Compute Pressure API, from lightest to heaviest."""
     NOMINAL = "nominal"
     FAIR = "fair"
     SERIOUS = "serious"
@@ -48,6 +52,8 @@ INSTALL_SCRIPT = r"""
   let observerActive = false;
   const reactions = [];
   const closed = [];
+  const fires = [];
+  let currentLevel = 'nominal';
   function FakePressureObserver(cb) {
     observerCallback = cb;
   }
@@ -62,15 +68,23 @@ INSTALL_SCRIPT = r"""
   window.__wr_cp__ = {
     fire: function (level) {
       if (!observerCallback) return false;
+      currentLevel = level;
+      fires.push(level);
       observerCallback([{state: level, source: 'cpu', time: Date.now()}],
                        {state: level});
       return true;
     },
+    // A reaction is stamped with the level that was last fired.
     recordReaction: function (name) {
-      reactions.push({name: String(name || ''), ts: Date.now()});
+      reactions.push({name: String(name || ''), level: currentLevel, ts: Date.now()});
     },
     drainReactions: function () { return reactions.splice(0); },
     drainClosed: function () { return closed.splice(0); },
+    // The whole log in the shape parse_log reads; it empties the recorder.
+    drainLog: function () {
+      return {reactions: reactions.splice(0), fires: fires.splice(0),
+              disconnectCount: closed.splice(0).length};
+    },
     active: function () { return observerActive; },
   };
 })();
@@ -79,6 +93,7 @@ INSTALL_SCRIPT = r"""
 
 @dataclass
 class PressureReaction:
+    """Something the app did in response to a pressure level."""
     name: str
     level: PressureLevel = PressureLevel.NOMINAL
     ts_ms: int = 0
@@ -86,12 +101,14 @@ class PressureReaction:
 
 @dataclass
 class PressureLog:
+    """What the page recorded: its reactions, the levels fired and how often the observer disconnected."""
     reactions: list[PressureReaction] = field(default_factory=list)
     disconnect_count: int = 0
     fires: list[PressureLevel] = field(default_factory=list)
 
 
 def parse_log(payload: Any) -> PressureLog:
+    """Build a ``PressureLog`` from the harvested payload; raise ``ComputePressureError`` on an unknown level."""
     if not isinstance(payload, dict):
         raise ComputePressureError("payload must be a dict")
     reactions: list[PressureReaction] = []
@@ -127,6 +144,7 @@ def parse_log(payload: Any) -> PressureLog:
 def assert_reaction_to(
     log: PressureLog, *, level: PressureLevel, name: str | None = None,
 ) -> PressureReaction:
+    """Return the first reaction at ``level`` or heavier (optionally by name); raise if there is none."""
     if not isinstance(level, PressureLevel):
         raise ComputePressureError("level must be PressureLevel enum")
     matches = [r for r in log.reactions
@@ -158,6 +176,7 @@ def assert_throttled_at_or_above(
 
 
 def assert_observer_disconnected(log: PressureLog) -> None:
+    """Raise ``ComputePressureError`` when the page never disconnected its ``PressureObserver``."""
     if log.disconnect_count == 0:
         raise ComputePressureError(
             "PressureObserver never disconnected — page leaks the observer"

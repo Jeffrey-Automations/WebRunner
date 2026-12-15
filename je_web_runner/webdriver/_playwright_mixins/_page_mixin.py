@@ -6,10 +6,11 @@ from typing import Any
 from je_web_runner.utils.logging.loggin_instance import web_runner_logger
 from je_web_runner.webdriver._playwright_mixins._common import recorded
 from je_web_runner.webdriver._playwright_mixins._common import PlaywrightBackendError, record
-from je_web_runner.webdriver.playwright_locator import selector_for_recorded_name
+from je_web_runner.webdriver._playwright_mixins._host import _PlaywrightHost
+from je_web_runner.webdriver.playwright_locator import raw_selector, selector_for_recorded_name
 
 
-class _PageMixin:
+class _PageMixin(_PlaywrightHost):  # pylint: disable=too-many-public-methods  # one method per command
     """分頁切換、URL 導航、預設逾時、依 selector 或 TestObject 找元素。
 
     Page (tab) management, URL navigation, default timeouts, and element lookup
@@ -59,6 +60,7 @@ class _PageMixin:
 
     @recorded()
     def switch_to_page(self, index: int) -> None:
+        """Make the page at ``index`` in the page list current; ``PlaywrightBackendError`` if out of range."""
         if index < 0 or index >= len(self._pages):
             raise PlaywrightBackendError(f"page index {index} out of range")
         self._page_index = index
@@ -66,6 +68,7 @@ class _PageMixin:
 
     @recorded()
     def close_page(self, index: int | None = None) -> None:
+        """Close the page at ``index`` (the current page when None); ``PlaywrightBackendError`` if out of range."""
         target_index = self._page_index if index is None else index
         if target_index < 0 or target_index >= len(self._pages):
             raise PlaywrightBackendError(f"page index {target_index} out of range")
@@ -95,62 +98,98 @@ class _PageMixin:
         return False
 
     def page_count(self) -> int:
+        """How many pages (tabs and popups) of the context are open."""
         return len(self._pages)
 
     # ----- navigation --------------------------------------------------
 
     def to_url(self, url: str, **goto_options: Any) -> None:
+        """Navigate the current page to ``url`` (``goto_options`` go to ``goto``); a failure is recorded, not raised."""
         web_runner_logger.info(f"playwright to_url: {url}")
         params = {"url": url}
         try:
             self._frame = None
             self.page.goto(url, **goto_options)
             record("to_url", params, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"playwright to_url failed: {error!r}")
             record("to_url", params, error)
 
     @recorded()
     def forward(self) -> None:
+        """Go forward one entry in the current page's history."""
         self._frame = None
         self.page.go_forward()
 
     @recorded()
     def back(self) -> None:
+        """Go back one entry in the current page's history."""
         self._frame = None
         self.page.go_back()
 
     @recorded()
     def refresh(self) -> None:
+        """Reload the current page."""
         self._frame = None
         self.page.reload()
 
     def url(self) -> str:
+        """The current page's URL."""
         return self.page.url
 
     def title(self) -> str:
+        """The current page's title."""
         return self.page.title()
 
     def content(self) -> str:
+        """The current page's full HTML source."""
         return self.page.content()
 
     @recorded()
     def set_default_timeout(self, timeout_ms: float) -> None:
+        """Set the default timeout, in milliseconds, of the current page's actions and waits."""
         self.page.set_default_timeout(timeout_ms)
 
     @recorded()
     def set_default_navigation_timeout(self, timeout_ms: float) -> None:
+        """Set the default timeout, in milliseconds, of the current page's navigations."""
         self.page.set_default_navigation_timeout(timeout_ms)
 
     # ----- finding -----------------------------------------------------
 
     def find_element(self, selector: str):
+        """The first element matching ``selector`` in the current frame or page, or None; it does not wait."""
         web_runner_logger.info(f"playwright find_element: {selector}")
         return self._target.query_selector(selector)
 
     def find_elements(self, selector: str) -> list[Any]:
+        """Every element matching ``selector`` in the current frame or page (an empty list when none)."""
         web_runner_logger.info(f"playwright find_elements: {selector}")
         return self._target.query_selector_all(selector)
+
+    @recorded()
+    def find_element_by(self, selector: str, by: str = "css selector") -> Any:
+        """
+        以原始 selector 找元素並設為目前元素
+        Find by a raw selector (no saved ``TestObject``) and make the first match the current
+        element; ``by`` is spelt as for ``WR_find_element_by`` (``css selector``, ``xpath``, ``id`` ...).
+        It does not wait, and raises when nothing matches. The Playwright twin of ``WR_find_element_by``.
+        """
+        element = self._target.query_selector(raw_selector(selector, by))
+        if element is None:
+            raise PlaywrightBackendError(f"no element matches {by} {selector!r}")
+        self.element_wrapper.current_element = element
+        return element
+
+    @recorded()
+    def find_elements_by(self, selector: str, by: str = "css selector") -> list[Any]:
+        """
+        Find every match of a raw selector; they become the current element list (an empty list when
+        nothing matches) and the current element stays as it is. The twin of ``WR_find_elements_by``.
+        """
+        elements = list(self._target.query_selector_all(raw_selector(selector, by)))
+        self.element_wrapper.current_element_list = elements
+        return elements
 
     def find_element_with_test_object_record(self, element_name: str):
         """
@@ -163,6 +202,7 @@ class _PageMixin:
         return element
 
     def find_elements_with_test_object_record(self, element_name: str):
+        """Resolve ``element_name`` from ``test_object_record`` and capture every match (the first as current)."""
         selector = selector_for_recorded_name(element_name)
         elements = self._target.query_selector_all(selector)
         self.element_wrapper.current_element_list = list(elements)

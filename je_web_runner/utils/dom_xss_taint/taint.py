@@ -14,6 +14,7 @@ checks the captured pairs against an attack payload.
 """
 from __future__ import annotations
 
+import hashlib
 from dataclasses import asdict, dataclass
 from typing import Any, Iterable, Sequence
 
@@ -67,26 +68,33 @@ INSTALL_SCRIPT = r"""
 
 @dataclass
 class TaintFinding:
+    """A canary value that reached a dangerous sink."""
     sink: str
     canary: str
     snippet: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        """Return the finding as a plain dict."""
         return asdict(self)
 
 
 def make_canaries(test_name: str) -> list[str]:
     """Generate a couple of unique sentinel strings to inject as source
-    values (location.hash, postMessage payload, etc.)."""
+    values (location.hash, postMessage payload, etc.).
+
+    The suffix is derived from ``test_name`` alone, so every process and every run gets the same two.
+    """
     if not isinstance(test_name, str) or not test_name:
         raise DomXssTaintError("test_name must be non-empty")
+    digest = hashlib.sha256(test_name.encode("utf-8")).hexdigest()
     return [
-        f"WRXSS-{test_name}-A-{hash(test_name) & 0xFFFFFF:06x}",
-        f"WRXSS-{test_name}-B-{(hash(test_name) >> 8) & 0xFFFFFF:06x}",
+        f"WRXSS-{test_name}-A-{digest[:6]}",
+        f"WRXSS-{test_name}-B-{digest[6:12]}",
     ]
 
 
 def parse_findings(payload: Any) -> list[TaintFinding]:
+    """Build the findings from the page's payload, skipping entries without a sink or a canary."""
     if not isinstance(payload, list):
         raise DomXssTaintError("payload must be a list")
     out: list[TaintFinding] = []
@@ -105,6 +113,7 @@ def parse_findings(payload: Any) -> list[TaintFinding]:
 
 
 def assert_no_taint(findings: Iterable[TaintFinding]) -> None:
+    """Raise ``DomXssTaintError`` when any canary reached a sink."""
     items = list(findings)
     if items:
         details = [f"{f.canary} → {f.sink}" for f in items[:5]]

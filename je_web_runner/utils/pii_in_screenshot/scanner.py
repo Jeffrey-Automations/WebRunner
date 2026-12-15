@@ -113,6 +113,7 @@ class PiiFinding:
     raw_excerpt: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        """Return the finding fields as a plain dict."""
         return asdict(self)
 
 
@@ -169,7 +170,8 @@ def _scan_text(
             if rule.validator is not None and not rule.validator(value):
                 continue
             redacted = _redact_match(value)
-            dedup_key = (rule.name, redacted)
+            # The value itself, not its redaction: two different addresses can redact alike.
+            dedup_key = (rule.name, value)
             if dedup_key in seen:
                 continue
             seen.add(dedup_key)
@@ -204,6 +206,7 @@ class ScanReport:
     by_severity: dict[str, int] = field(default_factory=dict)
 
     def passed(self) -> bool:
+        """Return True when the scan found no PII."""
         return not self.findings
 
 

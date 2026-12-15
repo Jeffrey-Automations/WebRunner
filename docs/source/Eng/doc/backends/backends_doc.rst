@@ -77,8 +77,13 @@ Equivalent commands
    * - Find by a raw selector
      - ``WR_find_element_by`` / ``WR_find_elements_by`` (``by``: ``css
        selector``, ``xpath``, ``id`` …)
-     - ``WR_pw_find_element`` / ``WR_pw_find_elements``
-     - Selenium's make the match the current element.
+     - ``WR_pw_find_element_by`` / ``WR_pw_find_elements_by``;
+       ``WR_pw_find_element`` / ``WR_pw_find_elements``
+     - The ``_by`` commands are twins: the same ``by`` spellings, the first
+       match becomes the current element and nothing matching fails;
+       ``_elements_by`` sets the element list only. ``WR_pw_find_element``
+       and ``WR_pw_find_elements`` take a Playwright selector and only
+       return the match (``None`` when nothing matches).
    * - Check, hover, element text
      - ``WR_element_check``, ``WR_element_uncheck``, ``WR_element_hover``,
        ``WR_element_inner_text``, ``WR_element_inner_html``,
@@ -116,12 +121,13 @@ Equivalent commands
    * - Type
      - ``WR_element_input``
      - ``WR_pw_element_type_text``, ``WR_pw_element_fill``
-     - ``WR_element_input`` and ``type_text`` append; ``fill`` replaces the
-       value.
+     - ``WR_element_input`` and ``type_text`` type after the text a field
+       already has; ``fill`` replaces the value.
    * - Select an option
      - ``WR_element_select_by_value`` / ``_by_index`` / ``_by_visible_text``
      - ``WR_pw_select_option``, ``WR_pw_element_select_option``
-     - Playwright takes a value, ``{"index": n}`` or ``{"label": text}``.
+     - ``WR_pw_element_select_option`` takes a value. ``WR_pw_select_option``
+       takes a selector and a value, or the keywords ``index`` / ``label``.
    * - Wait
      - ``WR_implicitly_wait``, ``WR_wait_for_element`` (``present`` /
        ``visible`` / ``clickable`` / ``hidden``), ``WR_wait_for_url``,
@@ -129,7 +135,9 @@ Equivalent commands
      - ``WR_pw_wait_for_selector`` / ``_url`` / ``_load_state`` /
        ``_timeout``
      - Playwright also waits for an element to be actionable before every
-       action. Selenium's wait timeouts are in seconds.
+       action. Selenium's wait timeouts are in seconds. ``WR_wait_for_element``
+       makes the element current; ``WR_pw_wait_for_selector`` does so with
+       ``make_current``.
    * - Timeouts
      - ``WR_set_page_load_timeout``, ``WR_set_script_timeout``
      - ``WR_pw_set_default_timeout``,
@@ -172,8 +180,9 @@ Equivalent commands
        ``viewport_size``, ``page_count``), ``WR_pw_element_assert``
        (``tag_name``, ``text``, ``value``, ``visible``, ``enabled``,
        ``checked``, ``size``, ``location``)
-     - The Playwright checks raise, so a mismatch fails its action. The
-       Selenium ones record the mismatch in the test record but let the
+     - Both raise, so a mismatch fails its action. The Selenium ones also
+       record it in the test record; ``WR_set_raise_wrapper_errors``
+       with ``false`` brings back the old behaviour of letting the
        action pass.
    * - Tabs
      - ``WR_new_window``, ``WR_switch``, ``WR_switch_to_window_by_url``,
@@ -190,6 +199,41 @@ Equivalent commands
        ``WR_pw_drag_and_drop_offset``
      - Playwright's drag takes a selector; Selenium's drags the element
        passed to it.
+   * - Start one browser
+     - ``WR_set_driver``
+     - ``WR_pw_launch``
+     - The driver-download and BiDi arguments have no Playwright counterpart
+       and are not needed there.
+   * - Title assertion, reload
+     - ``WR_assert_title``, ``WR_reload`` (``ignore_cache``)
+     - ``WR_pw_check_current_page`` (``title``), ``WR_pw_refresh``
+     - Reloading without the cache goes through DevTools (``Page.reload``) on
+       both, so it is Chromium only.
+   * - Keyboard
+     - ``WR_press_keys``; ``WR_send_keys``, ``WR_press_key``,
+       ``WR_release_key`` then ``WR_perform``
+     - ``WR_pw_keyboard_press`` / ``_type`` / ``_down`` / ``_up``
+     - Key names differ (``ENTER`` and ``Enter``). Selenium shifts the keys
+       typed while Shift is held; Playwright does not.
+   * - Mouse at the pointer, pause in a chain
+     - ``WR_left_click``, ``WR_right_click``, ``WR_left_double_click``,
+       ``WR_left_click_and_hold``, ``WR_release`` (without an element),
+       ``WR_pause``, then ``WR_perform``
+     - ``WR_pw_mouse_down`` / ``WR_pw_mouse_up``, ``WR_pw_wait_for_timeout``
+     - Selenium's also take the name of a recorded ``TestObject``;
+       Playwright's act where the pointer is. Seconds on Selenium,
+       milliseconds on Playwright.
+   * - Origin storage
+     - ``WR_clear_origin_storage``
+     - ``WR_pw_cdp`` (``Storage.clearDataForOrigin``)
+     - Chromium only on both.
+   * - Commands that read the page (audits, harvests, budgets, mocks …)
+     - Named after their library, such as ``WR_sri_verify_page``,
+       ``WR_inp_tracker_install``, ``WR_geo_locale_apply``,
+       ``WR_touch_gesture_dispatch``
+     - The same commands
+     - They act on whichever browser is open (see "Commands for either
+       backend" below).
    * - Init script, blocked URLs
      - ``WR_add_script_to_evaluate_on_new_document``, ``WR_block_urls`` /
        ``WR_unblock_urls`` (CDP)
@@ -290,9 +334,8 @@ Not possible on Playwright:
 
 * Internet Explorer and the real Safari browser; Playwright's WebKit is not
   Safari.
-* Selenium Grid and the cloud grids (``WR_start_remote_driver``,
-  ``WR_start_remote_driver``): they speak the WebDriver protocol, which
-  Playwright does not.
+* Selenium Grid (``WR_start_remote_driver``): it speaks the WebDriver
+  protocol, which Playwright does not.
 * Appium mobile sessions (``WR_appium_*``).
 * Window geometry (``WR_maximize_window``, ``WR_minimize_window``,
   ``WR_fullscreen_window``, ``WR_set_window_position``,
@@ -332,3 +375,29 @@ iOS (XCUITest).
 ``swipe`` / ``scroll`` / ``long_press`` / ``pinch`` / ``double_tap``
 prefer Appium's ``mobile:`` named extensions and fall back to W3C Actions
 sequences.
+
+Commands for either backend
+---------------------------
+
+The commands that come from the ``utils`` libraries and read or change the page (the audits, the
+``_install`` / ``_harvest`` pairs, the budgets, the device and API mocks) are not tied to a backend. Each
+takes the browser that is open:
+
+* only a Selenium browser is open: that one, as before;
+* only a Playwright page is open: that page;
+* both are open: the Playwright page when the run was started with ``--backend playwright`` (or
+  ``Executor.set_backend("playwright")``), otherwise the Selenium browser.
+
+On Playwright they work through a stand-in that offers the part of the Selenium driver they use
+(``execute_script`` with ``arguments[i]``, ``execute_async_script``, the page source, URL and title, cookies,
+screenshots, DevTools calls, ``get`` and ``set_window_size``) on the current page and frame. Differences
+to know: an async script has no 30-second timeout there, ``set_window_size`` sets the viewport, and the
+commands built on DevTools are Chromium only, as they are on Selenium.
+
+A command that needs something only Selenium has fails on Playwright with a message that says so, never
+by doing nothing: either ``<command> uses the Selenium driver's '<member>', which the Playwright backend
+does not have; run it with a Selenium browser`` or ``<command> needs the Selenium backend (<what>); start a
+Selenium browser first``. Those are the ``WR_multi_tab_*`` commands (they name Selenium window handles),
+``WR_bidi_backend_subscribe``, ``WR_cdp_tap_start``, ``WR_console_error_budget_page`` (the browser log),
+``WR_dismiss_cookie_consent`` and the ``WR_ac_*`` commands that act on the real Selenium window.
+

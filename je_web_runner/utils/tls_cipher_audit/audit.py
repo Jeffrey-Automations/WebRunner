@@ -7,7 +7,8 @@ stdlib ``ssl``) and reports:
 * Negotiated TLS version (must be 1.2 or 1.3).
 * Negotiated cipher suite (must be on a configurable allowlist;
   defaults block 3DES, RC4, NULL, EXPORT, MD5 macs).
-* Whether OCSP stapling was offered (optional but recommended).
+* ``ocsp_stapled``: always ``False``. The stdlib ``ssl`` module has no way to read a stapled OCSP
+  response, so this field says nothing about the server.
 * Whether the certificate is trusted by the system store.
 """
 from __future__ import annotations
@@ -15,7 +16,7 @@ from __future__ import annotations
 import socket
 import ssl
 from dataclasses import asdict, dataclass
-from typing import Sequence
+from typing import Sequence, cast
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
 
@@ -34,6 +35,7 @@ _ACCEPTABLE_VERSIONS = ("TLSv1.2", "TLSv1.3")
 
 @dataclass
 class TlsHandshakeReport:
+    """What one TLS handshake with ``host:port`` negotiated."""
     host: str
     port: int = 443
     version: str | None = None
@@ -42,6 +44,7 @@ class TlsHandshakeReport:
     cert_subject: str = ""
 
     def to_dict(self) -> dict:
+        """Return the fields as a plain dict for JSON output."""
         return asdict(self)
 
 
@@ -49,7 +52,13 @@ def handshake(
     host: str, port: int = 443, *, timeout: float = 10.0,
     context: ssl.SSLContext | None = None,
 ) -> TlsHandshakeReport:
-    """Do a real TLS handshake and report what was negotiated."""
+    """Do a real TLS handshake and report what was negotiated.
+
+    The handshake is always made with a TLS 1.2 floor, hostname checking and ``CERT_REQUIRED``. A
+    ``context`` passed in is changed in place to those settings and keeps them afterwards. A server
+    that only offers an older protocol therefore fails the handshake (``TlsCipherAuditError``)
+    instead of producing a report for :func:`assert_modern_tls` to reject.
+    """
     if not isinstance(host, str) or not host:
         raise TlsCipherAuditError("host must be a non-empty string")
     if not 1 <= port <= 65535:
@@ -68,7 +77,8 @@ def handshake(
             with ctx.wrap_socket(raw, server_hostname=host) as tls:
                 cert = tls.getpeercert() or {}
                 subject_parts = []
-                for rdn in cert.get("subject", ()):
+                subject = cast("tuple[tuple[tuple[str, str], ...], ...]", cert.get("subject", ()))
+                for rdn in subject:
                     for k, v in rdn:
                         subject_parts.append(f"{k}={v}")
                 return TlsHandshakeReport(
@@ -85,6 +95,7 @@ def handshake(
 
 
 def assert_modern_tls(report: TlsHandshakeReport) -> None:
+    """Raise ``TlsCipherAuditError`` when the negotiated TLS version is not an accepted one."""
     if report.version not in _ACCEPTABLE_VERSIONS:
         raise TlsCipherAuditError(
             f"negotiated TLS version {report.version!r} not in {_ACCEPTABLE_VERSIONS}"
@@ -95,6 +106,9 @@ def assert_cipher_safe(
     report: TlsHandshakeReport,
     *, banned_tokens: Sequence[str] = _DEFAULT_BANNED_TOKENS,
 ) -> None:
+    """Raise ``TlsCipherAuditError`` when no cipher suite was negotiated or its name
+    contains one of ``banned_tokens``.
+    """
     if not report.cipher_suite:
         raise TlsCipherAuditError("no cipher suite negotiated")
     upper = report.cipher_suite.upper()
@@ -108,6 +122,7 @@ def assert_cipher_safe(
 def assert_subject_matches(
     report: TlsHandshakeReport, *, contains: str,
 ) -> None:
+    """Raise ``TlsCipherAuditError`` unless the certificate subject contains ``contains``."""
     if not contains:
         raise TlsCipherAuditError("contains must be non-empty")
     if contains not in report.cert_subject:

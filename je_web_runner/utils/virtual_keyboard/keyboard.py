@@ -24,8 +24,10 @@ class VirtualKeyboardError(WebRunnerException):
     """Raised on assertion failure or malformed input."""
 
 
-HARVEST_SCRIPT = r"""
-(function () {
+# The body of a function, as Selenium's ``execute_script`` runs one: ``execute_script(HARVEST_SCRIPT)``
+# returns the value. It is stored on ``arguments`` first, and the text starts with that statement, so the
+# script gives the same value when a caller writes ``"return "`` in front of it.
+HARVEST_SCRIPT = r"""arguments.harvested = (function () {
   const vv = window.visualViewport;
   const cs = getComputedStyle(document.documentElement);
   return {
@@ -36,11 +38,13 @@ HARVEST_SCRIPT = r"""
     keyboard_inset: cs.getPropertyValue('--keyboard-inset-height') || '',
   };
 })();
+return arguments.harvested;
 """
 
 
 @dataclass
 class ViewportSnapshot:
+    """The visual viewport's size, scale, top offset and keyboard inset at one moment."""
     viewport_width: float = 0
     viewport_height: float = 0
     scale: float = 1
@@ -48,10 +52,14 @@ class ViewportSnapshot:
     keyboard_inset: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        """Return the fields as a plain dict for JSON output."""
         return asdict(self)
 
 
 def parse_snapshot(payload: Any) -> ViewportSnapshot:
+    """Build a ``ViewportSnapshot`` from the dict read in the page, with 0 (scale 1) for
+    missing numbers. Raises ``VirtualKeyboardError`` when the payload is not a dict.
+    """
     if not isinstance(payload, dict):
         raise VirtualKeyboardError("payload must be a dict")
     return ViewportSnapshot(
@@ -90,6 +98,7 @@ def assert_keyboard_inset_set(snap: ViewportSnapshot) -> None:
 
 @dataclass
 class FocusedElementBox:
+    """Selector and vertical extent (top, bottom) of the focused element."""
     selector: str = ""
     top: float = 0
     bottom: float = 0

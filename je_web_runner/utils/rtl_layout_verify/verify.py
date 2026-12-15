@@ -26,8 +26,10 @@ class RtlLayoutVerifyError(WebRunnerException):
     """Raised when RTL invariants are violated."""
 
 
-HARVEST_SCRIPT = r"""
-(function () {
+# The body of a function, as Selenium's ``execute_script`` runs one: ``execute_script(HARVEST_SCRIPT)``
+# returns the value. It is stored on ``arguments`` first, and the text starts with that statement, so the
+# script gives the same value when a caller writes ``"return "`` in front of it.
+HARVEST_SCRIPT = r"""arguments.harvested = (function (selectors) {
   function box(el) {
     const r = el.getBoundingClientRect();
     const cs = getComputedStyle(el);
@@ -45,19 +47,20 @@ HARVEST_SCRIPT = r"""
       unicodeBidi: cs.unicodeBidi,
     };
   }
-  const selectors = arguments[0];
   const out = { documentDir: document.documentElement.dir, items: [] };
   for (const sel of selectors) {
     const els = Array.from(document.querySelectorAll(sel));
     out.items.push({ selector: sel, boxes: els.map(box) });
   }
   return out;
-})();
+})(arguments[0] || []);
+return arguments.harvested;
 """
 
 
 @dataclass
-class ElementBox:
+class ElementBox:  # pylint: disable=too-many-instance-attributes  # value object, one field per measured style
+    """The position and the direction-related computed styles of one element."""
     tag: str
     text: str = ""
     left: float = 0
@@ -74,6 +77,7 @@ class ElementBox:
 
 @dataclass
 class Snapshot:
+    """The document direction and the measured elements, grouped by selector."""
     document_dir: str
     selectors: dict[str, list[ElementBox]] = field(default_factory=dict)
 
@@ -108,6 +112,10 @@ def _parse_item(item: Any, snap: Snapshot) -> None:
 
 
 def parse_snapshot(payload: Any) -> Snapshot:
+    """Build a Snapshot from the dict collected in the page.
+
+    Raises RtlLayoutVerifyError when the payload is not a dict.
+    """
     if not isinstance(payload, dict):
         raise RtlLayoutVerifyError("payload must be a dict")
     snap = Snapshot(document_dir=str(payload.get("documentDir") or ""))
@@ -117,6 +125,7 @@ def parse_snapshot(payload: Any) -> Snapshot:
 
 
 def assert_document_rtl(snap: Snapshot) -> None:
+    """Raise RtlLayoutVerifyError unless the document direction is ``rtl``."""
     if snap.document_dir.lower() != "rtl":
         raise RtlLayoutVerifyError(
             f"<html dir> is {snap.document_dir!r}, expected 'rtl'"

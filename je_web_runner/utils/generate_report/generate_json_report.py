@@ -1,3 +1,8 @@
+"""
+產生 JSON 測試報告
+Build the success and failure JSON test reports from the recorded test actions.
+"""
+
 import json
 from threading import Lock
 
@@ -86,15 +91,21 @@ def generate_json_report(json_file_name: str = "default_name"):
     # 輸出成功紀錄
     # Write success records
     try:
-        with _lock, open(report_path(json_file_name + "_success.json"), "w", encoding="utf-8") as file_to_write:  # NOSONAR S8707 — developer-supplied path (own report/config file), not untrusted input
+        with _lock, open(  # NOSONAR S8707 — developer-supplied path, not untrusted input
+                report_path(json_file_name + "_success.json"), "w", encoding="utf-8",
+        ) as file_to_write:
             json.dump(dict(success_dict), file_to_write, indent=4)
     except (OSError, TypeError, ValueError) as error:
         web_runner_logger.error(f"generate_json_report, json_file_name: {json_file_name}, failed: {error!r}")
+        raise
 
     # 輸出失敗紀錄
     # Write failure records
     try:
-        with _lock, open(report_path(json_file_name + "_failure.json"), "w", encoding="utf-8") as file_to_write:  # NOSONAR S8707 — developer-supplied path (own report/config file), not untrusted input
+        with _lock, open(  # NOSONAR S8707 — developer-supplied path, not untrusted input
+                report_path(json_file_name + "_failure.json"), "w", encoding="utf-8",
+        ) as file_to_write:
             json.dump(dict(failure_dict), file_to_write, indent=4)
     except (OSError, TypeError, ValueError) as error:
         web_runner_logger.error(f"generate_json_report, json_file_name: {json_file_name}, failed: {error!r}")
+        raise

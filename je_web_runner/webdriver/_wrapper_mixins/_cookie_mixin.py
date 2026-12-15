@@ -6,9 +6,10 @@ import json
 from je_web_runner.utils.logging.loggin_instance import web_runner_logger
 from je_web_runner.utils.test_record.test_record_class import record_action_to_list
 from je_web_runner.utils.test_record.wrapper_failures import settle_wrapper_failure
+from je_web_runner.webdriver._wrapper_mixins._base import _WrapperBase
 
 
-class _CookieMixin:
+class _CookieMixin(_WrapperBase):
     """Cookie 操作與 session 持久化 / Cookie operations and session persistence."""
 
     def get_cookies(self) -> list[dict] | None:
@@ -23,10 +24,11 @@ class _CookieMixin:
         try:
             record_action_to_list("webdriver wrapper get_cookies", None, None)
             return self.current_webdriver.get_cookies()
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper get_cookies, failed: {error!r}")
             record_action_to_list("webdriver wrapper get_cookies", None, error)
             settle_wrapper_failure(error)
+            return None
 
     def get_cookie(self, name: str) -> dict | None:
         """
@@ -41,10 +43,11 @@ class _CookieMixin:
         try:
             record_action_to_list("webdriver wrapper get_cookie", param, None)
             return self.current_webdriver.get_cookie(name)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper get_cookie, name: {name}, failed: {error!r}")
             record_action_to_list("webdriver wrapper get_cookie", param, error)
             settle_wrapper_failure(error)
+            return None
 
     def add_cookie(self, cookie_dict: dict) -> None:
         """
@@ -58,7 +61,7 @@ class _CookieMixin:
         try:
             self.current_webdriver.add_cookie(cookie_dict)
             record_action_to_list("webdriver wrapper add_cookie", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebDriverWrapper add_cookie, cookie_dict: {cookie_dict}, failed: {error!r}"
             )
@@ -77,7 +80,7 @@ class _CookieMixin:
         try:
             self.current_webdriver.delete_cookie(name)
             record_action_to_list("webdriver wrapper delete_cookie", param, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper delete_cookie, name: {name}, failed: {error!r}")
             record_action_to_list("webdriver wrapper delete_cookie", param, error)
             settle_wrapper_failure(error)
@@ -91,7 +94,7 @@ class _CookieMixin:
         try:
             self.current_webdriver.delete_all_cookies()
             record_action_to_list("webdriver wrapper delete_all_cookies", None, None)
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper delete_all_cookies, failed: {error!r}")
             record_action_to_list("webdriver wrapper delete_all_cookies", None, error)
             settle_wrapper_failure(error)
@@ -117,7 +120,7 @@ class _CookieMixin:
                 json.dump(cookies, fh, ensure_ascii=False, indent=2)
             record_action_to_list("webdriver wrapper save_cookies", param, None)
             return True
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper save_cookies failed: {error!r}")
             record_action_to_list("webdriver wrapper save_cookies", param, error)
             settle_wrapper_failure(error)
@@ -145,14 +148,14 @@ class _CookieMixin:
                 try:
                     self.current_webdriver.add_cookie(cookie)
                     added += 1
-                except Exception as add_error:
+                except Exception as add_error:  # pylint: disable=broad-exception-caught  # skipped cookie is logged
                     web_runner_logger.warning(
                         f"WebDriverWrapper load_cookies skipped cookie "
                         f"{cookie.get('name')!r}: {add_error!r}"
                     )
             record_action_to_list("webdriver wrapper load_cookies", param, None)
             return added
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper load_cookies failed: {error!r}")
             record_action_to_list("webdriver wrapper load_cookies", param, error)
             settle_wrapper_failure(error)

@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Hashable, Protocol
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.logging.loggin_instance import web_runner_logger
 
 
 class PaginationAuditError(WebRunnerException):
@@ -51,7 +52,7 @@ KeyFn = Callable[[Any], Hashable]
 # ---------- audit ------------------------------------------------------
 
 @dataclass
-class PaginationFindings:
+class PaginationFindings:  # pylint: disable=too-many-instance-attributes  # report record, one field per finding kind
     """Result of :func:`walk_all_pages`."""
 
     page_count: int = 0
@@ -65,7 +66,40 @@ class PaginationFindings:
     item_keys_by_page: list[list[Hashable]] = field(default_factory=list)
 
     def passed(self) -> bool:
+        """Return True when the walk found no duplicate, no cursor loop and stopped before the page limit."""
         return not self.duplicates and not self.cursor_loop and not self.hit_max_pages
+
+
+def _fetch_page(fetcher: PageFetcher, cursor: Any | None, page_index: int) -> Page:
+    """Fetch the page at ``cursor``; a fetcher error or a non-``Page`` result is an audit error."""
+    try:
+        page = fetcher(cursor)
+    except Exception as error:
+        raise PaginationAuditError(
+            f"fetcher raised at page {page_index}: {error!r}"
+        ) from error
+    if not isinstance(page, Page):
+        raise PaginationAuditError(
+            f"fetcher must return Page, got {type(page).__name__}"
+        )
+    return page
+
+
+def _page_keys(
+    page: Page, key_fn: KeyFn, page_index: int, seen_items: dict[Hashable, list[int]],
+) -> list[Hashable]:
+    """The key of every item on ``page``; each one is also recorded against ``page_index`` in ``seen_items``."""
+    page_keys: list[Hashable] = []
+    for item in page.items:
+        try:
+            key = key_fn(item)
+        except Exception as error:
+            raise PaginationAuditError(
+                f"key_fn failed on page {page_index}: {error!r}"
+            ) from error
+        seen_items.setdefault(key, []).append(page_index)
+        page_keys.append(key)
+    return page_keys
 
 
 def walk_all_pages(  # NOSONAR S3776 — cohesive logic; planned refactor in follow-up
@@ -92,27 +126,9 @@ def walk_all_pages(  # NOSONAR S3776 — cohesive logic; planned refactor in fol
     cursor: Any | None = initial_cursor
     page_index = 0
     while page_index < max_pages:
-        try:
-            page = fetcher(cursor)
-        except Exception as error:
-            raise PaginationAuditError(
-                f"fetcher raised at page {page_index}: {error!r}"
-            ) from error
-        if not isinstance(page, Page):
-            raise PaginationAuditError(
-                f"fetcher must return Page, got {type(page).__name__}"
-            )
+        page = _fetch_page(fetcher, cursor, page_index)
         findings.page_count = page_index + 1
-        page_keys: list[Hashable] = []
-        for item in page.items:
-            try:
-                key = key_fn(item)
-            except Exception as error:
-                raise PaginationAuditError(
-                    f"key_fn failed on page {page_index}: {error!r}"
-                ) from error
-            seen_items.setdefault(key, []).append(page_index)
-            page_keys.append(key)
+        page_keys = _page_keys(page, key_fn, page_index, seen_items)
         findings.total_items += len(page.items)
         findings.item_keys_by_page.append(page_keys)
         if not page.items:
@@ -142,7 +158,8 @@ def _hashable_cursor(cursor: Any) -> Hashable:
         return cursor
     try:
         return repr(cursor)
-    except Exception:
+    except Exception as error:  # pylint: disable=broad-exception-caught  # a cursor's __repr__ is user code
+        web_runner_logger.warning(f"cursor repr failed, using its id instead: {error!r}")
         return id(cursor)
 
 
@@ -217,7 +234,7 @@ def _check_order(last: Hashable, current: Hashable, reverse: bool) -> None:
     # (str vs int, None vs anything) raise TypeError here — surface that
     # as a PaginationAuditError instead of leaking a bare TypeError.
     try:
-        out_of_order = current > last if reverse else current < last
+        out_of_order = current > last if reverse else current < last  # type: ignore[operator]
     except TypeError as error:
         raise PaginationAuditError(
             f"items_by_page_key returned non-comparable keys "
@@ -241,6 +258,11 @@ def assert_sorted_by(
     Assert each page (and inter-page boundary) is sorted by ``items_by_page_key``.
     Different from :func:`assert_no_duplicates` — this catches "page 3
     items come BEFORE page 2 items" bugs that look fine within a page.
+
+    ``items_by_page_key`` is called with each item's **key**, the value ``key_fn`` returned in
+    :func:`walk_all_pages` (the findings keep the keys, not the items), and returns what to order
+    by. Pass ``lambda key: key`` when the key itself is the sort value; to check another field,
+    walk the pages with a ``key_fn`` that returns it, for example ``(created_at, id)``.
     """
     if not callable(items_by_page_key):
         raise PaginationAuditError("items_by_page_key must be callable")

@@ -30,6 +30,7 @@ class CookieRecord:
     expires: int | None = None  # epoch ms
 
     def to_dict(self) -> dict[str, Any]:
+        """Return the cookie as a plain dict."""
         return asdict(self)
 
 
@@ -43,6 +44,11 @@ class ChangeEvent:
 
 
 # ---------- scripts -----------------------------------------------------
+
+# GET_ALL_SCRIPT and the listener installer are expressions: their value is the result under
+# ``page.evaluate`` / CDP ``Runtime.evaluate``. As a Selenium ``execute_script`` body an expression
+# returns nothing, so there GET_ALL_SCRIPT is run as ``"return " + GET_ALL_SCRIPT``.
+# HARVEST_CHANGES_SCRIPT is an ``execute_script`` body already (it starts with ``return``).
 
 GET_ALL_SCRIPT = """
 (async function() {
@@ -141,6 +147,7 @@ def assert_cookie_present(
 def assert_cookie_absent(
     cookies: Iterable[CookieRecord], *, name: str,
 ) -> None:
+    """Raise ``CookieStoreApiError`` when a cookie called ``name`` is among ``cookies``."""
     for c in cookies:
         if c.name == name:
             raise CookieStoreApiError(f"cookie {name!r} unexpectedly present")

@@ -21,6 +21,14 @@ from je_web_runner.utils.logging.loggin_instance import web_runner_logger
 from je_web_runner.utils.trend_dashboard.trend import compute_trend_from_runs
 
 
+def _path(configured: str | Path | None) -> Path | None:
+    """
+    A ``DashboardConfig`` path as a ``Path``, or None. ``__post_init__`` converts what the constructor was
+    given; a path assigned to the configuration afterwards may still be text.
+    """
+    return None if configured is None else Path(configured)
+
+
 def _read_ledger_runs(ledger_path: Path | None) -> list[dict[str, Any]]:
     """Every run record in the ledger, oldest first; empty when the file is missing or malformed."""
     if ledger_path is None or not ledger_path.exists():
@@ -112,8 +120,8 @@ def _summarise(all_runs: list[dict[str, Any]], config: DashboardConfig) -> dict[
     pass_rate = (passed / total) if total else 0.0
     flake_entries = _flake_entries(all_runs)
     flake_count = sum(1 for f in flake_entries if f.get("is_flaky"))
-    quarantine = _load_quarantine(config.quarantine_path)
-    locator_report = _load_locator_report(config.locator_findings_path)
+    quarantine = _load_quarantine(_path(config.quarantine_path))
+    locator_report = _load_locator_report(_path(config.locator_findings_path))
     return {
         "total_runs": total,
         "passed": passed,
@@ -131,7 +139,7 @@ def _summarise(all_runs: list[dict[str, Any]], config: DashboardConfig) -> dict[
 
 def build_summary(config: DashboardConfig) -> dict[str, Any]:
     """One-shot snapshot used by ``/`` and ``/api/summary``."""
-    return _summarise(_read_ledger_runs(config.ledger_path), config)
+    return _summarise(_read_ledger_runs(_path(config.ledger_path)), config)
 
 
 def load_trend(ledger_path: Path | None) -> dict[str, Any]:
@@ -141,7 +149,7 @@ def load_trend(ledger_path: Path | None) -> dict[str, Any]:
 
 def load_overview(config: DashboardConfig) -> dict[str, Any]:
     """The overview page's data from one read of the ledger: summary, daily trend, latest runs."""
-    all_runs = _read_ledger_runs(config.ledger_path)
+    all_runs = _read_ledger_runs(_path(config.ledger_path))
     return {
         "summary": _summarise(all_runs, config),
         "daily": compute_trend_from_runs(all_runs)["daily"],

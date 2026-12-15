@@ -31,6 +31,7 @@ class MutationTestingError(WebRunnerException):
 
 
 class MutationType(str, Enum):
+    """The kinds of change a mutant can apply to an action list."""
     LOCATOR_SWAP = "locator_swap"
     TIMEOUT_SHRINK = "timeout_shrink"
     URL_CHANGE = "url_change"
@@ -59,6 +60,7 @@ class Mutation:
     mutated: Any = None
 
     def to_dict(self) -> dict[str, Any]:
+        """Return the mutation as a dict with the type as its string value."""
         out = asdict(self)
         out["type"] = self.type.value
         return out
@@ -73,6 +75,7 @@ class MutationResult:
     error: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
+        """Return the mutation, whether it was killed and the error, as a dict."""
         return {
             "mutation": self.mutation.to_dict(),
             "killed": self.killed,
@@ -91,6 +94,7 @@ class MutationScore:
     results: list[MutationResult] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
+        """Return the totals, the score and every result as plain dicts."""
         return {
             "total": self.total,
             "killed": self.killed,
@@ -290,7 +294,20 @@ def generate_mutations(
 
 # ---------- apply ---------------------------------------------------------
 
-def apply_mutation(actions: list[Any], mutation: Mutation) -> list[Any]:  # NOSONAR S3776 — cohesive logic; planned refactor in follow-up
+def _mutable_keys(mutation_type: MutationType) -> tuple[str, ...]:
+    """The kwargs keys a value-replacing mutation of ``mutation_type`` may rewrite, in priority order."""
+    if mutation_type is MutationType.LOCATOR_SWAP:
+        return _LOCATOR_KEYS
+    if mutation_type is MutationType.TIMEOUT_SHRINK:
+        return _TIMEOUT_KEYS
+    if mutation_type is MutationType.URL_CHANGE:
+        return _URL_KEYS
+    if mutation_type is MutationType.ASSERTION_FLIP:
+        return _ASSERTION_KEYS
+    return ()
+
+
+def apply_mutation(actions: list[Any], mutation: Mutation) -> list[Any]:  # NOSONAR S3776 — cohesive logic
     """
     產生一份套了 mutation 的 actions（不修改原 list）。
     Return a deep-copied action list with ``mutation`` applied. Mutations
@@ -316,26 +333,10 @@ def apply_mutation(actions: list[Any], mutation: Mutation) -> list[Any]:  # NOSO
         raise MutationTestingError(
             f"action at index {mutation.action_index} has no kwargs to mutate"
         )
-    if mutation.type is MutationType.LOCATOR_SWAP:
-        for key in _LOCATOR_KEYS:
-            if key in kwargs:
-                kwargs[key] = mutation.mutated
-                return new_actions
-    if mutation.type is MutationType.TIMEOUT_SHRINK:
-        for key in _TIMEOUT_KEYS:
-            if key in kwargs:
-                kwargs[key] = mutation.mutated
-                return new_actions
-    if mutation.type is MutationType.URL_CHANGE:
-        for key in _URL_KEYS:
-            if key in kwargs:
-                kwargs[key] = mutation.mutated
-                return new_actions
-    if mutation.type is MutationType.ASSERTION_FLIP:
-        for key in _ASSERTION_KEYS:
-            if key in kwargs:
-                kwargs[key] = mutation.mutated
-                return new_actions
+    for key in _mutable_keys(mutation.type):
+        if key in kwargs:
+            kwargs[key] = mutation.mutated
+            return new_actions
     raise MutationTestingError(
         f"could not apply mutation {mutation.type.value} at {mutation.action_index}"
     )
@@ -368,7 +369,7 @@ def run_mutation_testing(
         mutated = apply_mutation(actions, mutation)
         try:
             passed = bool(executor(mutated))
-        except Exception as error:
+        except Exception as error:  # pylint: disable=broad-exception-caught  # an executor error counts as a kill
             results.append(MutationResult(
                 mutation=mutation, killed=True, error=repr(error),
             ))

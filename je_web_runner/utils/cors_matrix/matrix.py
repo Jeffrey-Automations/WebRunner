@@ -26,12 +26,14 @@ class CorsMatrixError(WebRunnerException):
 
 
 class CorsOutcome(str, Enum):
+    """Whether the browser would let a cross-origin request through."""
     ALLOWED = "allowed"
     BLOCKED = "blocked"
     AMBIGUOUS = "ambiguous"
 
 
-_PREFLIGHT_VERBS = {"PUT", "PATCH", "DELETE"}
+# The CORS-safelisted methods (Fetch standard): every other method makes the browser preflight.
+_SAFELISTED_VERBS = {"GET", "HEAD", "POST"}
 
 
 # ---------- matrix ------------------------------------------------------
@@ -45,7 +47,11 @@ class CorsCase:
     with_credentials: bool
 
     def needs_preflight(self) -> bool:
-        return self.verb.upper() in _PREFLIGHT_VERBS
+        """True when the verb alone makes the browser send a preflight request: any method other
+        than GET, HEAD and POST. Request headers are not part of a case, so a preflight caused by a
+        header (``Authorization``, a JSON content type) is not modelled.
+        """
+        return self.verb.upper() not in _SAFELISTED_VERBS
 
 
 def build_matrix(
@@ -94,6 +100,7 @@ class CorsResult:
     note: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        """Return the case, outcome, response and note as a dict."""
         return {
             "case": asdict(self.case),
             "outcome": self.outcome.value,

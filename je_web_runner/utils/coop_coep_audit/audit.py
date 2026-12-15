@@ -14,13 +14,13 @@ prevents isolation, with actionable detail rather than just yes/no.
 """
 from __future__ import annotations
 
-import json
 from dataclasses import asdict, dataclass, field
 from enum import Enum
 from typing import Any, Iterable
 from urllib.parse import urlparse
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.har_diff.har_input import coerce_har
 
 
 class CoopCoepAuditError(WebRunnerException):
@@ -30,18 +30,21 @@ class CoopCoepAuditError(WebRunnerException):
 # ---------- enums ------------------------------------------------------
 
 class CoopValue(str, Enum):
+    """The values of the ``Cross-Origin-Opener-Policy`` header."""
     UNSAFE_NONE = "unsafe-none"
     SAME_ORIGIN_ALLOW_POPUPS = "same-origin-allow-popups"
     SAME_ORIGIN = "same-origin"
 
 
 class CoepValue(str, Enum):
+    """The values of the ``Cross-Origin-Embedder-Policy`` header."""
     UNSAFE_NONE = "unsafe-none"
     CREDENTIALLESS = "credentialless"
     REQUIRE_CORP = "require-corp"
 
 
 class CorpValue(str, Enum):
+    """The values of the ``Cross-Origin-Resource-Policy`` header."""
     SAME_SITE = "same-site"
     SAME_ORIGIN = "same-origin"
     CROSS_ORIGIN = "cross-origin"
@@ -66,6 +69,7 @@ class PagePolicy:
     coep: CoepValue = CoepValue.UNSAFE_NONE
 
     def isolated(self) -> bool:
+        """True when COOP is ``same-origin`` and COEP is ``require-corp`` or ``credentialless``."""
         return (
             self.coop == CoopValue.SAME_ORIGIN
             and self.coep in (CoepValue.REQUIRE_CORP, CoepValue.CREDENTIALLESS)
@@ -188,7 +192,7 @@ def scan_har_resources(
         return []
     if not isinstance(page_url, str) or not page_url:
         raise CoopCoepAuditError("page_url must be non-empty string")
-    har_obj = _coerce_har(har)
+    har_obj = coerce_har(har, CoopCoepAuditError, "scan_har_resources")
     entries = ((har_obj.get("log") or {}).get("entries")) or []
     if not isinstance(entries, list):
         raise CoopCoepAuditError("har log.entries must be a list")
@@ -198,22 +202,6 @@ def scan_har_resources(
         )
         if finding is not None
     ]
-
-
-def _coerce_har(har: str | dict[str, Any]) -> dict[str, Any]:
-    if isinstance(har, str):
-        try:
-            parsed = json.loads(har)
-        except ValueError as error:
-            raise CoopCoepAuditError(f"har not JSON: {error}") from error
-        if not isinstance(parsed, dict):
-            raise CoopCoepAuditError("har JSON must be an object")
-        return parsed
-    if isinstance(har, dict):
-        return har
-    raise CoopCoepAuditError(
-        f"scan_har_resources expects str/dict, got {type(har).__name__}"
-    )
 
 
 # ---------- combined audit --------------------------------------------
@@ -229,9 +217,11 @@ class IsolationReport:
     notes: list[str] = field(default_factory=list)
 
     def passed(self) -> bool:
+        """True when the page is isolated and no resource violates the embedder policy."""
         return self.isolated and not self.resource_findings
 
     def to_dict(self) -> dict[str, Any]:
+        """Return the report as a JSON-serialisable dict."""
         return {
             "page_url": self.page_url,
             "policy": {
@@ -276,6 +266,7 @@ def audit_isolation(
 
 
 def assert_isolated(report: IsolationReport) -> None:
+    """Raise ``CoopCoepAuditError`` when the page is not isolated or a resource violates COEP."""
     if not isinstance(report, IsolationReport):
         raise CoopCoepAuditError("assert_isolated expects IsolationReport")
     if report.passed():

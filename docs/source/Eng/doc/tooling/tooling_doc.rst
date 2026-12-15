@@ -74,6 +74,11 @@ Workspace bootstrapper / driver pinner
 Selenium → Playwright translator
 ================================
 
+* ``sel_to_pw.translate_for_backend(actions, backend)`` — the strict translator behind ``--backend``:
+  a list or a whole document, in either direction, with arguments converted and blocks and ``meta``
+  walked. It raises ``BackendTranslationError`` (``.problems``: location, command, reason) naming every
+  command with no faithful equivalent. ``how_translated(command, backend)`` says what happens to one
+  command.
 * ``sel_to_pw.translate_python_source(text)`` — rewrites common
   ``driver.find_element(By.X, ...).send_keys(...)``-style lines into
   ``page.locator(...).fill(...)`` equivalents; returns
@@ -92,7 +97,11 @@ Action formatter / Markdown authoring
   <url>``, ``click <selector>``, ``type "<text>" into <selector>``,
   ``wait <n>s``, ``assert title "<text>"``, ``press <Key>``,
   ``screenshot``, ``run template <name>``, ``quit``. Unrecognised lines
-  become ``WR__note`` entries.
+  become ``WR_note`` entries. Every command it emits is registered
+  (``WR_assert_title``, ``WR_press_keys``, ``WR_render_template``,
+  ``WR_note``), so the result runs as it is; ``WR_render_template`` fills
+  an action template and runs its actions, failing at the first one that
+  fails.
 
 Page Object codegen
 ===================
