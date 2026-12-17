@@ -75,7 +75,7 @@ automation boundary, not an OS sandbox; deployment and real application/browser 
 <p align="center">
   <a href="https://pypi.org/project/je-web-runner/"><img src="https://img.shields.io/pypi/v/je_web_runner" alt="PyPI Version"></a>
   <a href="https://pypi.org/project/je-web-runner/"><img src="https://img.shields.io/pypi/pyversions/je_web_runner" alt="Python Version"></a>
-  <a href="https://github.com/Integration-Automation/WebRunner/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Integration-Automation/WebRunner" alt="License"></a>
+  <a href="https://github.com/Jeffrey-Automations/WebRunner/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Jeffrey-Automations/WebRunner" alt="License"></a>
   <a href="https://webrunner.readthedocs.io/en/latest/"><img src="https://readthedocs.org/projects/webrunner/badge/?version=latest" alt="Documentation Status"></a>
 </p>
 
@@ -1152,7 +1152,7 @@ The repository root is a composite action that installs WebRunner and runs a dir
 
 ```yaml
 - uses: actions/checkout@<commit sha>
-- uses: Integration-Automation/WebRunner@<commit sha>
+- uses: Jeffrey-Automations/WebRunner@<commit sha>
   with:
     actions-dir: actions
     report: reports/run          # optional; uploads reports/run* as an artifact
@@ -1995,7 +1995,7 @@ The IDE config examples under [`docs/ide/`](docs/ide/) wire VS Code and JetBrain
 
 ## Desktop control (AutoControl)
 
-`pip install je_web_runner[autocontrol]` adds [AutoControl](https://github.com/Integration-Automation/AutoControlGUI) (`je_auto_control`), which drives the real mouse, keyboard and screen. The `WR_ac_*` commands reach it from an action file, and WebRunner imports it only when one of them runs.
+`pip install je_web_runner[autocontrol]` adds [AutoControl](https://github.com/Jeffrey-Automations/AutoControlGUI) (`je_auto_control`), which drives the real mouse, keyboard and screen. The `WR_ac_*` commands reach it from an action file, and WebRunner imports it only when one of them runs.
 
 | Command | What it does |
 | --- | --- |
@@ -2152,7 +2152,7 @@ Compose any of the flags above; the dispatcher applies impact selection → tag 
 
 **Impact-based selection.** `--affected-by KIND:VALUE` (repeatable; `KIND` is `locator`, `url`, `template` or `command`; `@file` reads one per line) runs only the action files that use one of those names. `--changed-since REF` runs the action files `git diff REF...HEAD` changed, plus every file sharing a locator or template with them, so changing a setup file that saves `login_button` also runs the tests that use it (URLs and commands are not followed: almost every file shares them). Both can be combined; tags, `--rerun-failed` and `--shard` then apply to what they selected. `--impact-cache PATH` keeps the impact index between runs.
 
-`python -m je_web_runner` exits with status 1 when an action or a file of the run failed, after the rest has run, and prints `error: N action(s) or file(s) failed` on stderr. Under [TestPioneer](https://github.com/Integration-Automation/TestPioneer), which sets `TEST_PIONEER_ARTIFACT_DIR`, a report asked for under a relative name (JSON, XML, HTML, JUnit, Allure, interactive HTML, and `generate_all_reports`) is written below that directory.
+`python -m je_web_runner` exits with status 1 when an action or a file of the run failed, after the rest has run, and prints `error: N action(s) or file(s) failed` on stderr. Under [TestPioneer](https://github.com/Jeffrey-Automations/TestPioneer), which sets `TEST_PIONEER_ARTIFACT_DIR`, a report asked for under a relative name (JSON, XML, HTML, JUnit, Allure, interactive HTML, and `generate_all_reports`) is written below that directory.
 
 ## Test Record
 
