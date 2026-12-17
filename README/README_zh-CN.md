@@ -64,7 +64,7 @@ service worker／下载，启用浏览器 sandbox 与 TLS 验证。固定参数�
 <p align="center">
   <a href="https://pypi.org/project/je-web-runner/"><img src="https://img.shields.io/pypi/v/je_web_runner" alt="PyPI 版本"></a>
   <a href="https://pypi.org/project/je-web-runner/"><img src="https://img.shields.io/pypi/pyversions/je_web_runner" alt="Python 版本"></a>
-  <a href="https://github.com/Integration-Automation/WebRunner/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Integration-Automation/WebRunner" alt="许可证"></a>
+  <a href="https://github.com/Jeffrey-Automations/WebRunner/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Jeffrey-Automations/WebRunner" alt="许可证"></a>
   <a href="https://webrunner.readthedocs.io/en/latest/"><img src="https://readthedocs.org/projects/webrunner/badge/?version=latest" alt="文档状态"></a>
 </p>
 
@@ -1135,7 +1135,7 @@ webrunner_action_paths = ["actions"]
 
 ```yaml
 - uses: actions/checkout@<commit sha>
-- uses: Integration-Automation/WebRunner@<commit sha>
+- uses: Jeffrey-Automations/WebRunner@<commit sha>
   with:
     actions-dir: actions
     report: reports/run          # optional; uploads reports/run* as an artifact
@@ -1971,7 +1971,7 @@ from je_web_runner.utils.ci_annotations.github_annotations import (
 
 ## 桌面控制（AutoControl）
 
-`pip install je_web_runner[autocontrol]` 会加装 [AutoControl](https://github.com/Integration-Automation/AutoControlGUI)（`je_auto_control`），它操作真正的鼠标、键盘与屏幕。action 文件通过 `WR_ac_*` 命令使用它，WebRunner 只在其中一个命令执行时才 import 它。
+`pip install je_web_runner[autocontrol]` 会加装 [AutoControl](https://github.com/Jeffrey-Automations/AutoControlGUI)（`je_auto_control`），它操作真正的鼠标、键盘与屏幕。action 文件通过 `WR_ac_*` 命令使用它，WebRunner 只在其中一个命令执行时才 import 它。
 
 | 命令 | 作用 |
 | --- | --- |
@@ -2128,7 +2128,7 @@ user = "alice"
 
 **按影响范围挑选。** `--affected-by KIND:VALUE`（可重复；`KIND` 为 `locator`、`url`、`template` 或 `command`；`@文件` 每行读一个）只跑用到这些名称的动作文件。`--changed-since REF` 跑 `git diff REF...HEAD` 改到的动作文件，以及与它们共用 locator 或模板的文件，所以改了存放 `login_button` 的设置文件，用到它的测试也会跑（URL 与命令不追：几乎每个文件都共用）。两者可以并用；之后才应用 tag、`--rerun-failed` 与 `--shard`。`--impact-cache PATH` 在多次执行之间保留影响索引。
 
-`python -m je_web_runner` 在该次执行有动作或文件失败时，会在其余部分执行完之后以状态 1 结束，并在 stderr 打印 `error: N action(s) or file(s) failed`。由 [TestPioneer](https://github.com/Integration-Automation/TestPioneer) 启动时（它会设置 `TEST_PIONEER_ARTIFACT_DIR`），以相对名称要求的报告（JSON、XML、HTML、JUnit、Allure、交互式 HTML，以及 `generate_all_reports`）会写到该目录底下。
+`python -m je_web_runner` 在该次执行有动作或文件失败时，会在其余部分执行完之后以状态 1 结束，并在 stderr 打印 `error: N action(s) or file(s) failed`。由 [TestPioneer](https://github.com/Jeffrey-Automations/TestPioneer) 启动时（它会设置 `TEST_PIONEER_ARTIFACT_DIR`），以相对名称要求的报告（JSON、XML、HTML、JUnit、Allure、交互式 HTML，以及 `generate_all_reports`）会写到该目录底下。
 
 ## 测试记录
 
