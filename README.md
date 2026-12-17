@@ -1,73 +1,5 @@
 # WebRunner
 
-An existing `ManagedBrowserSession` can permanently retire input and network access with
-`freeze_readonly() -> ManagedReadOnlySession` (`readonly_contract_version = 1`). The view retains
-the original page, policy and opaque context identity; it launches or restores nothing. It supports
-fresh DOM observations, bounded text/value/link reads, visibility, read timeout and explicit close.
-The old owner also refuses actions, uploads, downloads and timeout mutation. Active operations and
-foreign threads cannot freeze; failed retirement issues no reader and remains unconfirmed.
-Closing either handle invalidates the view. Navigation, context replacement and unexpected UI
-invalidate its evidence authority; cached capabilities and context IDs do not grant access.
-Reads concern the retained live DOM after network retirement, not a new server response.
-See `examples/managed_readonly_review.py`. AutoControl's retained-helper completion/skill provider
-is still pending under progress.md #22; this SDK support does not complete that integration or
-native/browser/device/24-hour acceptance. Existing readback/transfer contracts remain version 1.
-
-AutoControlGUI 2fff8c88 adds host-reviewed isolated helper Python selection and dependency probing.
-Its fixed helper protocol checks this SDK's readback/transfer contracts and uses
-`je_web_runner.webdriver.playwright_wrapper._require_playwright()` to inspect the installed runtime.
-The hook returns the installed factory without starting it; preserving that signature/behavior is now
-a cross-project consumer contract. Eight source-to-source SDK/owned-helper/loader contracts pass.
-A dedicated installed environment passes pip check and the actual dependency probe, while browser launch
-and native evidence remain explicitly unverified. Production service setup and paused acceptance remain
-open in progress.md #22; neither shared environments nor production checkouts were changed.
-
-AutoControlGUI now binds the reviewed file-transfer contract on feat/agent-task-runtime at 26bfea43:
-rooted immutable upload snapshots, atomic bounded downloads, URL-scoped browser cookies and independent
-archive manifest verification. Five real SDK/owned-helper contracts use fake Chromium and owned loopback;
-the transfer contract also checks host cancellation through the actual SDK context. Shared installations,
-production checkouts and paused native/24-hour acceptance are unchanged. Deployment and real application/
-browser evidence remain open in progress.md #22.
-
-Managed transfer contract version 1 adds explicit `link`, `open_download` and `upload` methods.
-Links and every download redirect must remain within the immutable origin grant. Downloads reuse
-URL-filtered browser cookies through owned sockets, validate TLS certificates and hostnames, allow
-at most five redirects and 16 MiB, and fail on truncation, deadline or retirement. Uploads accept
-immutable bytes up to 4 MiB and a plain filename, then independently check file-input name/size.
-No method accepts a filesystem path or submits a form. AutoControl deployment and real browser acceptance remain tracked in progress.md #22; acceptance pauses remain.
-
-Managed browser readback contract version 1 returns complete text/value strings up to 8,000 UTF-16
-code units. Larger or invalid Unicode values are refused before transport/publication, never truncated
-into an apparently equal prefix. Fill/select values beyond that limit are refused before effect.
-Password/file/hidden/secret form controls and marked secret text ancestors/descendants remain unreadable.
-Semantic observations remain bounded previews; use explicit readback for exact completion evidence.
-AutoControl browser form/transfer compilation is available on its isolated feature branch;
-deployment and real application/browser acceptance remain separate open work.
-
-
-Host integrations can use `BrowserOriginPolicy` and `ScopedBrowserProxy` from Python or
-`je_web_runner.api.ai`. Origin grants are immutable exact HTTP(S) authorities; path/query grants,
-credentials and ambiguous host encodings are rejected. The proxy starts explicitly on authenticated
-loopback, checks each HTTP request and HTTPS CONNECT destination, and closes only retained sockets.
-Every redirect destination remains subject to the same transport check. Private SDK proxy settings
-contain a per-owner credential and belong outside model/task data and logs. Plain HTTP has bounded
-uploads/responses; HTTPS is an opaque TLS tunnel whose certificate validation belongs to the browser.
-Streaming uploads and HTTP protocol upgrades are unsupported. Construction is inert, retired owners
-cannot restart, and incomplete HTTP responses use incomplete chunk framing rather than a successful end.
-The transport SDK uses only the standard library; the optional managed session uses installed Playwright.
-AutoControl target binding is available on its isolated feature branch; deployment and real application acceptance remain open. Native acceptance remains separate from controlled loopback evidence.
-
-
-`ManagedBrowserSession.open(policy)` now composes that transport with an isolated, headless
-Chromium context using explicitly installed Playwright/Chromium. It installs request/WebSocket hooks
-before the first page, blocks service workers/downloads, and enables the browser sandbox and TLS
-validation. Fixed launch arguments disable HTTP/2 and QUIC; there is no user argument, profile, CDP,
-script or executable-path interface. Unexpected popups, dialogs, uploads, downloads and page failures
-retire the network and block later commands. Closed typed actions execute once; failures retain an
-uncertainty flag. Semantic observations stay in memory, and explicit bounded form readback refuses
-password/file/hidden/secret controls. Cleanup failure remains unconfirmed. This is an HTTP(S)
-automation boundary, not an OS sandbox; deployment and real application/browser acceptance remain open.
-
 <p align="center">
   <strong>Cross-platform web automation: Selenium + Playwright, plus a JSON-driven action executor with batteries included.</strong>
 </p>
@@ -124,6 +56,7 @@ WebRunner (`je_web_runner`) started as a Selenium wrapper and grew into a full a
 - [CI / Integrations](#ci--integrations)
 - [Desktop control (AutoControl)](#desktop-control-autocontrol)
 - [AI Assistance](#ai-assistance)
+- [Managed Browser Sessions (host integrations)](#managed-browser-sessions-host-integrations)
 - [CLI Usage](#cli-usage)
 - [Test Record](#test-record)
 - [Exception Handling](#exception-handling)
@@ -171,13 +104,13 @@ passes the tests and changes what the package ships.
 ```bash
 pip install playwright           # Playwright backend
 python -m playwright install     # Browser binaries for Playwright
-pip install Pillow               # Visual regression
 pip install faker                # Random test data (WR_faker_*)
 pip install sqlalchemy           # Database validation (WR_db_*)
 pip install opentelemetry-sdk    # Distributed traces (WR_set_action_span_factory)
 pip install Appium-Python-Client # Mobile native (WR_appium_*)
 pip install testcontainers       # Spin up Postgres / Redis (WR_tc_*)
 pip install locust               # Load testing (WR_locust_*)
+pip install je_web_runner[autocontrol]  # Desktop control through AutoControl (WR_ac_*)
 ```
 
 Hard requirements: Python **3.11+**, `selenium>=4.0.0`, `requests`, `python-dotenv`, `webdriver-manager`, `defusedxml`, `Pillow`, `je_action_core` (the action executor's shared core).
@@ -1008,7 +941,7 @@ Browser & locale:
 
 - **Device emulation presets** — `device_emulation.playwright_kwargs("iPhone 15 Pro")` and `apply_to_chrome_options(opts, "Desktop 1080p")`; viewport + DPR + UA + touch in one call.
 - **Geo / TZ / locale** — `geo_locale.GeoOverride(latitude=51.5, longitude=-0.13, timezone="Europe/London", locale="en-GB")` produces both CDP commands and Playwright `new_context` kwargs.
-- **Multi-tab choreographer** — `multi_tab.TabChoreographer().open_new(driver, "side", url=...)` registers tabs by alias so action JSON can `WR_switch_tab("side")`.
+- **Multi-tab choreographer** — `multi_tab.TabChoreographer().open_new(driver, "side", url=...)` registers tabs by alias; `switch_to(driver, "side")` brings one back to the front.
 - **WebAuthn virtual authenticator** — `webauthn.enable_virtual_authenticator(driver)` uses CDP `WebAuthn.*` to simulate passkey / FIDO2 sign-in flows.
 - **Cookie consent dismisser** — `cookie_consent.ConsentDismisser().dismiss(driver)` clicks the first matching OneTrust / TrustArc / Cookiebot / Didomi / Quantcast button; selector list extensible via `register_selector`.
 
@@ -2081,6 +2014,51 @@ Enable `requirements_enabled` to analyze acceptance criteria before coding and s
 
 Intake now reports explainable task kind, advisory suitability and label-based priority with waiting-time aging; `automation-manual` / `automation-blocked` hold new jobs without claim. `metrics --config FILE --json` reads durable run/revision outcomes; add `--since-hours`, `--issue` or `--report BASE` for history filtering and an offline interactive HTML/JSON report. `IssueMetrics` and read-only MCP `webrunner_issue_metrics` expose the same data. Legacy observations are excluded from rates; delivery is not business acceptance.
 
+## Managed Browser Sessions (host integrations)
+
+For a host program that lets an agent drive a browser, WebRunner has a narrow, policy-bound browser
+session. These classes are exported from `je_web_runner` and from `je_web_runner.api.ai`.
+
+- **`BrowserOriginPolicy`** — an immutable grant of exact HTTP(S) origins. Path or query grants,
+  credentials and ambiguous host encodings are rejected.
+- **`ScopedBrowserProxy`** — started explicitly on authenticated loopback; it checks every HTTP request,
+  every HTTPS `CONNECT` destination and every redirect destination against the policy. Plain HTTP has
+  bounded uploads and responses; HTTPS is an opaque TLS tunnel whose certificate validation belongs to
+  the browser. Streaming uploads and HTTP protocol upgrades are not supported. Construction is inert,
+  a retired owner cannot restart, and its private proxy settings hold a per-owner credential that
+  belongs outside model or task data and logs. The transport uses only the standard library.
+- **`ManagedBrowserSession.open(policy)`** — puts that transport in front of an isolated, headless
+  Chromium context from an explicitly installed Playwright. Request and WebSocket hooks are installed
+  before the first page; service workers and downloads are blocked; the browser sandbox and TLS
+  validation stay on; fixed launch arguments disable HTTP/2 and QUIC. There is no interface for user
+  arguments, profiles, CDP, scripts or an executable path. Unexpected popups, dialogs, uploads,
+  downloads and page failures retire the network and block later commands. Typed actions run once,
+  and a failure keeps an uncertainty flag. Cleanup that fails is reported as unconfirmed.
+- **Readback (contract version 1)** — exact text and value reads return complete strings of up to
+  8,000 UTF-16 code units; a longer or invalid value is refused, never truncated, and a fill or select
+  value over that limit is refused before it takes effect. Password, file, hidden and secret form
+  controls, and text marked secret, stay unreadable. Semantic observations are bounded previews.
+- **Transfers (`transfer_contract_version = 1`)** — `link`, `open_download` and `upload`. Links and
+  every download redirect must stay inside the origin grant; downloads reuse the browser's cookies for
+  that URL over owned sockets, validate TLS certificates and host names, follow at most five redirects,
+  are limited to 16 MiB and fail on truncation, deadline or retirement. Uploads take bytes of up to
+  4 MiB and a plain file name. No method takes a filesystem path or submits a form.
+- **Read-only view (`readonly_contract_version = 1`)** — `freeze_readonly()` permanently retires input
+  and network access and returns a `ManagedReadOnlySession` over the same page. It launches or restores
+  nothing and supports fresh DOM observations, bounded text, value and link reads, visibility, a read
+  timeout and an explicit close; the original owner then refuses actions, uploads, downloads and
+  timeout changes. Reads concern the retained DOM, not a new server response. See
+  [`examples/managed_readonly_review.py`](examples/managed_readonly_review.py).
+
+AutoControlGUI's isolated helper checks the readback and transfer contracts above and calls
+`je_web_runner.webdriver.playwright_wrapper._require_playwright()` to inspect the installed runtime.
+That function returns Playwright's `sync_playwright` factory without starting it, and keeping that
+signature and behaviour is a contract with that project.
+
+This is an HTTP(S) automation boundary, not an operating-system sandbox. The AutoControlGUI
+integration that uses it, and acceptance on real applications and browsers, are still open work
+tracked in [progress.md](progress.md).
+
 ## CLI Usage
 
 ```bash
@@ -2189,7 +2167,7 @@ WebRunner provides a hierarchy of custom exceptions — every helper raises a do
 | `PlaywrightLocatorError`                   | TestObject → Playwright selector mapping         |
 | `RecorderError` / `VisualRegressionError`  | Recorder / visual regression                     |
 | `HealingError` / `EnvConfigError` / `DataDrivenError` | Self-healing / env / dataset            |
-| `HttpAssertionError` / `HttpError`         | HTTP API assertions                              |
+| `HttpAssertionError`                       | HTTP API assertions                              |
 | `AccessibilityError` / `LighthouseError`   | a11y / Lighthouse                                |
 | `NotifierError` / `JiraError` | Notifications / test management            |
 | `CDPError` / `StorageError` / `ServiceWorkerError` | Browser internals                        |
