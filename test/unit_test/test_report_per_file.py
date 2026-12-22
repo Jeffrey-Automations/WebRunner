@@ -177,7 +177,7 @@ class TestMergeReports(_Recording):
 
     def test_repeated_suite_names_are_told_apart(self):
         for base in ("one", "two"):
-            test_record_instance.test_record_list = []
+            test_record_instance.clean_record()
             record_action_to_list("loose", None)
             from je_web_runner.utils.generate_report.generate_junit_xml_report import generate_junit_xml_report
             generate_junit_xml_report(base)
@@ -221,9 +221,8 @@ class TestMergeReports(_Recording):
         self.assertTrue((self.root / "all_junit.xml").is_file())
 
     def test_cli_flag_needs_an_input(self):
-        with self.assertRaises(WebRunnerExecuteException):
-            with patch("builtins.print"):
-                main(["--merge-reports", "all", "--no-config"])
+        with patch("builtins.print"), self.assertRaises(WebRunnerExecuteException):
+            main(["--merge-reports", "all", "--no-config"])
 
 
 if __name__ == "__main__":

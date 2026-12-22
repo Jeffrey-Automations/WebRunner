@@ -140,8 +140,9 @@ class TestAsyncExecutor(unittest.TestCase):
         self.assertIsNone(self.sync.files.current)
 
     def test_files_must_match_the_lists(self):
+        pending = self.runner.run_many([[], []], files=["only-one.json"])
         with self.assertRaises(WebRunnerExecuteException):
-            self._run(self.runner.run_many([[], []], files=["only-one.json"]))
+            self._run(pending)
 
     def test_variables_reach_async_commands(self):
         record, failed = self._run(self.runner.run([
@@ -178,8 +179,9 @@ class TestAsyncExecutor(unittest.TestCase):
     def test_malformed_actions_and_lists(self):
         _record, failed = self._run(self.runner.run([[], ["WR_apw_echo", "not args"]]))
         self.assertEqual(len(failed), 2)
+        pending = self.runner.run("not a list")
         with self.assertRaises(WebRunnerExecuteException):
-            self._run(self.runner.run("not a list"))
+            self._run(pending)
 
     def test_run_many_keeps_order_isolates_sessions_and_limits_concurrency(self):
         active = {"now": 0, "most": 0}
@@ -198,8 +200,9 @@ class TestAsyncExecutor(unittest.TestCase):
         self.assertEqual(active["most"], 2)
         self.assertEqual(len(self.runner.pool.sessions), 5)
         self.assertEqual(self.runner.pool.sessions[0].options, {"locale": "zh-TW"})
+        pending = self.runner.run_many([], concurrency=0)
         with self.assertRaises(WebRunnerExecuteException):
-            self._run(self.runner.run_many([], concurrency=0))
+            self._run(pending)
 
 
 class TestSessionPages(unittest.TestCase):

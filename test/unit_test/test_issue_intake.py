@@ -71,8 +71,9 @@ def test_lease_excludes_other_worker_and_cannot_be_borrowed(tmp_path):
     first, second = IssueStore(tmp_path), IssueStore(tmp_path)
     with first.lease():
         first.assert_lease()
+        lease = second.lease()
         with pytest.raises(IssueWorkerError, match="active"):
-            with second.lease():
+            with lease:
                 pytest.fail("second worker entered a held lease")
         with pytest.raises(IssueWorkerError, match="expired"):
             second.assert_lease()
@@ -97,8 +98,9 @@ def test_explicit_retry_preserves_history_identity_and_refreshes_requirements(tm
     assert job["run"] == 2
     assert job["snapshot"]["body"] == "clarified requirements"
     assert job["data"] == {}
+    issue = snapshot()
     with pytest.raises(IssueWorkerError):
-        store.retry(snapshot())
+        store.retry(issue)
 
 
 def test_intake_dry_run_and_manual_enqueue_are_side_effect_free_on_platform(tmp_path):
@@ -175,8 +177,9 @@ def test_github_pagination_detects_repeated_pages_instead_of_looping(tmp_path):
     client.session.headers = {}
     client.request.return_value = [{"id": index} for index in range(100)]
     provider = GitHubIssues(config(tmp_path), client)
+    pages = provider._pages(provider.prefix + "/issues")
     with pytest.raises(IssueWorkerError, match="repeated"):
-        list(provider._pages(provider.prefix + "/issues"))
+        list(pages)
     assert client.request.call_count == 2
 
 

@@ -659,8 +659,9 @@ class TestWalkthroughDocs(TempDirCase):
         self.assertIn("# Login", markdown)
         self.assertIn("## Step 1. Open the site", markdown)
         self.assertIn("<h1>Login</h1>", run("WR_walkthrough_docs_render", self.spec(), fmt="confluence"))
+        spec = self.spec()
         with self.assertRaises(WebRunnerException):
-            run("WR_walkthrough_docs_render", self.spec(), fmt="pdf")
+            run("WR_walkthrough_docs_render", spec, fmt="pdf")
         with self.assertRaises(WebRunnerException):
             run("WR_walkthrough_docs_render", {"actions": self.ACTIONS, "screenshots": {"first": "x.png"}})
 

@@ -133,8 +133,9 @@ def test_existing_sqlite_state_migrates_without_losing_pending_delivery(config):
 
 @pytest.mark.parametrize("value", [0, -1, float("nan"), float("inf"), True])
 def test_metrics_window_is_finite_positive_and_typed(config, value):
+    metrics = IssueMetrics(IssueStore(config.state_dir))
     with pytest.raises(IssueWorkerError):
-        IssueMetrics(IssueStore(config.state_dir)).summary(value)
+        metrics.summary(value)
 
 
 def test_recorded_finish_survives_pending_progress_recovery_without_duplicate_measurement(issue_workspace):

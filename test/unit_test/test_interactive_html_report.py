@@ -132,7 +132,7 @@ class TestInteractiveReport(unittest.TestCase):
             generate_interactive_html(har_path=str(self.tmp / "bad.har"))
         with self.assertRaises(WebRunnerHTMLException):
             generate_interactive_html(a11y_results={"passes": []})
-        test_record_instance.test_record_list = []
+        test_record_instance.clean_record()
         with self.assertRaises(WebRunnerHTMLException):
             generate_interactive_html()
 

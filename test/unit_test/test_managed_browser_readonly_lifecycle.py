@@ -133,17 +133,19 @@ def test_capability_dict_changes_do_not_change_actual_reader_authority(readable)
     description.update(input_supported=True, network_retired=False, context_id="forged")
     assert view.capabilities() == {"contract": 1, "input_supported": False,
                                    "network_retired": True, "context_id": readable.instance.context_id}
+    arguments = (AgentAction("click", selector="#submit"),)
     with pytest.raises(ManagedBrowserError, match="readonly_operation"):
-        view._invoke("perform", (AgentAction("click", selector="#submit"),))
+        view._invoke("perform", arguments)
     assert readable.effects == []
 
 
 def test_reader_context_manager_closes_only_its_existing_owner(readable):
     view = readable.instance.freeze_readonly()
+    failure = ValueError("client failure")
     with pytest.raises(ValueError, match="client failure"):
         with view as active:
             assert active.text("#status") == "first result"
-            raise ValueError("client failure")
+            raise failure
     assert readable.instance.closed
     with pytest.raises(ManagedBrowserError, match="retired"):
         view.__enter__()

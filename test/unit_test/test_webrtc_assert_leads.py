@@ -14,12 +14,14 @@ def _snapshot() -> PeerSnapshot:
 
 
 def test_unknown_side_is_refused_instead_of_read_as_remote():
+    snapshot = _snapshot()
     with pytest.raises(WebRtcAssertError, match="side must be"):
-        assert_sdp_has_codec(_snapshot(), "opus", side="Local")
+        assert_sdp_has_codec(snapshot, "opus", side="Local")
 
 
 def test_both_sides_still_work():
     assert_sdp_has_codec(_snapshot(), "VP8", side="local")
     assert_sdp_has_codec(_snapshot(), "opus", side="remote")
+    snapshot = _snapshot()
     with pytest.raises(WebRtcAssertError, match="does not advertise"):
-        assert_sdp_has_codec(_snapshot(), "opus", side="local")
+        assert_sdp_has_codec(snapshot, "opus", side="local")

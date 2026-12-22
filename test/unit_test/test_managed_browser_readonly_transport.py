@@ -31,8 +31,7 @@ def test_issued_view_has_no_owned_socket_listener_or_new_upstream(readable, monk
         assert owned.fileno() == -1
         assert not thread.is_alive()
         with pytest.raises(OSError):
-            with socket.create_connection((address.hostname, address.port), timeout=1):
-                pytest.fail("The retired proxy listener must not accept connections")
+            socket.create_connection((address.hostname, address.port), timeout=1)
         foreign_peer.sendall(b"untouched")
         assert foreign.recv(9) == b"untouched"
 

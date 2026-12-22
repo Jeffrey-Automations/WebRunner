@@ -14,8 +14,10 @@ def _html(href: str) -> str:
     ("/img/hero.jpg", "/other/img/superhero.jpg"),
 ])
 def test_a_different_file_with_the_same_ending_does_not_count(candidate, preloaded):
+    image = LcpCandidate(url=candidate)
+    page = _html(preloaded)
     with pytest.raises(LcpImageAuditError, match="not in preload set"):
-        assert_lcp_preloaded(LcpCandidate(url=candidate), _html(preloaded))
+        assert_lcp_preloaded(image, page)
 
 
 @pytest.mark.parametrize("candidate, preloaded", [

@@ -19,11 +19,14 @@ SECRET = "s3cret"
 @pytest.mark.parametrize("scheme, headers", [
     (Scheme.GITHUB, {"X-Hub-Signature-256": "sha256=éé"}),
     (Scheme.GENERIC, {"X-Signature": "簽名"}),
-    (Scheme.STRIPE, {"Stripe-Signature": f"t={int(time.time())},v1=é"}),
-    (Scheme.SLACK, {"X-Slack-Signature": "v0=é", "X-Slack-Request-Timestamp": str(int(time.time()))}),
+    (Scheme.STRIPE, {"Stripe-Signature": "t={now},v1=é"}),
+    (Scheme.SLACK, {"X-Slack-Signature": "v0=é", "X-Slack-Request-Timestamp": "{now}"}),
 ])
 def test_a_non_ascii_signature_is_rejected_not_a_crash(scheme, headers):
-    assert verify(scheme, headers, BODY, SECRET).ok is False
+    # Filled in here: a time taken while the tests are collected is too old once 300 s have passed.
+    now = str(int(time.time()))
+    signed = {name: value.replace("{now}", now) for name, value in headers.items()}
+    assert verify(scheme, signed, BODY, SECRET).ok is False
 
 
 def test_header_names_are_matched_without_case():
@@ -43,5 +46,6 @@ def test_a_missing_header_is_still_reported():
 def test_timestamp_zero_is_signed_as_zero():
     assert sign_stripe(BODY, SECRET, ts=0).startswith("t=0,")
     assert sign_slack(BODY, SECRET, ts=0) != sign_slack(BODY, SECRET, ts=int(time.time()))
+    headers = {"Stripe-Signature": sign_stripe(BODY, SECRET, ts=0)}
     with pytest.raises(WebhookSignatureVerifyError, match="outside tolerance"):
-        verify(Scheme.STRIPE, {"Stripe-Signature": sign_stripe(BODY, SECRET, ts=0)}, BODY, SECRET)
+        verify(Scheme.STRIPE, headers, BODY, SECRET)

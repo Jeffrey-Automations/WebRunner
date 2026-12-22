@@ -3,6 +3,7 @@ import os
 import json
 import shutil
 import time
+from functools import partial
 from unittest.mock import Mock, patch
 
 import pytest
@@ -24,8 +25,6 @@ PATCH = """diff --git a/je_web_runner/calc.py b/je_web_runner/calc.py
 -    return 1
 +    return 2
 """
-
-
 
 
 @pytest.mark.parametrize("final_newline", [True, False])
@@ -100,8 +99,9 @@ def test_over_budget_patch_rolls_back_index_and_files(issue_workspace, hunk_coun
     isolated, _job, _original = issue_workspace
     tree = isolated.fingerprint()
     isolated.config.max_lines = 1
+    oversized = PATCH.replace("@@ -1,2 +1,2 @@", f"@@ -1,{hunk_count} +1,{hunk_count} @@")
     with pytest.raises(IssueWorkerError, match="limits"):
-        isolated.patch(PATCH.replace("@@ -1,2 +1,2 @@", f"@@ -1,{hunk_count} +1,{hunk_count} @@"))
+        isolated.patch(oversized)
     assert isolated.fingerprint() == tree
     assert "return 1" in isolated.read("je_web_runner/calc.py")
 
@@ -311,11 +311,10 @@ def test_inference_timeout_at_the_job_deadline_is_attributed_to_the_time_budget(
         raise IssueWorkerError("local request timed out")
 
     planner.plan.side_effect = analyzer.analyze.side_effect = timed_out
+    analyze, plan = partial(engine._analyze, job, data, Mock(), Redactor()), partial(engine._plan, {}, data)
+    phase = analyze if analysis_phase else plan
     with pytest.raises(IssueWorkerError, match="total time limit"):
-        if analysis_phase:
-            engine._analyze(job, data, Mock(), Redactor())
-        else:
-            engine._plan({}, data)
+        phase()
     assert data["reason_code"] == "time_budget"
     planner.preflight.assert_not_called()
 

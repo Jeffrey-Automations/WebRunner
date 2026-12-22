@@ -164,8 +164,9 @@ def test_graphql_n_plus_1_commands():
     json.dumps(findings)
     assert api.graphql_n_plus_1_detect(_query_rows(3)) == []
     assert len(api.graphql_n_plus_1_assert(_query_rows(6))) == 1
+    rows = _query_rows(12)
     with pytest.raises(WebRunnerException):
-        api.graphql_n_plus_1_assert(_query_rows(12))
+        api.graphql_n_plus_1_assert(rows)
     assert "`author` × 6" in api.graphql_n_plus_1_report(_query_rows(6))
 
 

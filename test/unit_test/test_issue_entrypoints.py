@@ -36,8 +36,9 @@ def test_cli_preview_does_not_activate_coding(tmp_path, capsys):
 
 
 def test_retry_requires_explicit_issue_key(tmp_path):
+    config_path = str(configuration(tmp_path))
     with pytest.raises(SystemExit) as error:
-        main(["retry", "--config", str(configuration(tmp_path))])
+        main(["retry", "--config", config_path])
     assert error.value.code == 2
 
 

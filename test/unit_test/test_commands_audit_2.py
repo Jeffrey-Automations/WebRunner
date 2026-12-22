@@ -459,8 +459,9 @@ def test_token_leak_detector_assert_no_leaks(driver):
     assert [item["severity"] for item in allowed] == ["medium"]
     with pytest.raises(TokenLeakError):
         audit_2.token_leak_detector_assert_no_leaks(session)
+    lines = [_aws_key()]
     with pytest.raises(TokenLeakError):
-        audit_2.token_leak_detector_assert_no_leaks(lines=[_aws_key()], minimum_severity="critical")
+        audit_2.token_leak_detector_assert_no_leaks(lines=lines, minimum_severity="critical")
     driver.page_source = "<p>hello</p>"
     assert audit_2.token_leak_detector_assert_no_leaks() == []
     driver.page_source = f"<p>{_aws_key()}</p>"

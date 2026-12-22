@@ -26,7 +26,7 @@ class TestDescribeError(unittest.TestCase):
     def test_the_test_record_and_the_action_record_use_it(self):
         self.addCleanup(setattr, test_record_instance, "test_record_list", test_record_instance.test_record_list)
         self.addCleanup(setattr, test_record_instance, "init_record", test_record_instance.init_record)
-        test_record_instance.test_record_list = []
+        test_record_instance.clean_record()
         test_record_instance.set_record_enable(True)
         record_action_to_list("to_url", {}, WebDriverException("timeout"))
         self.assertEqual(test_record_instance.test_record_list[0]["program_exception"],

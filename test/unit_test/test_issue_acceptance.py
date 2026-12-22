@@ -199,8 +199,10 @@ def test_browser_boundary_uses_trusted_code_and_rejects_forged_tree_evidence(iss
 def test_browser_scenarios_are_closed_host_config(tmp_path):
     config = IssueWorkerConfig(str(tmp_path / "state"), "model", "bot", browser_scenarios={"form": case()})
     assert config.browser_scenarios["form"]["port"] == 8765
+    state_dir = str(tmp_path)
+    scenarios = {"../escape": case()}
     with pytest.raises(IssueWorkerError):
-        IssueWorkerConfig(str(tmp_path), "model", "bot", browser_scenarios={"../escape": case()})
+        IssueWorkerConfig(state_dir, "model", "bot", browser_scenarios=scenarios)
 
 
 def test_browser_entry_fails_closed_before_starting_app_when_process_protection_fails(tmp_path, capsys):

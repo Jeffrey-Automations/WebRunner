@@ -76,16 +76,12 @@ class TestConnection(unittest.TestCase):
 class TestDriverChecks(unittest.TestCase):
 
     def test_needs_a_driver_started_with_bidi(self):
-        previous = webdriver_wrapper_instance.current_webdriver
-        try:
-            webdriver_wrapper_instance.current_webdriver = None
-            with self.assertRaises(BidiEventsError):
-                SeleniumBidiEvents().route_mock("*/x", {})
-            webdriver_wrapper_instance.current_webdriver = MagicMock(caps={})
-            with self.assertRaises(BidiEventsError):
-                SeleniumBidiEvents().start_har_recording()
-        finally:
-            webdriver_wrapper_instance.current_webdriver = previous
+        events = SeleniumBidiEvents()
+        with patch.object(webdriver_wrapper_instance, "current_webdriver", None), self.assertRaises(BidiEventsError):
+            events.route_mock("*/x", {})
+        with patch.object(webdriver_wrapper_instance, "current_webdriver", MagicMock(caps={})), \
+                self.assertRaises(BidiEventsError):
+            events.start_har_recording()
 
 
 class TestRouteMocks(_BidiCase):

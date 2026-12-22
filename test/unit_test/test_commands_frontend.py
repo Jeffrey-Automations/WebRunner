@@ -237,8 +237,9 @@ def test_rtl_layout_verify() -> None:
     bad = part_one.rtl_layout_verify_check(_rtl_payload("ltr", "12px"), ["nav li"])
     assert bad["passed"] is False
     assert len(bad["problems"]) == 2
+    payload = _rtl_payload("ltr")
     with pytest.raises(RtlLayoutVerifyError):
-        part_one.rtl_layout_verify_assert(_rtl_payload("ltr"))
+        part_one.rtl_layout_verify_assert(payload)
 
 
 # ---------- screen_reader_runner ----------------------------------------

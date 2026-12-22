@@ -53,9 +53,9 @@ class TestVariableStore(unittest.TestCase):
         self.assertEqual(self.store.get("made_inside"), 3)
 
     def test_scope_ends_when_the_block_raises(self):
-        with self.assertRaises(ValueError):
-            with self.store.scope({"item": 1}):
-                raise ValueError("boom")
+        failure = ValueError("boom")
+        with self.assertRaises(ValueError), self.store.scope({"item": 1}):
+            raise failure
         self.assertFalse(self.store.has("item"))
 
 

@@ -1,6 +1,6 @@
 """What a failed Selenium wrapper call does to its action: fail by default, or pass when turned off."""
 import unittest
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from selenium.common.exceptions import WebDriverException
 
@@ -46,11 +46,11 @@ class TestWrapperFailurePolicy(unittest.TestCase):
         element.get_attribute.return_value = "Sign out"
         element.text = "Sign out"
         element.tag_name = "button"
-        web_element_wrapper.current_web_element = element
-        record, failed = executor.collect_action_results([
-            ["WR_to_url", {"url": "https://nowhere.test/"}],
-            ["WR_element_assert", {"check_dict": {"tag_name": "a"}}],
-        ])
+        with patch.object(web_element_wrapper, "current_web_element", element):
+            record, failed = executor.collect_action_results([
+                ["WR_to_url", {"url": "https://nowhere.test/"}],
+                ["WR_element_assert", {"check_dict": {"tag_name": "a"}}],
+            ])
         self.assertEqual(len(failed), 2)
         self.assertIn("ERR_NAME_NOT_RESOLVED", record[failed[0]])
 

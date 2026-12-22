@@ -219,8 +219,9 @@ def test_cookie_chips_assert_no_errors():
         cookie_url=CHIPS_PAGE,
     )
     assert [item["severity"] for item in first_party] == ["warn"]
+    har = _chips_har("id=1")
     with pytest.raises(CookieChipsAuditError):
-        audit.cookie_chips_audit_assert_no_errors(CHIPS_PAGE, har=_chips_har("id=1"))
+        audit.cookie_chips_audit_assert_no_errors(CHIPS_PAGE, har=har)
     with pytest.raises(CookieChipsAuditError):
         audit.cookie_chips_audit_assert_no_errors(CHIPS_PAGE)
 
@@ -451,9 +452,10 @@ def test_mixed_content_audit_assert_clean():
     }
     with pytest.raises(MixedContentAuditError):
         audit.mixed_content_audit_assert_clean(passive, page_url=PAGE)
+    active = _mixed_har(("http://cdn.test/a.js", "script"))
     with pytest.raises(MixedContentAuditError):
         audit.mixed_content_audit_assert_clean(
-            _mixed_har(("http://cdn.test/a.js", "script")),
+            active,
             page_url=PAGE,
             allow_passive=True,
         )

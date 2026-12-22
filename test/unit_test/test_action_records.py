@@ -53,25 +53,19 @@ def test_a_retried_action_leaves_one_failure():
     assert _outcomes() == [("WR_fail", False)]
 
 
-def test_an_action_a_wrapper_recorded_is_not_recorded_again():
+def test_an_action_a_wrapper_recorded_is_not_recorded_again(monkeypatch):
     driver = MagicMock(title="Shop")
-    wrapper.current_webdriver, kept = driver, wrapper.current_webdriver
-    try:
-        executor.execute_action([["WR_get_title"], ["WR_assert_title", {"value": "Other"}]])
-    finally:
-        wrapper.current_webdriver = kept
+    monkeypatch.setattr(wrapper, "current_webdriver", driver)
+    executor.execute_action([["WR_get_title"], ["WR_assert_title", {"value": "Other"}]])
     assert _outcomes() == [("webdriver wrapper get_title", True), ("webdriver wrapper get_title", True),
                            ("WR_assert_title", False)]
 
 
-def test_a_getter_that_fails_is_recorded_once():
+def test_a_getter_that_fails_is_recorded_once(monkeypatch):
     driver = MagicMock()
     type(driver).title = PropertyMock(side_effect=RuntimeError("window closed"))
-    wrapper.current_webdriver, kept = driver, wrapper.current_webdriver
-    try:
-        executor.execute_action([["WR_get_title"]])
-    finally:
-        wrapper.current_webdriver = kept
+    monkeypatch.setattr(wrapper, "current_webdriver", driver)
+    executor.execute_action([["WR_get_title"]])
     assert _outcomes() == [("webdriver wrapper get_title", False)]
 
 
@@ -88,29 +82,22 @@ def test_recorded_arguments_are_masked():
 
 
 @pytest.mark.parametrize("target", ["frame", "window", "default_content", "parent_frame"])
-def test_switching_does_not_ask_for_an_alert(target):
+def test_switching_does_not_ask_for_an_alert(target, monkeypatch):
     driver = MagicMock()
     alert = PropertyMock(side_effect=AssertionError("read the alert"))
     type(driver.switch_to).alert = alert
-    wrapper.current_webdriver, kept = driver, wrapper.current_webdriver
-    try:
-        wrapper.switch(target, "main")
-    finally:
-        wrapper.current_webdriver = kept
+    monkeypatch.setattr(wrapper, "current_webdriver", driver)
+    wrapper.switch(target, "main")
     alert.assert_not_called()
     assert _outcomes() == [("webdriver wrapper switch", True)]
 
 
-def test_the_picture_of_a_failure_is_not_a_step_and_belongs_to_the_failure(tmp_path):
+def test_the_picture_of_a_failure_is_not_a_step_and_belongs_to_the_failure(tmp_path, monkeypatch):
     driver = MagicMock()
     driver.get_screenshot_as_png.return_value = b"png"
-    wrapper.current_webdriver, kept = driver, wrapper.current_webdriver
-    executor.set_failure_screenshot_dir(str(tmp_path))
-    try:
-        executor.execute_action([["WR_fail", {"message": "no"}]])
-    finally:
-        executor.set_failure_screenshot_dir(None)
-        wrapper.current_webdriver = kept
+    monkeypatch.setattr(wrapper, "current_webdriver", driver)
+    monkeypatch.setattr(executor, "failure_screenshot_dir", str(tmp_path))
+    executor.execute_action([["WR_fail", {"message": "no"}]])
     assert _outcomes() == [("WR_fail", False)]
     page = generate_interactive_html(screenshot_dir=str(tmp_path))
     failed_step = page[page.index("<details class='step-fail'"):]

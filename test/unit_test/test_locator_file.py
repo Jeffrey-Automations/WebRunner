@@ -91,10 +91,12 @@ class TestLocatorFile(_Workspace):
                  "novalue.json": {"a": {"by": "id"}}}
         for name, content in cases.items():
             with self.subTest(name=name):
+                path = self._write(name, content)
                 with self.assertRaises(LocatorFileError):
-                    read_locators(self._write(name, content))
+                    read_locators(path)
+        broken = self._write("broken.json", "{not json")
         with self.assertRaises(LocatorFileError):
-            read_locators(self._write("broken.json", "{not json"))
+            read_locators(broken)
         with self.assertRaises(LocatorFileError):
             read_locators(self.root / "missing.json")
 

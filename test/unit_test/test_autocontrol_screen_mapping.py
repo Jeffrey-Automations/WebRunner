@@ -50,8 +50,9 @@ class TestMapping(unittest.TestCase):
         for metrics in cases:
             with self.subTest(metrics=metrics), self.assertRaises(ScreenMappingError):
                 element_center_on_screen(metrics)
+        metrics = _metrics()
         with self.assertRaises(ScreenMappingError):
-            element_center_on_screen(_metrics(), scale=-1)
+            element_center_on_screen(metrics, scale=-1)
 
     def test_the_error_is_a_bridge_error(self):
         self.assertTrue(issubclass(ScreenMappingError, AutoControlBridgeError))
@@ -85,14 +86,14 @@ class TestClickElementNative(unittest.TestCase):
         self.assertEqual(self.ac_run.call_args.args[0][1]["mouse_keycode"], "mouse_right")
 
     def test_refusals(self):
-        web_element_wrapper.current_web_element = None
-        with self.assertRaisesRegex(AutoControlBridgeError, "selector"):
+        with patch.object(web_element_wrapper, "current_web_element", None), \
+                self.assertRaisesRegex(AutoControlBridgeError, "selector"):
             native.click_element_native()
         self.driver.execute_script.side_effect = lambda script, *args: "HeadlessChrome/140"
         with self.assertRaisesRegex(AutoControlBridgeError, "headless"):
             native.click_element_native("#submit")
-        webdriver_wrapper_instance.current_webdriver = None
-        with self.assertRaisesRegex(AutoControlBridgeError, "no Selenium driver"):
+        with patch.object(webdriver_wrapper_instance, "current_webdriver", None), \
+                self.assertRaisesRegex(AutoControlBridgeError, "no Selenium driver"):
             native.click_element_native("#submit")
         self.ac_run.assert_not_called()
 

@@ -1,6 +1,6 @@
 """Wrapper calls that fail must fail their action like every other wrapper call, and be recorded once."""
 import unittest
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from je_web_runner.element.web_element_wrapper import WebElementWrapper
 from je_web_runner.utils.test_record.test_record_class import test_record_instance
@@ -45,9 +45,9 @@ class TestOptionsWrappers(_RecordedCase):
         self.assertEqual(self.outcomes(), [True])
 
     def test_with_raising_switched_off_the_caller_gets_none(self):
-        wrapper_failure_policy.raise_errors = False
-        self.assertIsNone(set_webdriver_options_argument("chrome", ["--headless", 5]))
-        self.assertIsNone(set_webdriver_options_capability_wrapper("chrome", ["acceptInsecureCerts"]))
+        with patch.object(wrapper_failure_policy, "raise_errors", False):
+            self.assertIsNone(set_webdriver_options_argument("chrome", ["--headless", 5]))
+            self.assertIsNone(set_webdriver_options_capability_wrapper("chrome", ["acceptInsecureCerts"]))
 
     def test_valid_input_still_returns_the_options(self):
         options = set_webdriver_options_argument("chrome", ["--headless=new"])

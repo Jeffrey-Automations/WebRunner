@@ -70,8 +70,9 @@ def test_redirect_outside_origin_is_refused_before_cookie_lookup_or_connect(orig
     url, records = origin
     cookies = Mock(return_value=[])
     with ScopedBrowserProxy(BrowserOriginPolicy((url,))) as proxy:
+        transfer = download_response(proxy, url + "/outside", cookies, 2)
         with pytest.raises(AgentError, match="outside allowed origins"):
-            with download_response(proxy, url + "/outside", cookies, 2):
+            with transfer:
                 pytest.fail("unapproved redirect yielded a download")
         assert not proxy._sockets
     assert len(records) == 1
@@ -81,8 +82,9 @@ def test_redirect_outside_origin_is_refused_before_cookie_lookup_or_connect(orig
 def test_redirect_count_and_chunk_sizes_are_bounded(origin):
     url, records = origin
     with ScopedBrowserProxy(BrowserOriginPolicy((url,))) as proxy:
+        transfer = download_response(proxy, url + "/loop", lambda _url: [], 2)
         with pytest.raises(AgentError, match="redirect limit"):
-            with download_response(proxy, url + "/loop", lambda _url: [], 2):
+            with transfer:
                 pytest.fail("redirect loop yielded")
         assert len(records) == 6
         with download_response(proxy, url + "/file", lambda _url: [], 2) as response:
@@ -97,8 +99,9 @@ def test_download_size_limit_closes_owned_transport(origin, monkeypatch):
     url, _records = origin
     monkeypatch.setattr(_browser_download, "MAX_DOWNLOAD", 3)
     with ScopedBrowserProxy(BrowserOriginPolicy((url,))) as proxy:
+        transfer = download_response(proxy, url + "/file", lambda _url: [], 2)
         with pytest.raises(AgentError, match="sixteen megabytes"):
-            with download_response(proxy, url + "/file", lambda _url: [], 2) as response:
+            with transfer as response:
                 response.read()
         assert not proxy._sockets
 
@@ -116,8 +119,9 @@ def test_declared_content_length_truncation_is_not_successful_eof(origin):
 def test_invalid_cookie_headers_never_reach_origin(origin):
     url, records = origin
     with ScopedBrowserProxy(BrowserOriginPolicy((url,))) as proxy:
+        transfer = download_response(proxy, url + "/file", lambda _url: [{"name": "x", "value": "x\r\ninject"}], 2)
         with pytest.raises(AgentError, match="cookies are invalid"):
-            with download_response(proxy, url + "/file", lambda _url: [{"name": "x", "value": "x\r\ninject"}], 2):
+            with transfer:
                 pytest.fail("invalid cookie yielded")
     assert records == []
 
