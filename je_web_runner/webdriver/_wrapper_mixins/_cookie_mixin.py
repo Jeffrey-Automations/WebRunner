@@ -22,8 +22,9 @@ class _CookieMixin(_WrapperBase):
         """
         web_runner_logger.info("WebDriverWrapper get_cookies")
         try:
+            value = self.current_webdriver.get_cookies()
             record_action_to_list("webdriver wrapper get_cookies", None, None)
-            return self.current_webdriver.get_cookies()
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper get_cookies, failed: {error!r}")
             record_action_to_list("webdriver wrapper get_cookies", None, error)
@@ -41,8 +42,9 @@ class _CookieMixin(_WrapperBase):
         web_runner_logger.info(f"WebDriverWrapper get_cookie, name: {name}")
         param = locals()
         try:
+            value = self.current_webdriver.get_cookie(name)
             record_action_to_list("webdriver wrapper get_cookie", param, None)
-            return self.current_webdriver.get_cookie(name)
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper get_cookie, name: {name}, failed: {error!r}")
             record_action_to_list("webdriver wrapper get_cookie", param, error)

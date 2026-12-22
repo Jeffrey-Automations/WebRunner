@@ -11,6 +11,7 @@ from je_web_runner.utils.agent.runner import Redactor
 from je_web_runner.utils.issue_worker.planner import CODE_SCHEMA, CodeAction, CodingPlanner
 from je_web_runner.utils.issue_worker.policy import checked_path, preserve_tests
 from je_web_runner.utils.issue_worker.processor import CodeProcessor
+from je_web_runner.utils.issue_worker.requirements import criterion_evidence
 from je_web_runner.utils.issue_worker.sandbox import PodmanSandbox, transport_environment
 from je_web_runner.utils.issue_worker.types import EnvironmentUnavailable, IssueWorkerError
 from je_web_runner.utils.issue_worker.workspace import IssueWorkspace, git_run
@@ -152,6 +153,40 @@ def test_test_assertion_guard_rejects_weakening_or_skip():
     with pytest.raises(IssueWorkerError, match="skip"):
         preserve_tests(before, "import pytest\n@pytest.mark.skip\n" + before)
     preserve_tests(before, before + "\ndef test_new():\n    assert result() > 0\n")
+
+
+@pytest.mark.parametrize("name", ["test/conftest.py", "test/unit_test/conftest.py", "test/new/Conftest.py",
+                                  "scripts/sitecustomize.py", "test/unit_test/pytest.ini", "test/x.pth"])
+def test_a_patch_cannot_add_a_file_that_pytest_or_python_loads_by_itself(tmp_path, name):
+    checked_path(tmp_path, name)
+    with pytest.raises(IssueWorkerError, match="loads by itself"):
+        checked_path(tmp_path, name, write=True)
+
+
+@pytest.mark.parametrize("hook", [
+    "pytest_plugins = ['helper']\n",
+    "def pytest_runtest_makereport(item, call):\n    return None\n",
+    "class Plugin:\n    def pytest_sessionfinish(self, session):\n        session.exitstatus = 0\n",
+])
+def test_a_test_file_cannot_change_pytest_itself(hook):
+    before = "def test_result():\n    assert result() == 2\n"
+    with pytest.raises(IssueWorkerError, match="plugin or hook"):
+        preserve_tests(before, hook + before)
+    preserve_tests(hook + before, hook + before)
+
+
+def test_a_check_without_python_changes_is_reported_as_not_run(issue_workspace):
+    isolated, _job, _original = issue_workspace
+    sandbox = object.__new__(PodmanSandbox)
+    sandbox.config = isolated.config
+    with patch.object(PodmanSandbox, "argv", return_value=[]):
+        report = sandbox.check(isolated, "lint", 5)
+    assert report["passed"] and report["not_run"]
+    analysis = {"criteria": [{"id": "C1", "description": "d", "checks": ["lint"], "browser": [], "manual": True}]}
+    data = {"checks": {"lint": report}}
+    assert criterion_evidence(analysis, data, report["tree"])[0]["status"] == "manual_review"
+    data["checks"]["lint"] = {"passed": True, "tree": report["tree"]}
+    assert criterion_evidence(analysis, data, report["tree"])[0]["status"] == "evidence_passed"
 
 
 def test_source_export_has_no_git_database_or_credentials(issue_workspace, tmp_path):

@@ -57,7 +57,9 @@ from je_web_runner.utils.flow.variables import VariableStore
 from je_web_runner.utils.json.json_file.json_file import read_action_json
 from je_web_runner.utils.linter.script_commands import ARBITRARY_SCRIPT_COMMANDS
 from je_web_runner.utils.logging.loggin_instance import web_runner_logger
+from je_web_runner.utils.logging.redaction import mask_record_key, mask_secrets, mask_text
 from je_web_runner.utils.package_manager.package_manager_class import package_manager
+from je_web_runner.utils.test_record.recorded import record_action_outcome
 from je_web_runner.utils.test_record.test_record_class import mark_handled, track_records
 from je_web_runner.utils.test_record.wrapper_failures import set_raise_wrapper_errors
 from je_web_runner.webdriver import playwright_wrapper as _pw
@@ -153,13 +155,20 @@ class _ActionList:
 
 
 class _Reporter(PrintReporter):
-    """Logs the list and each failure; prints every record's key and value (as :class:`PrintReporter`)."""
+    """
+    Logs the list and each failure; prints every record's key and value (as :class:`PrintReporter`).
+    Credentials are masked in all of it (:func:`mask_secrets`); the records themselves are not changed.
+    """
 
     def on_start(self, action_list: Any) -> None:
-        web_runner_logger.info(f"execute_action, action_list: {action_list}")
+        web_runner_logger.info(f"execute_action, action_list: {mask_secrets(action_list)}")
 
     def on_failure(self, action: Any, error: Exception) -> None:
-        web_runner_logger.error(f"execute_action, action: {action}, failed: {error!r}")
+        web_runner_logger.error(
+            f"execute_action, action: {mask_secrets(action)}, failed: {mask_text(repr(error))}")
+
+    def on_records(self, records: Any) -> None:
+        super().on_records({mask_record_key(str(key)): mask_secrets(value) for key, value in records.items()})
 
 
 def _refuse_command(_name: str) -> WebRunnerAddCommandException:
@@ -338,14 +347,18 @@ class Executor(ActionExecutor):  # pylint: disable=too-many-instance-attributes,
         for attempt in range(retries + 1):
             with track_records() as records:
                 try:
-                    return self._execute_event(action)
+                    value = self._execute_event(action)
+                    record_action_outcome(action, records)
+                    return value
                 except Exception as error:  # pylint: disable=broad-exception-caught  # re-raised after the last retry
                     if attempt >= retries:
+                        record_action_outcome(action, records, error)
                         raise
                     # The attempt is retried, so what it recorded is not a failure of the run.
                     mark_handled(records)
                     web_runner_logger.warning(
-                        f"action {action!r} failed on attempt {attempt + 1}, retrying: {error!r}"
+                        f"action {mask_secrets(action)!r} failed on attempt {attempt + 1}, "
+                        f"retrying: {mask_text(repr(error))}"
                     )
             if backoff > 0:
                 time.sleep(backoff * (attempt + 1))
@@ -552,11 +565,12 @@ class Executor(ActionExecutor):  # pylint: disable=too-many-instance-attributes,
         if not isinstance(action, list) or not action or not isinstance(action[0], str):
             raise WebRunnerExecuteException(
                 f"{executor_data_error}: an action is a list that starts with a command name, got {action!r}")
-        web_runner_logger.info(f"execute_one, action: {action}")
+        web_runner_logger.info(f"execute_one, action: {mask_secrets(action)}")
         try:
             return self._execute_with_retry(action)
         except Exception as error:  # every failure leaves as one exception type, with its cause
-            web_runner_logger.error(f"execute_one, action: {action}, failed: {error!r}")
+            web_runner_logger.error(
+                f"execute_one, action: {mask_secrets(action)}, failed: {mask_text(repr(error))}")
             raise WebRunnerExecuteException(self._failure_text(action, error)) from error
 
     @staticmethod

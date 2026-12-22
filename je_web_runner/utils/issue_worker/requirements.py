@@ -140,10 +140,13 @@ def criterion_evidence(analysis: dict[str, Any], data: dict[str, Any], tree: str
             for name in names:
                 report = data.get(field, {}).get(name, {})
                 evidence.append({"kind": kind, "name": name, "tree": report.get("tree"),
-                                 "passed": report.get("tree") == tree and report.get("passed") is True})
-        status = "evidence_passed" if evidence and all(item["passed"] for item in evidence) else "manual_review"
-        if evidence and not all(item["passed"] for item in evidence):
+                                 "passed": report.get("tree") == tree and report.get("passed") is True,
+                                 "not_run": report.get("not_run") is True})
+        status = "manual_review"
+        if any(not item["passed"] for item in evidence):
             status = "failed"
+        elif any(not item["not_run"] for item in evidence):  # a check that had nothing to check proves nothing
+            status = "evidence_passed"
         result.append({"id": criterion["id"], "description": criterion["description"], "evidence": evidence,
                        "status": status, "manual": criterion["manual"], "business_verified": False})
     return result

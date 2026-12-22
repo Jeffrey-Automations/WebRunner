@@ -66,6 +66,8 @@ HTTP 請求
 可用的指令有 ``WR_http_get``、``WR_http_post``、``WR_http_put``、``WR_http_patch`` 與 ``WR_http_delete``。斷言檢查最後一次回應。去掉 ``WR_`` 的同名函式可從
 ``je_web_runner`` 匯入。
 
+其他具名引數會交給 ``requests``，例如以 ``verify`` 指定自己的 CA 憑證檔路徑。``verify`` 不能用來關閉憑證檢查，``false`` 會被拒絕。
+
 OAuth2 權杖
 -----------
 

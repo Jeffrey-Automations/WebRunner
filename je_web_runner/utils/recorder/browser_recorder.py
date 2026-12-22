@@ -55,6 +55,7 @@ from typing import Any, Callable, Iterable, Mapping, Optional
 from je_web_runner.utils.exception.exceptions import WebRunnerException
 from je_web_runner.utils.json.json_file.json_file import write_action_json
 from je_web_runner.utils.logging.loggin_instance import web_runner_logger
+from je_web_runner.utils.logging.redaction import MASKED_VALUE, SENSITIVE_WORDS, mask_url
 
 
 class RecorderError(WebRunnerException):
@@ -253,15 +254,11 @@ _DRAIN_JS = (
 
 _RESET_JS = "window.__wr_recorder_installed = false; window.__wr_events = [];"
 
-MASKED_VALUE = "***MASKED***"
 BACKEND_SELENIUM = "selenium"
 BACKEND_PLAYWRIGHT = "playwright"
 
-_SENSITIVE_WORDS = r"passw(?:or)?d|card[-_]?number|cvv|cvc|ssn|secret|token|api[-_]?key|otp|passcode"
-_SENSITIVE_NAME_RE = re.compile(f"({_SENSITIVE_WORDS})", re.IGNORECASE)
+_SENSITIVE_NAME_RE = re.compile(SENSITIVE_WORDS, re.IGNORECASE)
 _LONG_DIGIT_RE = re.compile(r"^\d{13,19}$")
-_URL_SECRET_RE = re.compile(f"([?&#;][^=&#;]*(?:{_SENSITIVE_WORDS})[^=&#;]*=)[^&#;]*", re.IGNORECASE)
-_URL_USERINFO_RE = re.compile(r"(//[^/@:?#]*:)[^/@?#]*@")
 _VALUE_EVENT_TYPES = frozenset({"input", "select"})
 
 # The named keys the script records, with the name ``WR_press_keys`` knows each by
@@ -344,16 +341,6 @@ def emitted_commands(backend: str = BACKEND_SELENIUM) -> frozenset[str]:
     :raises RecorderError: for a backend other than ``"selenium"`` / ``"playwright"``.
     """
     return frozenset(_backend(backend).commands.values())
-
-
-def mask_url(url: str) -> str:
-    """
-    遮罩 URL 中的密碼與敏感參數值
-    Mask the password of ``user:password@host`` and the value of every query or
-    fragment parameter whose name looks sensitive (``token``, ``api_key`` …).
-    """
-    without_password = _URL_USERINFO_RE.sub(rf"\g<1>{MASKED_VALUE}@", url)
-    return _URL_SECRET_RE.sub(rf"\g<1>{MASKED_VALUE}", without_password)
 
 
 def _looks_sensitive(selector: str, value: str) -> bool:

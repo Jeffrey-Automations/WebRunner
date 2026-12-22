@@ -1,7 +1,7 @@
 # WebRunner Architecture
 
 > Short overview for people and agents.
-> Last verified: 2026-11-16 on dev (action-file language, project configuration, CLI flags, language server).
+> Last verified: 2026-12-22 on dev (gates, records and masking, local servers).
 
 ## 1. Purpose
 
@@ -207,10 +207,11 @@ process share one driver (`--parallel-mode process` exists for isolation).
 - `WR_add_package_to_executor` / `WR_add_package_to_callback_executor` pass the package gate in
   `utils/package_manager/package_manager_class.py` before importing: `executor.allow_packages(...)` and
   `executor.set_allow_arbitrary_packages(...)` are Python-only, never `WR_*` commands, so an action file cannot open
-  its own gate. Unconfigured, any package loads with a `DeprecationWarning` (progress #22 flips the default).
+  its own gate. Unconfigured, no package loads: the call raises before the import.
 - MCP calls run inside `executor.restricted(...)`, which refuses the package-loading commands and
   `WR_set_allow_arbitrary_script` in nested action lists too, and the adapter commands that contact a host an
-  argument names or start a local process (`_adapter_commands.NETWORK_COMMANDS`, `PROCESS_COMMANDS`)
+  argument names or start a local process (`_adapter_commands.NETWORK_COMMANDS`, `PROCESS_COMMANDS`), and
+  `WR_lighthouse_run`
   (`mcp_server/_policy.py`;
   `WEBRUNNER_MCP_ALLOW_UNSAFE_COMMANDS=1` lifts it, `WEBRUNNER_MCP_ROOT` fences the file tools).
 - `${name}` placeholders are expanded in the arguments only, after the gates looked at the command name, so a

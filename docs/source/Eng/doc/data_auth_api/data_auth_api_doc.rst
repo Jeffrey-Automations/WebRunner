@@ -68,6 +68,9 @@ HTTP requests
 There are ``WR_http_get``, ``WR_http_post``, ``WR_http_put``, ``WR_http_patch`` and ``WR_http_delete``. The assertions
 check the last response. The same functions, without ``WR_``, can be imported from ``je_web_runner``.
 
+Other keyword arguments go to ``requests``, for example ``verify`` with the path of your own CA bundle. ``verify`` cannot
+turn certificate checks off: ``false`` is refused.
+
 OAuth2 tokens
 -------------
 

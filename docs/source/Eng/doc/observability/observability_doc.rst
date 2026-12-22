@@ -92,7 +92,9 @@ modules write:
 A field you leave out gives an empty page that says which field to set. The same data is available as JSON below
 ``/api/``, for example ``/api/runs``.
 
-Both dashboards listen on ``127.0.0.1`` and have no login. Do not expose them to a network you do not trust.
+Both dashboards listen on ``127.0.0.1`` and have no login. Do not expose them to a network you do not trust. They answer
+requests for an IP address, ``localhost``, the name of the computer and the host they were started with; a request for any
+other name gets status 403.
 
 OpenTelemetry
 -------------

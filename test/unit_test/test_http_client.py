@@ -14,6 +14,7 @@ from je_web_runner.utils.api.http_client import (
     reset_state,
 )
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.executor.action_executor import executor
 
 
 def _fake_response(status=200, json_body=None, text="ok"):
@@ -105,6 +106,36 @@ class TestAssertions(unittest.TestCase):
         snapshot = get_last_response()
         self.assertIsNotNone(snapshot)
         self.assertEqual(snapshot["json"], {"a": 1})
+
+
+class TestCertificateChecks(unittest.TestCase):
+    """An action file may name a CA bundle; it cannot turn certificate checks off."""
+
+    def setUp(self):
+        reset_state()
+
+    def _send(self, verify):
+        with patch("je_web_runner.utils.api.http_client.requests.request",
+                   return_value=_fake_response()) as request_mock:
+            http_request("GET", "https://api.example/users", verify=verify)
+        return request_mock.call_args.kwargs["verify"]
+
+    def test_values_that_turn_checks_off_are_refused(self):
+        for value in (False, 0, "", " ", [], {}):
+            with self.subTest(value=value):
+                with self.assertRaises(WebRunnerException):
+                    self._send(value)
+
+    def test_a_ca_bundle_and_the_default_are_passed_on(self):
+        for value in (True, None, "certs/ca.pem"):
+            with self.subTest(value=value):
+                self.assertEqual(self._send(value), value)
+
+    def test_the_command_refuses_it_too(self):
+        with patch("je_web_runner.utils.api.http_client.requests.request") as request_mock:
+            with self.assertRaises(WebRunnerException):
+                executor.event_dict["WR_http_get"](url="https://api.example/users", verify=False)
+        request_mock.assert_not_called()
 
 
 if __name__ == "__main__":

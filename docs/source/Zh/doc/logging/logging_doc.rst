@@ -26,6 +26,8 @@ WebRunner 將警告與錯誤寫入 ``~/.je_web_runner/logs/WEBRunner.log``。
 * 多個行程可以寫入同一個檔案。
 * 行程開啟大於 10 MB 的檔案時，舊檔會改名為 ``WEBRunner.log.1``。
 * 無法開啟檔案時，WebRunner 警告一次，之後不寫檔案並繼續執行。
+* 寫入日誌的動作，其中的密碼、權杖、Cookie 與 ``Authorization`` 標頭會換成 ``***MASKED***``，執行時印出的內容也一樣。``execute_action``
+  回傳的結果不會改變。使用 ``${ENV.NAME}`` 可以讓祕密也不出現在動作檔中。
 
 寫入自己的訊息
 --------------

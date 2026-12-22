@@ -261,8 +261,8 @@ in `webrunner --help`.
 | `allure` | `BASE_allure/` |
 | `interactive` | `BASE_interactive.html`: a step timeline with screenshots, assertion diffs, network waterfall and accessibility findings |
 
-The reports list the calls that drove the browser. A failed `WR_assert_var`, HTTP or database check still makes the
-run exit with status 1, but does not appear in them.
+The reports list every step: the calls that drove the browser, and each command that made none, such as `WR_assert_var`
+or an HTTP check.
 
 `--merge-reports OUT BASE...` joins the reports of several shards. For each failed action, `--failure-bundle DIR`
 writes a zip with the action, the error, a screenshot and the page's HTML.

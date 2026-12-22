@@ -143,7 +143,7 @@ these commands, also inside nested lists and files:
 * loading packages
 * opening the script gate again
 * controlling the desktop (``WR_ac_*``, except ``WR_ac_available`` and ``WR_ac_list_commands``)
-* library commands that contact a host named in an argument, or start a local process
+* library commands that contact a host named in an argument, or start a local process, and ``WR_lighthouse_run``
 
 Ordinary browser commands are allowed, JavaScript included. Connect the server only to clients you trust, and do not use it
 with a browser profile that is signed in to anything important.

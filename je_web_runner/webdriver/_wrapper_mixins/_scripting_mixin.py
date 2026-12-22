@@ -34,8 +34,9 @@ class _ScriptingMixin(_WrapperBase):  # pylint: disable=too-many-public-methods 
         web_runner_logger.info(f"WebDriverWrapper execute, driver_command: {driver_command}, params: {params}")
         param = locals()
         try:
+            value = self.current_webdriver.execute(driver_command, params)
             record_action_to_list("webdriver wrapper execute", param, None)
-            return self.current_webdriver.execute(driver_command, params)
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebDriverWrapper execute, driver_command: {driver_command}, params: {params}, failed: {error!r}"

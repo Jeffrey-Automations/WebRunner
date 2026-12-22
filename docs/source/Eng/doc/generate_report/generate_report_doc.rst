@@ -65,9 +65,8 @@ A report function raises when there are no records, usually because recording wa
 
 .. note::
 
-   The reports list calls to the browser. A failed command that does not go through the browser wrappers, such as
-   ``WR_assert_var`` or an HTTP assertion, is missing from them. It still makes the exit status 1. See
-   :doc:`../test_record/test_record_doc`.
+   The reports list calls to the browser, and each command of an action file that made none, such as ``WR_assert_var``
+   or an HTTP assertion. See :doc:`../test_record/test_record_doc`.
 
 All formats at once
 -------------------

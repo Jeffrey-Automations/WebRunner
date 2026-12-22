@@ -90,7 +90,8 @@ Performance
    * - Function
      - Use
    * - ``lighthouse.lighthouse_runner.run_lighthouse(url)``, ``assert_scores(result, thresholds)``
-     - Scores from the ``lighthouse`` program, which must be installed
+     - Scores from the ``lighthouse`` program, which must be installed (``npm install -g lighthouse``). Only that program
+       is started; options that load other code are refused
    * - ``perf_metrics.budgets.load_budgets(source)``, ``evaluate_metrics``, ``assert_within_budget``
      - Budgets for each route
    * - ``WR_throttle``, ``WR_pw_throttle``

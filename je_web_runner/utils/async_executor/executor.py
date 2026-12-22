@@ -29,6 +29,7 @@ from je_web_runner.utils.exception.exceptions import WebRunnerExecuteException, 
 from je_web_runner.utils.executor.action_executor import Executor, unique_record_key
 from je_web_runner.utils.executor.action_executor import executor as sync_executor
 from je_web_runner.utils.logging.loggin_instance import web_runner_logger
+from je_web_runner.utils.logging.redaction import mask_secrets, mask_text
 from je_web_runner.utils.test_record.test_record_class import record_action_to_list
 
 
@@ -113,7 +114,8 @@ class AsyncExecutor:
                     with self.sync.fail_fast.step():
                         record[key] = await self._run_action(action, state, context_options)
                 except Exception as error:  # pylint: disable=broad-exception-caught  # each failure is recorded
-                    web_runner_logger.error(f"async execute_action, action: {action}, failed: {error!r}")
+                    web_runner_logger.error(
+                        f"async execute_action, action: {mask_secrets(action)}, failed: {mask_text(repr(error))}")
                     record[key] = str(error) if isinstance(error, _RecordedFailure) else describe_error(error)
                     failed.append(key)
         finally:

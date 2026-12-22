@@ -238,7 +238,7 @@ base = "${ENV.BASE_URL}"
 | `allure` | `BASE_allure/` |
 | `interactive` | `BASE_interactive.html`：步驟時間軸，含截圖、斷言差異、網路瀑布圖與無障礙問題 |
 
-報告列出的是操作瀏覽器的呼叫。`WR_assert_var`、HTTP 或資料庫檢查失敗時，結束代碼仍然是 1，但不會出現在報告中。
+報告列出每一個步驟：操作瀏覽器的呼叫，以及沒有操作瀏覽器的指令，例如 `WR_assert_var` 或 HTTP 檢查。
 
 `--merge-reports OUT BASE...` 合併多個分片的報告。`--failure-bundle DIR` 會為每個失敗的動作寫出 zip，內含動作、錯誤、截圖與頁面的 HTML。
 

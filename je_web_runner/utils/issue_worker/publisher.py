@@ -223,7 +223,8 @@ class GitHubPublisher:
 
     def _body(self, job: dict[str, Any]) -> str:
         data = job["data"]
-        checks = "\n".join(f"- {name}: passed ({item['tree']})" for name, item in data["checks"].items())
+        checks = "\n".join(f"- {name}: {'not run' if item.get('not_run') else 'passed'} ({item['tree']})"
+                           for name, item in data["checks"].items())
         evidence = "\n\n".join(
             f"{name} output:\n```text\n" + str(item.get("output", ""))[-3000:].replace("```", "'''") + "\n```"
             for name, item in data["checks"].items()

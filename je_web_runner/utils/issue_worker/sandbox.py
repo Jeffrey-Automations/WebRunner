@@ -96,7 +96,8 @@ class PodmanSandbox:
             container = "webrunner-issue-" + secrets.token_hex(12)
             argv = self.argv(workspace, name, source, container)
             if not argv:
-                return {"name": name, "passed": True, "tree": tree, "output": "No changed Python files."}
+                return {"name": name, "passed": True, "not_run": True, "tree": tree,
+                        "output": "Not run: the patch changes no Python file."}
             try:
                 result = self._execute(argv, container, Path(temporary) / "output.log", timeout)
             except (OSError, subprocess.SubprocessError) as error:

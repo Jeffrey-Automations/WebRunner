@@ -87,7 +87,7 @@ WebRunner 不包含 axe-core，請自行下載 ``axe.min.js``。對應的指令�
    * - 函式
      - 用途
    * - ``lighthouse.lighthouse_runner.run_lighthouse(url)``、``assert_scores(result, thresholds)``
-     - 取得 ``lighthouse`` 程式的分數，該程式必須已安裝
+     - 取得 ``lighthouse`` 程式的分數，該程式必須已安裝（``npm install -g lighthouse``）。只會啟動這個程式，也會拒絕載入其他程式碼的選項
    * - ``perf_metrics.budgets.load_budgets(source)``、``evaluate_metrics``、``assert_within_budget``
      - 為每個路由設定預算
    * - ``WR_throttle``、``WR_pw_throttle``

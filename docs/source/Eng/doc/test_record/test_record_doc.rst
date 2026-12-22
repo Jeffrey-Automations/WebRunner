@@ -1,7 +1,7 @@
 Test record
 ===========
 
-The test record is the list of browser calls a run made. Every report is built from it.
+The test record is the list of steps a run made. Every report is built from it.
 
 Recording is off by default. ``--report`` on the command line turns it on. Otherwise turn it on before the actions
 you want in the report:
@@ -29,10 +29,15 @@ What is recorded
 Every call of the Selenium and Playwright wrappers is recorded, whether it comes from an action file or from Python, and
 so is every command of an async run.
 
-A command that does not go through a wrapper leaves no record: ``WR_assert_var``, ``WR_fail``, the HTTP and database
-commands, most library audits, and a command name that does not exist. When one of them fails, the failure is in the
-output, in the result of ``execute_action`` and in the exit status, but **not in the reports**. ``WR_assert_title`` is
-recorded only as the call that read the title. In CI, go by the exit status and not by the report alone.
+A command of an action file that makes no such call is recorded under its own name: ``WR_assert_var``, ``WR_fail``, the
+HTTP and database commands, the library audits, and a command name that does not exist. ``WR_assert_title`` is recorded
+as the call that read the title and, when the title is wrong, as a failed ``WR_assert_title`` too. Commands that switch
+recording or write a report are not steps and are left out.
+
+Skipped actions are not recorded. A failure that ``WR_try`` or a retry handled counts as passed.
+
+In a command recorded under its own name, the value of an argument that holds a credential is masked. The arguments of a
+wrapper call are recorded as they were passed, so do not publish a report of a run that typed a password.
 
 What a record contains
 ----------------------

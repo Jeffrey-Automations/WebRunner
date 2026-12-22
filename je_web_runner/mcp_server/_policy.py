@@ -39,6 +39,8 @@ UNSAFE_COMMANDS = frozenset({
     "WR_ac_assert_image_on_screen",
     "WR_ac_click_element_native",
     "WR_ac_basic_auth",
+    # Starts Lighthouse and Chrome with options from the arguments, and writes a file where they say.
+    "WR_lighthouse_run",
     # Adapter commands that contact a host an argument names, or start a local process: a model must
     # not turn the server into a probe of other machines.
     *NETWORK_COMMANDS,

@@ -238,7 +238,7 @@ base = "${ENV.BASE_URL}"
 | `allure` | `BASE_allure/` |
 | `interactive` | `BASE_interactive.html`：步骤时间轴，含截图、断言差异、网络瀑布图与无障碍问题 |
 
-报告列出的是操作浏览器的调用。`WR_assert_var`、HTTP 或数据库检查失败时，结束代码仍然是 1，但不会出现在报告中。
+报告列出每一个步骤：操作浏览器的调用，以及没有操作浏览器的命令，例如 `WR_assert_var` 或 HTTP 检查。
 
 `--merge-reports OUT BASE...` 合并多个分片的报告。`--failure-bundle DIR` 会为每个失败的动作写出 zip，内含动作、错误、截图与页面的 HTML。
 

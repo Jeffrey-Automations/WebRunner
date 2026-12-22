@@ -178,6 +178,12 @@ def test_unlisted_environment_value_is_not_read(monkeypatch):
         redactor.resolve(AgentAction("fill", "#x", "${ENV.DEMO_AGENT_PASSWORD}"), [])
 
 
+def test_unregistered_credentials_in_text_are_hidden():
+    text = "GET https://bob:pw-1@x.test/?client_secret=pw-2&token=pw-3 Bearer pw-4"
+    cleaned = Redactor().clean({"output": text})
+    assert "pw-" not in cleaned["output"]
+
+
 def test_concurrent_agent_requests_are_rejected():
     with agent_session():
         with pytest.raises(AgentError, match="another agent"):
