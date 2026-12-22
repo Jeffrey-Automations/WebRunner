@@ -63,6 +63,8 @@ jobs:
       # release lookups; share the workflow token to use the authenticated
       # 5000/h quota instead of the 60/h per-IP limit.
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # progress.md #43: a full trace may hide the lost window, so only half of the jobs take one.
+      FIREFOX_TRACE: ${{ contains(fromJSON('["3.11", "3.12"]'), matrix.python-version) && '1' || '' }}
 
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
