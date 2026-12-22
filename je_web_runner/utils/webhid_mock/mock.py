@@ -45,11 +45,12 @@ INSTALL_SCRIPT = r"""
     outgoing.push({reportId: id, data: Array.from(new Uint8Array(bytes))});
   };
   const fakeDevices = devices.map((d) => new FakeDevice(d));
-  navigator.hid = {
+  // ``navigator.hid`` is a getter without a setter on a secure page: an assignment is ignored there.
+  Object.defineProperty(navigator, 'hid', {configurable: true, value: {
     requestDevice: async () => fakeDevices,
     getDevices: async () => fakeDevices,
     addEventListener: () => {},
-  };
+  }});
   window.__wr_hid__ = {
     pushReport: function (deviceIndex, reportId, bytes) {
       const dev = fakeDevices[deviceIndex];

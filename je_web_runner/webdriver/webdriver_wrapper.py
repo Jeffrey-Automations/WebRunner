@@ -21,10 +21,10 @@ from pathlib import Path
 from selenium import webdriver
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.chrome.options import Options as ChromeOptions
+from selenium.webdriver.common.options import ArgOptions
 from selenium.webdriver.edge.options import Options as EdgeOptions
 from selenium.webdriver.firefox.options import Options as FirefoxOptions
 from selenium.webdriver.ie.options import Options as IEOptions
-from selenium.webdriver.ie.options import Options  # pylint: disable=reimported  # the name annotations use
 from selenium.webdriver.remote.webdriver import WebDriver
 from selenium.webdriver.remote.webelement import WebElement
 from selenium.webdriver.safari.options import Options as SafariOptions
@@ -312,14 +312,14 @@ class WebDriverWrapper(
             settle_wrapper_failure(error)
             raise WebRunnerException(f"set_driver failed: {error!r}") from error
 
-    def set_webdriver_options_capability(self, key_and_vale_dict: dict) -> Options | None:
+    def set_webdriver_options_capability(self, key_and_vale_dict: dict) -> ArgOptions | None:
         """
         設定 WebDriver 的 capabilities
         Set WebDriver capabilities
 
         :param key_and_vale_dict: 要設定的 capabilities (dict)
                                   capabilities to set
-        :return: 當前 WebDriver / current webdriver
+        :return: 對應的 Options 物件 / corresponding Options object
         """
         web_runner_logger.info(
             f"WebDriverWrapper set_webdriver_options_capability, "

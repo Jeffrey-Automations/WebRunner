@@ -32,47 +32,55 @@ _HARVEST_TEMPLATE = """
   if (!('indexedDB' in window)) {
     return {schema_version: 1, name: dbName, exists: false, stores: {}};
   }
-  return await new Promise(function(resolve, reject) {
-    const req = indexedDB.open(dbName);
-    req.onerror = function() { reject(new Error('open failed: ' + req.error)); };
-    req.onsuccess = async function() {
-      const db = req.result;
-      const out = {
-        schema_version: 1, name: db.name, exists: true,
-        version: db.version,
-        stores: {}
-      };
-      const tx = db.transaction(Array.from(db.objectStoreNames), 'readonly');
-      for (const sname of db.objectStoreNames) {
-        const store = tx.objectStore(sname);
-        const records = await new Promise(function(r2) {
-          const all = store.getAll();
-          all.onsuccess = function() { r2(all.result); };
-          all.onerror = function() { r2([]); };
-        });
-        const keys = await new Promise(function(r3) {
-          const all = store.getAllKeys();
-          all.onsuccess = function() { r3(all.result); };
-          all.onerror = function() { r3([]); };
-        });
-        out.stores[sname] = {
-          key_path: store.keyPath,
-          auto_increment: store.autoIncrement,
-          index_names: Array.from(store.indexNames),
-          records: records,
-          keys: keys
-        };
-      }
-      db.close();
-      resolve(out);
+  const settled = function(request) {
+    return new Promise(function(resolve, reject) {
+      request.onsuccess = function() { resolve(request.result); };
+      request.onerror = function() { reject(request.error); };
+    });
+  };
+  // Opening a database that does not exist would create it, at version 1: undo that upgrade.
+  let missing = false;
+  const opening = indexedDB.open(dbName);
+  opening.onupgradeneeded = function() { missing = true; opening.transaction.abort(); };
+  let db;
+  try {
+    db = await settled(opening);
+  } catch (error) {
+    if (missing) return {schema_version: 1, name: dbName, exists: false, stores: {}};
+    throw new Error('open failed: ' + error);
+  }
+  try {
+    const out = {
+      schema_version: 1, name: db.name, exists: true,
+      version: db.version,
+      stores: {}
     };
-  });
+    const names = Array.from(db.objectStoreNames);
+    if (!names.length) return out;  // a transaction needs at least one store
+    const tx = db.transaction(names, 'readonly');
+    for (const sname of names) {
+      const store = tx.objectStore(sname);
+      out.stores[sname] = {
+        key_path: store.keyPath,
+        auto_increment: store.autoIncrement,
+        index_names: Array.from(store.indexNames),
+        records: await settled(store.getAll()),
+        keys: await settled(store.getAllKeys())
+      };
+    }
+    return out;
+  } finally {
+    db.close();
+  }
 })()
 """.strip()
 
 
 def build_harvest_script(db_name: str) -> str:
     """Return JS that resolves with the snapshot JSON for ``db_name``.
+
+    A database that does not exist gives ``exists: false`` and is not created. The promise rejects when the
+    browser cannot open the database or read a store.
 
     The script is an expression whose value is a promise (``page.evaluate``, or CDP ``Runtime.evaluate``
     with ``awaitPromise``). As a Selenium ``execute_script`` body it returns nothing: run it there as

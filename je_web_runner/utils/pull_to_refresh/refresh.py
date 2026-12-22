@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import float_field
 
 
 class PullToRefreshError(WebRunnerException):
@@ -30,7 +31,8 @@ class PullToRefreshError(WebRunnerException):
 # returns the value. It is stored on ``arguments`` first, and the text starts with that statement, so the
 # script gives the same value when a caller writes ``"return "`` in front of it.
 HARVEST_SCRIPT = r"""arguments.harvested = (function (scrollerSelector) {
-  const el = document.querySelector(scrollerSelector) || document.scrollingElement;
+  // An empty selector is a syntax error for querySelector; it means the page itself, like a missing one.
+  const el = (scrollerSelector && document.querySelector(scrollerSelector)) || document.scrollingElement;
   const cs = getComputedStyle(el);
   return {
     overscroll_y: cs.overscrollBehaviorY || cs.overscrollBehavior,
@@ -66,7 +68,7 @@ def parse_snapshot(payload: Any) -> PullToRefreshSnapshot:
         ) from exc
     return PullToRefreshSnapshot(
         overscroll_y=str(payload.get("overscroll_y") or "auto"),
-        scroller_height=float(payload.get("scroller_height") or 0),
+        scroller_height=float_field(payload, "scroller_height", PullToRefreshError),
         pull_threshold_px=threshold,
     )
 

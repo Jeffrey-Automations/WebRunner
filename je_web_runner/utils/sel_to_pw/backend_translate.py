@@ -51,6 +51,7 @@ from typing import Any, Callable, Mapping
 
 from je_web_runner.utils.flow.structure import (
     ACTION_ARGUMENTS,
+    ACTION_LIST_KEY,
     BLOCK_ARGUMENTS,
     CONDITION_ARGUMENTS,
     keyword_arguments,
@@ -61,7 +62,6 @@ from je_web_runner.utils.sel_to_pw.backend_rules import Action, Builder, Convers
 from je_web_runner.utils.sel_to_pw.translator import SelToPwError
 
 _VARIADIC = (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD)
-_ACTIONS_KEY = "webdriver_wrapper"
 _HOOKS = ("setup", "teardown")
 _EMPTY = inspect.Parameter.empty
 
@@ -474,8 +474,8 @@ def translate_for_backend(actions: list[Any] | dict[str, Any], backend: str = PL
 
 def _translate_document(translator: _Translator, document: dict[str, Any]) -> dict[str, Any]:
     result = copy.deepcopy(document)
-    if isinstance(result.get(_ACTIONS_KEY), list):
-        result[_ACTIONS_KEY] = translator.actions(result[_ACTIONS_KEY], "action")
+    if isinstance(result.get(ACTION_LIST_KEY), list):
+        result[ACTION_LIST_KEY] = translator.actions(result[ACTION_LIST_KEY], "action")
     meta = result.get("meta")
     if isinstance(meta, dict):
         for hook in _HOOKS:

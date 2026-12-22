@@ -23,6 +23,7 @@ from enum import Enum
 from typing import Any
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import int_field
 
 
 class ComputePressureError(WebRunnerException):
@@ -124,7 +125,7 @@ def parse_log(payload: Any) -> PressureLog:
         reactions.append(PressureReaction(
             name=str(raw.get("name") or ""),
             level=level,
-            ts_ms=int(raw.get("ts") or 0),
+            ts_ms=int_field(raw, "ts", ComputePressureError),
         ))
     fires: list[PressureLevel] = []
     for raw in payload.get("fires") or []:
@@ -136,7 +137,7 @@ def parse_log(payload: Any) -> PressureLog:
             ) from exc
     return PressureLog(
         reactions=reactions,
-        disconnect_count=int(payload.get("disconnectCount") or 0),
+        disconnect_count=int_field(payload, "disconnectCount", ComputePressureError),
         fires=fires,
     )
 

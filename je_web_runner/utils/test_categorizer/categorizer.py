@@ -3,11 +3,14 @@
 Tagging tests by hand goes out of date fast. This module reads the
 action list and picks tags based on what the test actually *does*:
 
-* navigate + click + assert title → smoke
-* WR_perf_* / lighthouse / loaf calls → perf
-* login flow + payment → security
-* axe / a11y_* / screen_reader_runner → a11y
-* big data-driven loop → data
+* navigate + any assert command, up to 8 actions → smoke; more → regression
+* performance, web-vitals, lighthouse and animation-frame commands → perf
+* the auth, CSP, SRI, XSS, CORS, TLS, cookie-scope … audits → security
+* payment and 3-D Secure commands → payment
+* a11y_* / screen_reader_* / touch-target commands → a11y
+* 40 actions or more that type or assert → data_driven
+
+The commands of every backend count (``WR_``, ``WR_pw_``, ``WR_apw_``).
 
 Actions are read in the shape the executor runs, ``["WR_name", {...}]``, the
 ones inside blocks (``WR_if``, the loops, ``WR_try`` …) included; the older
@@ -26,9 +29,8 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Sequence
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.flow.structure import ACTION_LIST_KEY, action_list
 from je_web_runner.utils.linter.flow_rules import every_action
-
-_ACTION_LIST_KEY = "webdriver_wrapper"
 
 
 class TestCategorizerError(WebRunnerException):
@@ -78,39 +80,46 @@ def _and(*matchers: Callable[[list[dict[str, Any]]], bool]) -> Callable[[list[di
     return _check
 
 
+_ANY_BACKEND = r"^WR_(?:a?pw_)?"
+_NAVIGATION = _ANY_BACKEND + r"(?:to_url|goto)$"
+# "assert" as a word anywhere in the name: WR_assert_title, WR_element_assert, WR_http_assert_status.
+_ASSERTION = r"^WR_(?:\w+_)?assert(?:_|$)"
+_TYPING = _ANY_BACKEND + r"(?:input_to_element|element_input|fill|type_text)$"
+
 DEFAULT_RULES: Sequence[Rule] = (
     # Smoke = "fast happy-path" — short test that navigates + asserts.
     Rule(tag="smoke", matcher=_and(
-        _has_any(r"^WR_to_url$"),
-        _has_any(r"^WR_assert_"),
+        _has_any(_NAVIGATION),
+        _has_any(_ASSERTION),
         lambda actions: len(actions) <= 8,
     )),
     Rule(tag="regression", matcher=_and(
-        _has_any(r"^WR_to_url$"),
-        _has_any(r"^WR_assert_"),
+        _has_any(_NAVIGATION),
+        _has_any(_ASSERTION),
         lambda actions: len(actions) > 8,
     )),
     Rule(tag="perf", matcher=_has_any(
-        r"^WR_(?:perf_|lighthouse_|loaf_|inp_|cls_)",
+        _ANY_BACKEND + r"(?:perf_|lighthouse_|loaf_|long_animation_frame_|inp_|cls_|(?:assert_)?web_vitals)",
     )),
     Rule(tag="a11y", matcher=_has_any(
-        r"^WR_(?:axe_|a11y_|screen_reader_)",
+        _ANY_BACKEND + r"(?:axe_|a11y_|screen_reader_|wcag22_)",
     )),
     Rule(tag="security", matcher=_has_any(
-        r"^WR_(?:csrf_|csp_|sri_|xss_|auth_|sanitize_)",
+        _ANY_BACKEND + r"(?:csrf_|csp_|sri_|xss_|dom_xss_|auth_|sanitize_|hsts_|cors_|coop_coep_|clickjacking_"
+                       r"|open_redirect_|tls_|cookie_scope_|token_leak_|mixed_content_|oauth_|audit_security_)",
     )),
     Rule(tag="payment", matcher=_has_any(
-        r"^WR_(?:stripe_|braintree_|paypal_|payment_)",
+        _ANY_BACKEND + r"(?:stripe_|braintree_|paypal_|payment_|three_d_secure_)",
     )),
     Rule(tag="data_driven", matcher=_and(
         _action_count_at_least(40),
-        _has_any(r"^WR_input_to_element$|^WR_assert_"),
+        _has_any(f"{_TYPING}|{_ASSERTION}"),
     )),
     Rule(tag="visual", matcher=_has_any(
-        r"^WR_(?:snapshot_|visual_|ocr_)",
+        _ANY_BACKEND + r"(?:snapshot_|match_snapshot$|visual_|ocr_)",
     )),
     Rule(tag="api", matcher=_has_any(
-        r"^WR_(?:http_|api_|graphql_|grpc_|sse_|ws_|webtransport_)",
+        _ANY_BACKEND + r"(?:http_|api_|graphql_|grpc_|sse_|ws_|websocket_|webtransport_)",
     )),
 )
 
@@ -167,13 +176,11 @@ def categorize_file(
     if not p.exists():
         raise TestCategorizerError(f"file not found: {p}")
     try:
-        actions = json.loads(p.read_text(encoding="utf-8"))
+        actions = action_list(json.loads(p.read_text(encoding="utf-8")))
     except ValueError as error:
         raise TestCategorizerError(f"file not JSON: {error}") from error
-    if isinstance(actions, dict) and _ACTION_LIST_KEY in actions:
-        actions = actions[_ACTION_LIST_KEY]
-    if not isinstance(actions, list):
-        raise TestCategorizerError(f"{p} must contain a JSON list, or an object with one under {_ACTION_LIST_KEY!r}")
+    if actions is None:
+        raise TestCategorizerError(f"{p} must contain a JSON list, or an object with one under {ACTION_LIST_KEY!r}")
     tags = categorize_actions(actions, rules=rules)
     return CategoryAssignment(
         test_id=str(p), tags=tags, action_count=len(actions),

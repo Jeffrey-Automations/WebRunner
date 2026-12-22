@@ -19,11 +19,9 @@ from typing import Iterable
 
 from je_web_runner.utils.exception.exception_tags import executor_data_error, executor_list_error
 from je_web_runner.utils.exception.exceptions import WebRunnerExecuteException
-from je_web_runner.utils.flow.structure import misshapen_blocks, nested_actions
+from je_web_runner.utils.flow.structure import ACTION_LIST_KEY, misshapen_blocks, nested_actions
 from je_web_runner.utils.json.json_file.json_file import read_action_json
 from je_web_runner.utils.logging.loggin_instance import web_runner_logger
-
-ACTION_LIST_KEY = "webdriver_wrapper"
 
 
 def _extract_action_list(data: list | dict) -> list:

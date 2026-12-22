@@ -23,6 +23,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import int_field
 
 
 class CredentialManagementError(WebRunnerException):
@@ -143,7 +144,7 @@ def parse_log(payload: Any) -> CmLog:
     return CmLog(
         stored=stored,
         gets=list(payload.get("gets") or []),
-        prevent_count=int(payload.get("preventCount") or 0),
+        prevent_count=int_field(payload, "preventCount", CredentialManagementError),
     )
 
 

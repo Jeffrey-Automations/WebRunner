@@ -7,7 +7,7 @@ tree and produces a snapshot of every form of "deferred test work":
 * ``@pytest.mark.skip(reason=...)`` and ``@pytest.mark.skipif(...)``
 * ``@pytest.mark.xfail(...)``
 * ``# TODO`` / ``# FIXME`` comments inside ``def test_*``
-* JSON action files with ``"_skip": true`` markers
+* JSON action files skipped by the reason in their ``meta.skip``, and steps with a ``"_skip": true`` marker
 
 Each item gets an age (the days since its file was last modified, from
 the file's mtime) and an owner (from CODEOWNERS, read by the parser and
@@ -25,6 +25,7 @@ from typing import Any
 
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.flow.structure import action_list
 from je_web_runner.utils.test_owners_map.owners import codeowners_lines, pattern_matches
 
 
@@ -231,36 +232,42 @@ def _scan_todos(
     return out
 
 
+def _json_skips(document: Any) -> list[tuple[int, str]]:
+    """
+    ``(line, reason)`` of every skip in a parsed action file: ``meta.skip``, which skips the whole file, at
+    line 1, and each step marked ``"_skip": true`` at its one-based position in the list.
+    """
+    skips: list[tuple[int, str]] = []
+    meta = document.get("meta") if isinstance(document, dict) else None
+    if isinstance(meta, dict) and meta.get("skip"):
+        skips.append((1, str(meta["skip"]).strip()))
+    skips.extend((position, str(step.get("_reason") or ""))
+                 for position, step in enumerate(action_list(document) or [], start=1)
+                 if isinstance(step, dict) and step.get("_skip"))
+    return skips
+
+
 def scan_action_json(
     path: str | Path,
     *,
     now: datetime | None = None,
     owners: CodeownersIndex | None = None,
 ) -> list[DebtItem]:
-    """Scan a JSON action file for ``"_skip": true`` markers."""
+    """Scan a JSON action file for a ``meta.skip`` reason and for steps marked ``"_skip": true``."""
     import json
     p = Path(path)
     if not p.exists():
         raise TestDebtDashboardError(f"file not found: {p}")
     try:
-        data = json.loads(p.read_text(encoding="utf-8"))
+        skips = _json_skips(json.loads(p.read_text(encoding="utf-8")))
     except ValueError:
-        return []
-    if not isinstance(data, list):
         return []
     moment = now if now is not None else datetime.now(tz=timezone.utc)
     age = _file_age_days(p, now=moment)
     owner = owners.owner_for(str(p)) if owners else None
-    out: list[DebtItem] = []
-    for index, action in enumerate(data):
-        if isinstance(action, dict) and action.get("_skip"):
-            out.append(DebtItem(
-                kind=DebtKind.JSON_SKIP, path=str(p), line=index + 1,
-                test_name=None,
-                reason=str(action.get("_reason") or ""),
-                age_days=age, owner=owner,
-            ))
-    return out
+    return [DebtItem(kind=DebtKind.JSON_SKIP, path=str(p), line=line, test_name=None,
+                     reason=reason, age_days=age, owner=owner)
+            for line, reason in skips]
 
 
 def scan_directory(

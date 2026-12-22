@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import Any, Iterator
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
-from je_web_runner.utils.flow.structure import nested_actions
+from je_web_runner.utils.flow.structure import action_list, nested_actions
 
 
 class SelfDescribeError(WebRunnerException):
@@ -207,9 +207,9 @@ def summarise(actions: Any) -> list[StepSummary]:
     Raises ``SelfDescribeError`` when the list is empty, is not a sequence or holds something that
     is not an action.
     """
-    if isinstance(actions, dict):
-        actions = actions.get("webdriver_wrapper")
-    if not isinstance(actions, (list, tuple)):
+    if not isinstance(actions, tuple):
+        actions = action_list(actions)
+    if actions is None:
         raise SelfDescribeError("actions must be a sequence")
     if not actions:
         raise SelfDescribeError("actions must be non-empty")

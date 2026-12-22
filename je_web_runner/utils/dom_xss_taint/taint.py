@@ -3,14 +3,15 @@ DOM-based XSS taint tracking (lightweight, heuristic).
 
 Real DOM XSS taint analysis needs a JS-AST walker; this module gives you
 the next best thing: a JS instrumentation snippet that records each
-write of a "source" string into a "sink", plus a Python analyser that
-checks the captured pairs against an attack payload.
+write of a canary string into a "sink", plus Python assertions over the
+recorded pairs.
 
-* **Sources** monitored: ``location.hash``, ``location.search``,
-  ``location.href`` reads, ``document.cookie`` reads, ``postMessage``
-  ``event.data`` reads.
+* **Sources** are yours to fill: put a canary (``make_canaries``) into
+  ``location.hash``, a query parameter, a cookie, a ``postMessage``
+  payload. The script does not watch reads.
 * **Sinks** monitored: ``innerHTML``, ``outerHTML``, ``document.write``,
-  ``eval``, ``new Function``, ``setAttribute('on...')``, ``script.src``.
+  ``eval``, ``Function`` (with or without ``new``), ``setAttribute`` of an
+  ``on...`` handler, and ``script.src`` (property or attribute).
 """
 from __future__ import annotations
 
@@ -50,15 +51,34 @@ INSTALL_SCRIPT = r"""
   });
   // document.write
   const origWrite = document.write.bind(document);
-  document.write = function (s) { check(s, 'document.write'); return origWrite(s); };
+  document.write = function (...parts) {
+    parts.forEach((part) => check(part, 'document.write'));
+    return origWrite(...parts);
+  };
+  // setAttribute('on...') / script.src
+  const origSetAttribute = Element.prototype.setAttribute;
+  Element.prototype.setAttribute = function (name, value) {
+    const attribute = String(name).toLowerCase();
+    if (attribute.startsWith('on')) check(value, 'setAttribute');
+    if (attribute === 'src' && this instanceof HTMLScriptElement) check(value, 'script.src');
+    return origSetAttribute.apply(this, arguments);
+  };
+  const scriptSrc = Object.getOwnPropertyDescriptor(HTMLScriptElement.prototype, 'src');
+  Object.defineProperty(HTMLScriptElement.prototype, 'src', {
+    set(v) { check(v, 'script.src'); scriptSrc.set.call(this, v); },
+    get() { return scriptSrc.get.call(this); },
+    configurable: true,
+  });
   // eval / Function
   const origEval = window.eval;
   window.eval = function (s) { check(s, 'eval'); return origEval(s); };
   const origFn = window.Function;
-  window.Function = function () {
-    Array.prototype.slice.call(arguments).forEach((a) => check(a, 'Function'));
-    return origFn.apply(this, arguments);
-  };
+  // A proxy keeps ``Function.prototype`` and ``instanceof``: chromedriver's own scripts, and a page's, use them.
+  const watchCode = (args) => args.forEach((a) => check(a, 'Function'));
+  window.Function = new Proxy(origFn, {
+    apply(target, self, args) { watchCode(args); return Reflect.apply(target, self, args); },
+    construct(target, args, newTarget) { watchCode(args); return Reflect.construct(target, args, newTarget); },
+  });
   window.__wr_taint__ = {
     drain: function () { return findings.splice(0); },
   };

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.flow.structure import ACTION_LIST_KEY
 from je_web_runner.utils.linter.flow_rules import every_action, flow_findings
 from je_web_runner.utils.linter.migration import LEGACY_TO_NEW
 from je_web_runner.utils.linter.script_commands import ARBITRARY_SCRIPT_COMMANDS
@@ -108,7 +109,7 @@ def _check_nested(action_list: list[Any], prefix: str, findings: list[dict[str, 
             _check_name_rules(action, location, findings)
 
 
-def _known_commands() -> dict[str, Any] | None:
+def known_commands() -> dict[str, Any] | None:
     """The registered commands by name, or None when the executor cannot be imported."""
     try:
         from je_web_runner.utils.executor.action_executor import executor
@@ -143,7 +144,7 @@ def lint_action(data: Any) -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
     meta: Any = {}
     if isinstance(data, dict):
-        action_list = data.get("webdriver_wrapper")
+        action_list = data.get(ACTION_LIST_KEY)
         meta = data.get("meta") or {}
         if not isinstance(meta, dict):
             meta = {}
@@ -164,7 +165,7 @@ def lint_action(data: Any) -> list[dict[str, Any]]:
     for key in ("setup", "teardown"):
         _check_hook(meta, key, findings)
     _check_duplicates(action_list, findings)
-    findings.extend(flow_findings(action_list, meta, _known_commands()))
+    findings.extend(flow_findings(action_list, meta, known_commands()))
     return findings
 
 

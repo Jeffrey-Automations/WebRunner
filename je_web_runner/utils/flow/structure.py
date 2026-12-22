@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from typing import Any, Iterator
 
+# The key under which an object document (``{"meta": {...}, "webdriver_wrapper": [...]}``) holds its actions.
+ACTION_LIST_KEY = "webdriver_wrapper"
 # Arguments that hold a list of actions, per command.
 BLOCK_ARGUMENTS: dict[str, tuple[str, ...]] = {
     "WR_if": ("then", "otherwise"),
@@ -31,6 +33,12 @@ DEFINED_VARIABLES: dict[str, tuple[str, ...]] = {
     "WR_repeat": ("index_var",),
 }
 FOR_EACH_DEFAULT_VARIABLE = "item"
+
+
+def action_list(document: Any) -> list[Any] | None:
+    """The actions of a parsed action file: the list itself, or the one an object document holds; else None."""
+    actions = document.get(ACTION_LIST_KEY) if isinstance(document, dict) else document
+    return actions if isinstance(actions, list) else None
 
 
 def keyword_arguments(action: Any) -> dict[str, Any]:

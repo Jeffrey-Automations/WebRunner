@@ -20,6 +20,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import int_field
 
 
 class WebShareAssertError(WebRunnerException):
@@ -94,7 +95,7 @@ def parse_log(payload: Any) -> ShareLog:
             title=raw.get("title"),
             text=raw.get("text"),
             url=raw.get("url"),
-            files_count=int(raw.get("filesCount") or 0),
+            files_count=int_field(raw, "filesCount", WebShareAssertError),
         ))
     fallbacks: list[FallbackEvent] = []
     for raw in payload.get("fallbacks") or []:
@@ -102,7 +103,7 @@ def parse_log(payload: Any) -> ShareLog:
             continue
         fallbacks.append(FallbackEvent(
             id=str(raw.get("id") or ""),
-            ts_ms=int(raw.get("ts") or 0),
+            ts_ms=int_field(raw, "ts", WebShareAssertError),
         ))
     return ShareLog(shares=shares, fallbacks=fallbacks)
 

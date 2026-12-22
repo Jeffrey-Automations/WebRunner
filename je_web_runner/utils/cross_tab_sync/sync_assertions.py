@@ -215,10 +215,12 @@ def wait_for_broadcast(
 ) -> dict[str, Any]:
     """
     輪詢 recorder 直到出現一條符合 ``matcher`` 的訊息。
-    Returns the matching message entry (with ``data`` and ``receivedAt``).
+    Returns the matching message entry (with ``data`` and ``receivedAt``). Every poll shows ``matcher``
+    all messages so far; an error it raises means "no match" and is logged once per wait.
     """
     _validate_timeout(timeout, poll_interval)
     start = time_fn()
+    reported: set[str] = set()
     while True:
         messages = collect_broadcast_messages(page, channel_name)
         for entry in messages:
@@ -226,7 +228,9 @@ def wait_for_broadcast(
             try:
                 hit = matcher(data)
             except Exception as error:  # pylint: disable=broad-exception-caught  # a matcher that raises does not match
-                web_runner_logger.warning(f"broadcast matcher raised: {error!r}")
+                if repr(error) not in reported:
+                    reported.add(repr(error))
+                    web_runner_logger.warning(f"broadcast matcher raised: {error!r}")
                 hit = False
             if hit:
                 return entry

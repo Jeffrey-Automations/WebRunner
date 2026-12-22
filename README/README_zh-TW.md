@@ -1269,7 +1269,7 @@ my_checks = "my_package.webrunner_commands:COMMANDS"   # {"WR_my_check": functio
 ### 品質 / 隱私
 
 - **PII 掃描器** —— `pii_scanner.scan_text(text)` 尋找電子郵件、E.164 電話、Luhn 驗證的信用卡、美國 SSN、中華民國身分證號和 IPv4。`assert_no_pii(text, allow_categories=...)` 用於 CI 閘門；`redact_text(text)` 回傳一個淨化副本。
-- **視覺差異審查 UI** —— `visual_review.VisualReviewServer(baseline_dir, current_dir).start()` 開啟一個本機 Web UI，將每對基準 / 目前並排顯示，並帶一個 *Accept current as baseline* 按鈕（帶路徑穿越防護的冪等檔案複製）。
+- **視覺差異審查 UI** —— `visual_review.VisualReviewServer(baseline_dir, current_dir).start()` 開啟一個本機 Web UI，將每對基準 / 目前並排顯示，並帶一個 *Accept current as baseline* 按鈕（帶路徑穿越防護的冪等檔案複製）。只回應以 IP 位址、`localhost`、本機名稱或啟動時的 `host` 為目標的請求；其他 `Host` 一律回 403（防 DNS rebinding）。
 
 ### 測試編排
 
@@ -1448,7 +1448,7 @@ my_checks = "my_package.webrunner_commands:COMMANDS"   # {"WR_my_check": functio
 - **`quarantine_age_report`** —— 為每個被隔離的測試新增 fresh / lingering /
   stale / abandoned 層級 + 升級告警。
 - **`test_debt_dashboard`** —— 掃描 pytest skip / xfail / TODO + JSON
-  `_skip` 標記 + 年齡 + 從 CODEOWNERS 衍生的擁有者對應。
+  `_skip` 標記與 `meta.skip` 原因 + 年齡 + 從 CODEOWNERS 衍生的擁有者對應。
 - **`sla_tracker`** —— 按週 / 按日分桶的、在 SLA 時長閾值下
   完成的套件百分比 + 趨勢。
 - **`bug_repro_stability`** —— 將失敗探測重複 N 次 → 分類

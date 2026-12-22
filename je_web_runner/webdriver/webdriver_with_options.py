@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from selenium import webdriver
-from selenium.webdriver.ie.options import Options
+from selenium.webdriver.common.options import ArgOptions
 
 from je_web_runner.utils.exception.exception_tags import (
     selenium_wrapper_set_argument_error,
@@ -29,7 +29,7 @@ selenium_options_dict = {
 }
 
 
-def _new_options_for(webdriver_name: str) -> Options:
+def _new_options_for(webdriver_name: str) -> ArgOptions:
     """
     依瀏覽器名稱建立對應的 Options 物件；名稱無效時拋出明確例外。
     Build the Options object for ``webdriver_name``; raise a clear exception
@@ -43,7 +43,7 @@ def _new_options_for(webdriver_name: str) -> Options:
 
 def set_webdriver_options_argument(
         webdriver_name: str, argument_iterable: list[str] | set[str]
-) -> Options | None:
+) -> ArgOptions | None:
     """
     設定 WebDriver 啟動參數
     Set WebDriver startup arguments
@@ -78,7 +78,7 @@ def set_webdriver_options_argument(
 
 def set_webdriver_options_capability_wrapper(
         webdriver_name: str, key_and_vale_dict: dict
-) -> Options | None:
+) -> ArgOptions | None:
     """
     設定 WebDriver capabilities
     Set WebDriver capabilities

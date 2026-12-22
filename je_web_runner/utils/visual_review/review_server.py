@@ -10,13 +10,15 @@ Designed to pair with :mod:`visual_regression` outputs.
 from __future__ import annotations
 
 import html as _html
+import ipaddress
 import shutil
+import socket
 import threading
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any, Callable
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlparse, urlsplit
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
 from je_web_runner.utils.logging.loggin_instance import web_runner_logger
@@ -191,6 +193,33 @@ def _image_response(server: VisualReviewServer, request_path: str) -> tuple[int,
     return 200, target.read_bytes(), "image/png"
 
 
+def _is_foreign_host(host_header: str | None, bound_host: str) -> bool:
+    """
+    True when the request was addressed to a name that is not this machine's.
+
+    A page of another site can point its own DNS name at 127.0.0.1 (DNS rebinding); the browser then sends
+    that name as ``Host``, and as a matching ``Origin``. An address cannot be rebound, so any IP address is
+    let through, as are ``localhost``, the name of this machine and the host the server was started with. A
+    client that sends no ``Host`` is not a browser.
+    """
+    if not host_header:
+        return False
+    try:
+        name = urlsplit(f"//{host_header}").hostname or ""
+    except ValueError:
+        return True
+    if name in {"localhost", bound_host.lower(), socket.gethostname().lower()}:
+        return False
+    try:
+        ipaddress.ip_address(name)
+    except ValueError:
+        return True
+    return False
+
+
+_FOREIGN_HOST_REFUSAL = (403, b"unknown host refused", _TEXT_PLAIN)
+
+
 def _is_cross_site(headers: Any) -> bool:
     """True when a browser sent the request from a page of another origin.
 
@@ -207,8 +236,11 @@ def _is_cross_site(headers: Any) -> bool:
 def _accept_from_form(server: VisualReviewServer, headers: Any, body: str) -> tuple[int, bytes, str] | None:
     """Accept the baseline named in the form ``body``; the refusal response, or None once accepted.
 
-    A request a browser sent from a page of another origin is refused with 403 and changes nothing.
+    A request a browser sent from a page of another origin, or to a name that is not this machine's, is
+    refused with 403 and changes nothing.
     """
+    if _is_foreign_host(headers.get("Host"), server.host):
+        return _FOREIGN_HOST_REFUSAL
     if _is_cross_site(headers):
         return 403, b"cross-site request refused", _TEXT_PLAIN
     params = parse_qs(body)
@@ -221,6 +253,22 @@ def _accept_from_form(server: VisualReviewServer, headers: Any, body: str) -> tu
         return 400, str(error).encode("utf-8"), _TEXT_PLAIN
     server.accepted.append(names[0])
     return None
+
+
+def _get_response(server: VisualReviewServer, host_header: str | None, target: str) -> tuple[int, bytes, str]:
+    """
+    Status, body and content type for ``GET target``: the index page or a baseline / current image, else 404;
+    403 for a request that was addressed to a name that is not this machine's.
+    """
+    if _is_foreign_host(host_header, server.host):
+        return _FOREIGN_HOST_REFUSAL
+    path = urlparse(target).path
+    if path in {"/", "/index.html"}:
+        index = render_index(server.baseline_dir, server.current_dir)
+        return 200, index.encode("utf-8"), "text/html; charset=utf-8"
+    if path.startswith(("/img/baseline/", "/img/current/")):
+        return _image_response(server, path)
+    return 404, b"not found", _TEXT_PLAIN
 
 
 def _make_handler(server: VisualReviewServer) -> Callable:
@@ -238,27 +286,14 @@ def _make_handler(server: VisualReviewServer) -> Callable:
             self.wfile.write(body)
 
         def do_GET(self):  # pylint: disable=invalid-name  # stdlib HTTP verb dispatch contract
-            """Serve the index page or a baseline / current image; anything else is a 404."""
-            parsed = urlparse(self.path)
-            if parsed.path in {"/", "/index.html"}:
-                self._send(
-                    200,
-                    render_index(server.baseline_dir, server.current_dir).encode("utf-8"),
-                    "text/html; charset=utf-8",
-                )
-                return
-            if parsed.path.startswith(("/img/baseline/", "/img/current/")):
-                self._serve_image(parsed.path)
-                return
-            self._send(404, b"not found", _TEXT_PLAIN)
-
-        def _serve_image(self, request_path: str) -> None:
-            self._send(*_image_response(server, request_path))
+            """Serve the index page or a baseline / current image; see ``_get_response``."""
+            self._send(*_get_response(server, self.headers.get("Host"), self.path))
 
         def do_POST(self):  # pylint: disable=invalid-name  # stdlib HTTP verb dispatch contract
             """Handle ``POST /accept``: accept the snapshot named in the form body, then
             redirect to the index; a refused request gets the refusal's status and body.
-            A form posted by a page of another origin is refused with 403.
+            A form posted by a page of another origin, or addressed to a name that is not this
+            machine's, is refused with 403.
             """
             if self.path != "/accept":
                 self._send(404, b"not found", _TEXT_PLAIN)

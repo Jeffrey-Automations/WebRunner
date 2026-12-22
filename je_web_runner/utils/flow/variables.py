@@ -146,7 +146,7 @@ class VariableStore:
         """
         root, *parts = path.split(".")
         if root == ENV_NAMESPACE:
-            return os.environ.get(parts[0], _MISSING) if len(parts) == 1 else _MISSING
+            return os.environ[parts[0]] if len(parts) == 1 and parts[0] in os.environ else _MISSING
         frame = self._frame_of(root)
         if frame is None:
             return _MISSING

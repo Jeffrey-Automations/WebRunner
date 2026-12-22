@@ -1269,7 +1269,7 @@ my_checks = "my_package.webrunner_commands:COMMANDS"   # {"WR_my_check": functio
 ### 质量 / 隐私
 
 - **PII 扫描器** —— `pii_scanner.scan_text(text)` 查找邮箱、E.164 电话、Luhn 校验的信用卡、美国 SSN、中华民国身份证号和 IPv4。`assert_no_pii(text, allow_categories=...)` 用于 CI 闸门；`redact_text(text)` 返回一个净化副本。
-- **视觉差异审查 UI** —— `visual_review.VisualReviewServer(baseline_dir, current_dir).start()` 打开一个本地 Web UI，将每对基线 / 当前并排显示，并带一个 *Accept current as baseline* 按钮（带路径穿越防护的幂等文件复制）。
+- **视觉差异审查 UI** —— `visual_review.VisualReviewServer(baseline_dir, current_dir).start()` 打开一个本地 Web UI，将每对基线 / 当前并排显示，并带一个 *Accept current as baseline* 按钮（带路径穿越防护的幂等文件复制）。只响应以 IP 地址、`localhost`、本机名称或启动时的 `host` 为目标的请求；其他 `Host` 一律返回 403（防 DNS rebinding）。
 
 ### 测试编排
 
@@ -1448,7 +1448,7 @@ my_checks = "my_package.webrunner_commands:COMMANDS"   # {"WR_my_check": functio
 - **`quarantine_age_report`** —— 为每个被隔离的测试添加 fresh / lingering /
   stale / abandoned 层级 + 升级告警。
 - **`test_debt_dashboard`** —— 扫描 pytest skip / xfail / TODO + JSON
-  `_skip` 标记 + 年龄 + 从 CODEOWNERS 派生的所有者映射。
+  `_skip` 标记与 `meta.skip` 原因 + 年龄 + 从 CODEOWNERS 派生的所有者映射。
 - **`sla_tracker`** —— 按周 / 按日分桶的、在 SLA 时长阈值下
   完成的套件百分比 + 趋势。
 - **`bug_repro_stability`** —— 将失败探测重复 N 次 → 分类

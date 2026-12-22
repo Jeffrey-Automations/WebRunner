@@ -36,7 +36,8 @@ PII / Visual review
 * ``pii_scanner.scan_text`` — email / 電話 / Luhn 驗證信用卡 / SSN /
   ROC 身分證號 / IPv4，``assert_no_pii`` 與 ``redact_text`` 配套
 * ``visual_review.VisualReviewServer`` — 本機 web UI side-by-side 顯示
-  baseline / current，一鍵 accept
+  baseline / current，一鍵 accept。只回應以 IP 位址、``localhost``、本機名稱或
+  啟動時的 ``host`` 為目標的請求；其他 ``Host`` 一律回 403（防 DNS rebinding）
 
 Form auto-fill / A11y diff
 ==========================

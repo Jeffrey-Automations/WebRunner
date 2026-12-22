@@ -14,7 +14,12 @@ from dataclasses import dataclass, field
 from typing import Sequence
 
 from je_web_runner.action_lsp._positions import _tokens
-from je_web_runner.utils.flow.structure import ACTION_ARGUMENTS, BLOCK_ARGUMENTS, CONDITION_ARGUMENTS
+from je_web_runner.utils.flow.structure import (
+    ACTION_ARGUMENTS,
+    ACTION_LIST_KEY,
+    BLOCK_ARGUMENTS,
+    CONDITION_ARGUMENTS,
+)
 
 ARRAY = "["
 OBJECT = "{"
@@ -23,7 +28,6 @@ KEY = "key"
 COLON = "colon"
 VALUE = "value"
 
-_WRAPPER_KEY = "webdriver_wrapper"
 _META_KEY = "meta"
 _HOOK_KEYS = ("setup", "teardown")
 _SUCCEEDS_KEY = "succeeds"
@@ -197,7 +201,7 @@ def is_action_list(frames: Sequence[Frame], depth: int) -> bool:
     if owner.kind != OBJECT:
         return False
     if depth == 1:
-        return owner.key == _WRAPPER_KEY
+        return owner.key == ACTION_LIST_KEY
     if depth == 2 and frames[0].kind == OBJECT and frames[0].key == _META_KEY:
         return owner.key in _HOOK_KEYS
     command = keyword_command(frames, depth - 1)

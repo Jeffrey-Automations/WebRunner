@@ -291,7 +291,12 @@ def attach_to_failure_bundle(
     *,
     filename: str = "backend_logs.json",
 ) -> Path:
-    """Write ``logs`` as JSON into an existing failure-bundle directory."""
+    """Write ``logs`` as JSON into an existing failure-bundle directory.
+
+    ``filename`` is a file name in that directory; a path (``../x``, ``sub/x``, an absolute one) is refused.
+    """
+    if filename in ("", ".", "..") or any(separator in filename for separator in "/\\:"):
+        raise BackendLogCorrelatorError(f"filename must be a plain file name, got {filename!r}")
     bundle = Path(bundle_dir)
     if not bundle.exists():
         raise BackendLogCorrelatorError(f"failure bundle dir not found: {bundle}")

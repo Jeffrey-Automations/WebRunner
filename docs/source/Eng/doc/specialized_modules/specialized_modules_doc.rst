@@ -468,7 +468,7 @@ entry. ``assert_no_abandoned`` raises on any entry past 90 days.
 
 Scans the test tree for ``@pytest.mark.skip`` / ``skipif`` / ``xfail``
 markers, ``# TODO`` / ``# FIXME`` comments in test bodies, and JSON
-``"_skip": true`` markers. Adds age (mtime) and owner (CODEOWNERS).
+``"_skip": true`` markers and ``meta.skip`` reasons. Adds age (mtime) and owner (CODEOWNERS).
 
 ``sla_tracker``
 ---------------

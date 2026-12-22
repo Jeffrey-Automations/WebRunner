@@ -19,6 +19,7 @@ from enum import Enum
 from typing import Any, Sequence
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import float_field, int_field
 
 
 class GrpcStreamingAssertError(WebRunnerException):
@@ -106,9 +107,9 @@ def parse_record(payload: Any) -> StreamRecord:
         if not isinstance(raw, dict):
             continue
         frames.append(StreamFrame(
-            payload_size=int(raw.get("payload_size") or 0),
+            payload_size=int_field(raw, "payload_size", GrpcStreamingAssertError),
             body=raw.get("body") or {},
-            ts_ms=float(raw.get("ts_ms") or 0),
+            ts_ms=float_field(raw, "ts_ms", GrpcStreamingAssertError),
             direction=str(raw.get("direction") or "in"),
         ))
     return StreamRecord(
@@ -117,7 +118,7 @@ def parse_record(payload: Any) -> StreamRecord:
         frames=frames,
         status=status,
         half_closed_ts_ms=payload.get("half_closed_ts_ms"),
-        duration_ms=float(payload.get("duration_ms") or 0),
+        duration_ms=float_field(payload, "duration_ms", GrpcStreamingAssertError),
     )
 
 

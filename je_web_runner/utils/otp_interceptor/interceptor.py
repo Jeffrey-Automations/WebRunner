@@ -19,6 +19,7 @@ regex extraction are implemented once in :func:`wait_for_otp`.
 from __future__ import annotations
 
 import json
+import math
 import re
 import ssl
 import time
@@ -26,6 +27,8 @@ import urllib.parse
 import urllib.request
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any, Callable, Pattern
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
@@ -252,7 +255,8 @@ class ImapProvider(OtpProvider):
         msg = _imap_bytes_to_message(raw_id.decode(), raw_bytes)
         if msg is None:
             return None
-        if since and msg.received_at < since:
+        # A Date header has whole seconds: a mail sent in the second ``since`` falls in is not older.
+        if since and msg.received_at < math.floor(since):
             return None
         return msg
 
@@ -413,17 +417,30 @@ class InMemoryProvider(OtpProvider):
 
 # ---------- time parsing -------------------------------------------------
 
+def _parse_mail_date(text: str) -> datetime:
+    """A mail ``Date`` header as an aware datetime; the ``-0000`` offset ("zone unknown") is read as UTC."""
+    moment = parsedate_to_datetime(text)
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=timezone.utc)
+
+
 def _parse_time(value: Any) -> float:
-    if value is None:
-        return time.time()
+    """
+    ``value`` as a Unix time: a number, an ISO-8601 time (the REST inboxes) or a mail ``Date`` header.
+
+    A message that states no time, or one that cannot be read, counts as received now, so that a bridge
+    which sends no times still works; a ``since`` filter cannot tell such a message is old.
+    """
     if isinstance(value, (int, float)):
         return float(value)
-    if isinstance(value, str) and value:
-        # ISO-8601: 2026-05-24T10:00:00Z or 2026-05-24T10:00:00.000Z
+    if value is None or not str(value).strip():
+        return time.time()
+    text = str(value).strip()
+    for parse in (parse_iso_utc, _parse_mail_date):
         try:
-            return parse_iso_utc(value).timestamp()
+            return parse(text).timestamp()
         except ValueError:
-            return time.time()
+            continue
+    web_runner_logger.warning(f"message time {text!r} is not readable; the message counts as received now")
     return time.time()
 
 

@@ -14,12 +14,12 @@ This module:
 """
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from typing import Any, Sequence
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
-from je_web_runner.utils.resource_hints_audit.hints import same_resource
+from je_web_runner.utils.json.number_field import float_field, int_field
+from je_web_runner.utils.resource_hints_audit.hints import same_resource, tag_attributes
 
 
 class LcpImageAuditError(WebRunnerException):
@@ -48,31 +48,27 @@ def parse_candidate(payload: Any) -> LcpCandidate:
     return LcpCandidate(
         url=url,
         element_tag=str(payload.get("element_tag") or ""),
-        render_time_ms=float(payload.get("render_time_ms") or 0),
-        size_px=int(payload.get("size_px") or 0),
+        render_time_ms=float_field(payload, "render_time_ms", LcpImageAuditError),
+        size_px=int_field(payload, "size_px", LcpImageAuditError),
     )
 
 
-_PRELOAD_RE = re.compile(
-    r'<link\s+[^>]*rel=[\'"]?preload[\'"]?[^>]*'
-    r'href=[\'"]([^\'"]+)[\'"][^>]*as=[\'"]?image[\'"]?',
-    re.IGNORECASE | re.DOTALL,
-)
-_PRELOAD_RE_REVERSE = re.compile(
-    r'<link\s+[^>]*as=[\'"]?image[\'"]?[^>]*'
-    r'href=[\'"]([^\'"]+)[\'"][^>]*rel=[\'"]?preload[\'"]?',
-    re.IGNORECASE | re.DOTALL,
-)
-
-
-_HTML_TYPE_ERROR = "html must be a string"
+def _tags(html: str, tag: str) -> list[dict[str, str]]:
+    if not isinstance(html, str):
+        raise LcpImageAuditError("html must be a string")
+    return tag_attributes(html, tag)
 
 
 def _extract_preloaded_image_urls(html: str) -> list[str]:
-    if not isinstance(html, str):
-        raise LcpImageAuditError(_HTML_TYPE_ERROR)
-    matches = _PRELOAD_RE.findall(html) + _PRELOAD_RE_REVERSE.findall(html)
-    return list(matches)
+    return [attributes["href"] for attributes in _tags(html, "link")
+            if "preload" in attributes.get("rel", "").lower().split()
+            and attributes.get("as", "").lower() == "image" and attributes.get("href")]
+
+
+def _image_attribute(candidate: LcpCandidate, html: str, name: str) -> set[str]:
+    """The values of ``name`` (lower case) on the ``<img>`` tags of ``html`` that show the LCP image."""
+    return {attributes.get(name, "").lower() for attributes in _tags(html, "img")
+            if attributes.get("src") and same_resource(candidate.url, attributes["src"])}
 
 
 def assert_lcp_preloaded(
@@ -96,15 +92,11 @@ def assert_lcp_preloaded(
 def assert_lcp_not_lazy_loaded(
     candidate: LcpCandidate, html: str,
 ) -> None:
-    """Raise LcpImageAuditError when the LCP image's ``<img>`` tag in ``html`` has ``loading="lazy"``."""
-    if not isinstance(html, str):
-        raise LcpImageAuditError(_HTML_TYPE_ERROR)
-    pattern = re.compile(
-        rf'<img[^>]*src=[\'"]{re.escape(candidate.url)}[\'"][^>]*'
-        rf'loading=[\'"]lazy[\'"]',
-        re.IGNORECASE,
-    )
-    if pattern.search(html):
+    """Raise LcpImageAuditError when the ``<img>`` tag of the LCP image in ``html`` has ``loading="lazy"``.
+
+    The tag is found by its ``src``, written absolute or relative.
+    """
+    if "lazy" in _image_attribute(candidate, html, "loading"):
         raise LcpImageAuditError(
             f"LCP image {candidate.url!r} has loading=\"lazy\" — "
             "fetch will be deferred and LCP will be much later"
@@ -114,22 +106,10 @@ def assert_lcp_not_lazy_loaded(
 def assert_fetchpriority_high(
     candidate: LcpCandidate, html: str,
 ) -> None:
-    """Raise LcpImageAuditError unless the LCP image's ``<img>`` tag in ``html`` has
-    ``fetchpriority="high"``, before or after its ``src``.
+    """Raise LcpImageAuditError unless the ``<img>`` tag of the LCP image in ``html`` has
+    ``fetchpriority="high"``. The tag is found by its ``src``, written absolute or relative.
     """
-    if not isinstance(html, str):
-        raise LcpImageAuditError(_HTML_TYPE_ERROR)
-    pattern = re.compile(
-        rf'<img[^>]*src=[\'"]{re.escape(candidate.url)}[\'"][^>]*'
-        rf'fetchpriority=[\'"]high[\'"]',
-        re.IGNORECASE,
-    )
-    reverse = re.compile(
-        rf'<img[^>]*fetchpriority=[\'"]high[\'"][^>]*'
-        rf'src=[\'"]{re.escape(candidate.url)}[\'"]',
-        re.IGNORECASE,
-    )
-    if not (pattern.search(html) or reverse.search(html)):
+    if "high" not in _image_attribute(candidate, html, "fetchpriority"):
         raise LcpImageAuditError(
             f"LCP image {candidate.url!r} has no fetchpriority=\"high\" — "
             "browser may downgrade its priority"
