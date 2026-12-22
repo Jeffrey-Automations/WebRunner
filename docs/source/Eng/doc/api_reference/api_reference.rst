@@ -1,12 +1,11 @@
-==========================
-API reference
-==========================
+Libraries by theme
+==================
 
-Auto-generated reference for the thematic façade ``je_web_runner.api``.
-Each theme below is a thin re-export of the underlying
-``je_web_runner.utils.<area>`` modules, and every subpackage outside the core engine
-belongs to exactly one theme; advanced users can still reach
-into the underlying modules directly.
+``je_web_runner.api`` groups the helper libraries of ``je_web_runner.utils`` by theme. Every library outside the core engine
+belongs to exactly one theme. Import from the theme, or directly from the library.
+
+These pages are generated from the source code. The core classes are in the
+:doc:`core API reference <../../../API/api_index>`.
 
 .. autosummary::
    :toctree: generated
@@ -37,7 +36,7 @@ into the underlying modules directly.
    je_web_runner.api.tooling
    je_web_runner.api.web_platform
 
-The MCP server and Action LSP have their own top-level packages:
+The MCP server and the language server are separate packages:
 
 .. autosummary::
    :toctree: generated

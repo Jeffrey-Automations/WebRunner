@@ -1,84 +1,58 @@
-Exception Handling
-==================
+Exceptions
+==========
 
-Overview
---------
-
-WebRunner provides a hierarchy of custom exceptions for specific error scenarios.
-All exceptions inherit from ``WebRunnerException``.
-
-Exception Hierarchy
--------------------
-
-.. code-block:: text
-
-    WebRunnerException (base)
-    ├── WebRunnerWebDriverNotFoundException
-    ├── WebRunnerOptionsWrongTypeException
-    ├── WebRunnerArgumentWrongTypeException
-    ├── WebRunnerWebDriverIsNoneException
-    ├── WebRunnerExecuteException
-    ├── WebRunnerAssertException
-    ├── WebRunnerHTMLException
-    ├── WebRunnerAddCommandException
-    ├── WebRunnerJsonException
-    │   └── WebRunnerGenerateJsonReportException
-    ├── XMLException
-    │   └── XMLTypeException
-    └── CallbackExecutorException
-
-Exception Reference
--------------------
-
-.. list-table::
-   :header-rows: 1
-   :widths: 35 65
-
-   * - Exception
-     - Description
-   * - ``WebRunnerException``
-     - Base exception for all WebRunner errors
-   * - ``WebRunnerWebDriverNotFoundException``
-     - WebDriver not found or browser name not supported
-   * - ``WebRunnerOptionsWrongTypeException``
-     - Invalid options type provided (must be list or set)
-   * - ``WebRunnerArgumentWrongTypeException``
-     - Invalid argument type provided
-   * - ``WebRunnerWebDriverIsNoneException``
-     - WebDriver is None (not initialized)
-   * - ``WebRunnerExecuteException``
-     - Error during action execution (unknown command, invalid format)
-   * - ``WebRunnerJsonException``
-     - JSON processing error
-   * - ``WebRunnerGenerateJsonReportException``
-     - JSON report generation error
-   * - ``WebRunnerAssertException``
-     - Assertion validation failure
-   * - ``WebRunnerHTMLException``
-     - HTML report generation error (e.g., no test records)
-   * - ``WebRunnerAddCommandException``
-     - Error registering custom command (not a function/method)
-   * - ``XMLException``
-     - XML processing error
-   * - ``XMLTypeException``
-     - Invalid XML type specified (must be ``"string"`` or ``"file"``)
-   * - ``CallbackExecutorException``
-     - Callback execution error (bad trigger function or method)
-
-Example
--------
+Every exception WebRunner defines for its core is a ``WebRunnerException``. They are in
+``je_web_runner.utils.exception.exceptions``.
 
 .. code-block:: python
 
     from je_web_runner import get_webdriver_manager
-    from je_web_runner.utils.exception.exceptions import (
-        WebRunnerException,
-        WebRunnerWebDriverNotFoundException,
-    )
+    from je_web_runner.utils.exception.exceptions import WebRunnerException
 
     try:
-        manager = get_webdriver_manager("unsupported_browser")
-    except WebRunnerWebDriverNotFoundException as e:
-        print(f"Browser not supported: {e}")
-    except WebRunnerException as e:
-        print(f"WebRunner error: {e}")
+        get_webdriver_manager("netscape")
+    except WebRunnerException as error:
+        print(error)
+
+.. list-table::
+   :header-rows: 1
+   :widths: 42 58
+
+   * - Exception
+     - Raised when
+   * - ``WebRunnerException``
+     - The base class
+   * - ``WebRunnerExecuteException``
+     - An action, an action list or the arguments of a run are not valid, or ``execute_one`` ran an action that failed
+   * - ``WebRunnerAssertException``
+     - An assertion did not hold
+   * - ``WebRunnerWebDriverNotFoundException``
+     - The browser name is not known
+   * - ``WebRunnerWebDriverIsNoneException``
+     - A command needs a browser and none was started
+   * - ``WebRunnerOptionsWrongTypeException``
+     - The browser options have the wrong type
+   * - ``WebRunnerArgumentWrongTypeException``
+     - A browser argument is not text
+   * - ``WebRunnerAddCommandException``
+     - A command could not be registered
+   * - ``WebRunnerJsonException``
+     - A JSON file could not be found, read or written
+   * - ``WebRunnerGenerateJsonReportException``
+     - There are no records to make a report from. A subclass of ``WebRunnerJsonException``.
+   * - ``WebRunnerHTMLException``
+     - The HTML report could not be made
+   * - ``XMLException``, ``XMLTypeException``
+     - An XML document could not be read, or its source type is unknown
+   * - ``CallbackExecutorException``
+     - The callback executor got an unknown command or argument mode
+
+Errors of Selenium and Playwright pass through unchanged. Each library in ``je_web_runner.utils`` has its own exception,
+such as ``HttpAssertionError``; the :doc:`API reference <../api_reference/api_reference>` names them.
+
+In action files
+---------------
+
+``execute_action`` does not raise when an action fails. It stores the error text as the action's result. ``execute_one``
+raises ``WebRunnerExecuteException`` with the original error as ``__cause__``. To deal with a failure inside a file, use
+``WR_try`` (:doc:`../action_executor/action_executor_doc`).

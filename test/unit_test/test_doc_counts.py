@@ -32,13 +32,13 @@ def _safe_builtins() -> int:
 
 # (document, regex with one capture group, what it counts, how to measure it)
 CITATIONS: List[Tuple[str, str, str, Callable[[], int]]] = [
-    ("README.md", r"Covers all (\d+) `WR_\*` commands", "WR_* commands", _wr_commands),
+    ("README.md", r"covers all (\d+) `WR_\*` commands", "WR_* commands", _wr_commands),
     ("README.md", r"The default tool list \((\d+) tools\)", "MCP tools", _mcp_tools),
     ("architecture.md", r"the (\d+)-name `SAFE_BUILTINS` allowlist", "SAFE_BUILTINS", _safe_builtins),
     ("docs/source/Eng/doc/mcp_claude/mcp_claude_doc.rst", r"registers (\d+) tools", "MCP tools", _mcp_tools),
     ("docs/source/Eng/doc/mcp_claude/mcp_claude_doc.rst", r"executor, (\d+) of them", "WR_* commands", _wr_commands),
     ("docs/source/Zh/doc/mcp_claude/mcp_claude_doc.rst", r"預設註冊 (\d+) 個工具", "MCP tools", _mcp_tools),
-    ("docs/source/Zh/doc/mcp_claude/mcp_claude_doc.rst", r"共 (\d+) 個\)", "WR_* commands", _wr_commands),
+    ("docs/source/Zh/doc/mcp_claude/mcp_claude_doc.rst", r"共 (\d+) 個", "WR_* commands", _wr_commands),
 ]
 
 

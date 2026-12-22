@@ -1,132 +1,131 @@
-報告產生
-========
+報告
+====
 
-概述
+最快的方式是使用命令列：
+
+.. code-block:: bash
+
+    webrunner -d actions/ --report reports/run
+
+在 Python 或動作檔中，先啟用紀錄、執行動作，再寫出報告：
+
+.. code-block:: json
+
+    [
+      ["WR_set_record_enable", {"set_enable": true}],
+      ["WR_new_driver", {"webdriver_name": "chrome"}],
+      ["WR_to_url", {"url": "https://example.com"}],
+      ["WR_quit_all"],
+      ["WR_generate_all_reports", {"base_name": "reports/run"}]
+    ]
+
+格式
 ----
 
-WebRunner 可以自動記錄所有動作，並產生三種格式的報告：
-**HTML**、**JSON** 和 **XML**。報告包含每個執行動作的詳細資訊，
-包括函式名稱、參數、時間戳記和例外資訊。
+``base`` 代表你指定的名稱。
+
+.. list-table::
+   :header-rows: 1
+   :widths: 14 34 34 18
+
+   * - 格式
+     - 檔案
+     - Python 函式
+     - 適合
+   * - HTML
+     - ``base.html``
+     - ``generate_html_report(base)``
+     - 閱讀
+   * - 互動式
+     - ``base.html``；從命令列執行時為 ``base_interactive.html``
+     - ``generate_interactive_html_report(base)``
+     - 尋找原因
+   * - JSON
+     - ``base_success.json``、``base_failure.json``
+     - ``generate_json_report(base)``
+     - 供其他程式使用
+   * - XML
+     - ``base_success.xml``、``base_failure.xml``
+     - ``generate_xml_report(base)``
+     - 供其他程式使用
+   * - JUnit
+     - ``base_junit.xml``
+     - ``generate_junit_xml_report(base)``
+     - CI 系統
+   * - Allure
+     - 目錄中的一個結果檔
+     - ``generate_allure_report(directory)``
+     - Allure
+
+這些函式都從 ``je_web_runner`` 匯入，也各有加上 ``WR_`` 前綴的指令。``generate_html()``、``generate_json()``、``generate_xml()``、``generate_junit_xml()``
+與 ``generate_allure()`` 回傳內容而不寫入檔案。
+
+沒有紀錄時，報告函式會拋出例外，通常是因為沒有啟用紀錄。
 
 .. note::
 
-   產生報告前必須先啟用測試記錄。
+   報告列出的是對瀏覽器的呼叫。不經過瀏覽器包裝器的指令失敗時，例如 ``WR_assert_var`` 或 HTTP 斷言，不會出現在報告中，但結束代碼仍為 1。請見
+   :doc:`../test_record/test_record_doc`。
 
-啟用記錄
---------
-
-.. code-block:: python
-
-    from je_web_runner import test_record_instance
-
-    test_record_instance.set_record_enable(True)
-
-HTML 報告
----------
-
-HTML 報告包含顏色編碼的表格：
-
-* **水藍色** 背景表示成功的動作
-* **紅色** 背景表示失敗的動作
-
-.. code-block:: python
-
-    from je_web_runner import generate_html, generate_html_report
-
-    # 產生 HTML 字串
-    html_content = generate_html()
-
-    # 儲存為檔案（建立 test_results.html）
-    generate_html_report("test_results")
-
-互動式 HTML 報告
+一次產生所有格式
 ----------------
 
-``generate_interactive_html_report(html_name, screenshot_dir=None,
-har_path=None, a11y_results=None)``\ （``WR_generate_interactive_html_report``）
-寫出一個自給自足的 ``<html_name>.html``，沒有外部資源也沒有 script，每一段
-都以 ``<details>`` 展開：
+.. code-block:: python
 
-* 每個紀錄步驟的時間軸，失敗的預設展開，``screenshot_dir`` 的截圖內嵌在它
-  之後的步驟下（失敗截圖以時間命名，其他圖片依修改時間）；
-* 每個失敗的完整錯誤，斷言比較兩個值時（``a != b``、``expected X but got Y``）
-  再附上 unified diff；
-* 由 HAR 1.2 檔案畫出的網路瀑布圖；
-* axe-core 違規依嚴重度的徽章，來源可以是結果 dict 或它的 JSON 檔。
+    from je_web_runner.utils.generate_report.report_manifest import generate_all_reports
+
+    generate_all_reports("reports/run", allure_dir="reports/allure")
+
+同時會寫出 ``reports/run.manifest.json``，記錄每種格式對應的檔案。沒有 ``allure_dir`` 時不產生 Allure。
+
+互動式報告
+----------
+
+它是單一 HTML 檔，不需要網路，也不使用指令碼：
 
 .. code-block:: python
 
     from je_web_runner import generate_interactive_html_report
 
-    generate_interactive_html_report("run", screenshot_dir="failures",
-                                     har_path="run.har", a11y_results="axe.json")
+    generate_interactive_html_report(
+        "run", screenshot_dir="failures", har_path="run.har", a11y_results="axe.json",
+    )
 
-JSON 報告
----------
+* 每個步驟的時間軸，失敗的步驟會展開，``screenshot_dir`` 中的截圖顯示在所屬的步驟下
+* 每個失敗的完整錯誤，兩個值不同時附上比較
+* 來自 HAR 檔的網路瀑布圖
+* 來自 axe-core 的無障礙違規，依影響程度排列
 
-JSON 報告分別產生成功和失敗的檔案。
+``screenshot_dir``、``har_path`` 與 ``a11y_results`` 都可省略。
 
-.. code-block:: python
-
-    from je_web_runner import generate_json, generate_json_report
-
-    # 產生字典（回傳 success_dict, failure_dict 元組）
-    success_dict, failure_dict = generate_json()
-
-    # 儲存為檔案：
-    # - test_results_success.json
-    # - test_results_failure.json
-    generate_json_report("test_results")
-
-XML 報告
----------
-
-.. code-block:: python
-
-    from je_web_runner import generate_xml, generate_xml_report
-
-    # 產生 XML 結構
-    success_xml, failure_xml = generate_xml()
-
-    # 儲存為檔案：
-    # - test_results_success.xml
-    # - test_results_failure.xml
-    generate_xml_report("test_results")
-
-透過 Action Executor 產生報告
-------------------------------
-
-.. code-block:: python
-
-    from je_web_runner import execute_action
-
-    execute_action([
-        ["WR_set_record_enable", {"set_enable": True}],
-        ["WR_get_webdriver_manager", {"webdriver_name": "chrome"}],
-        ["WR_to_url", {"url": "https://example.com"}],
-        ["WR_quit"],
-        ["WR_generate_html_report", {"html_name": "my_report"}],
-    ])
-
-記錄資料格式
+JUnit 的細節
 ------------
+
+每個動作檔是一個以檔案命名的 ``<testsuite>``。步驟的時間是與前一個步驟之間的間隔。不屬於任何檔案的步驟，例如 ``--execute_str`` 的步驟，會組成名為
+``webrunner`` 的 suite。
+
+合併
+----
+
+``webrunner --merge-reports OUT BASE...`` 合併多次執行的 JSON 與 JUnit 報告。在 Python 中，使用
+``je_web_runner.utils.generate_report.report_merge`` 的 ``merge_reports(output_base, bases)``。
+
+趨勢與 pull request 留言
+------------------------
 
 .. list-table::
    :header-rows: 1
-   :widths: 25 25 50
+   :widths: 46 54
 
-   * - 欄位
-     - 型別
-     - 說明
-   * - ``function_name``
-     - ``str``
-     - 執行的函式名稱
-   * - ``local_param``
-     - ``dict | None``
-     - 傳遞給函式的參數
-   * - ``time``
-     - ``str``
-     - 執行時間戳記
-   * - ``program_exception``
-     - ``str``
-     - 例外訊息或 ``"None"``
+   * - ``je_web_runner.utils`` 中的函式
+     - 用途
+   * - ``trend_dashboard.trend.compute_trend(ledger_path)``、``render_html(trend)``
+     - 依紀錄檔計算每天的通過率與耗時，輸出為 HTML 頁面
+   * - ``pr_comment.poster.post_or_update_comment(repo, pr_number, body, token)``
+     - 在 pull request 留下一則留言，之後的執行會更新它
+   * - ``a11y_trend.trend.aggregate_history(history)``、``render_html(points)``
+     - 每天的無障礙違規，依影響程度統計
+   * - ``perf_drift.drift.detect_drift(metrics)``、``assert_no_regression(report)``
+     - 找出效能數字的緩慢退步
+   * - ``workspace_lock.lock.build_lock()``、``write_lock``、``diff_locks``
+     - 記錄執行時的套件、驅動程式與瀏覽器版本，並比較兩份紀錄

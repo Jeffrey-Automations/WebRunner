@@ -1,96 +1,97 @@
-Remote Automation (Socket Server)
-=================================
+TCP server
+==========
 
-Overview
---------
+The TCP server runs action lists sent by another process. Any language that can open a socket can drive WebRunner this
+way.
 
-WebRunner includes a multi-threaded TCP socket server for remote automation control.
-This enables cross-language support -- any language that supports TCP sockets
-(Java, C#, Go, etc.) can send automation commands to WebRunner.
-
-Starting the Server
--------------------
+Start the server
+----------------
 
 .. code-block:: python
+
+    import threading
 
     from je_web_runner import start_web_runner_socket_server
 
-    server = start_web_runner_socket_server(host="localhost", port=9941)
-
-The server starts in a background daemon thread and is ready to accept connections immediately.
-
-You can also override the host and port via command-line arguments:
-
-.. code-block:: bash
-
-    python your_script.py localhost 9941
-
-Client Connection Example
--------------------------
-
-.. code-block:: python
-
-    import socket
-    import json
-
-    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    sock.connect(("localhost", 9941))
-
-    # Send actions as JSON (UTF-8 encoded)
-    actions = [
-        ["WR_get_webdriver_manager", {"webdriver_name": "chrome"}],
-        ["WR_to_url", {"url": "https://example.com"}],
-        ["WR_quit"]
-    ]
-    sock.send(json.dumps(actions).encode("utf-8"))
-
-    # Receive results (ends with "Return_Data_Over_JE\n")
-    response = sock.recv(4096).decode("utf-8")
-    print(response)
-
-    # Shutdown server
-    sock.send("quit_server".encode("utf-8"))
-
-Protocol
---------
+    server = start_web_runner_socket_server(host="localhost", port=9941, auth_token="a-long-random-token")
+    threading.Event().wait()     # the server runs in a daemon thread, so keep the program alive
 
 .. list-table::
    :header-rows: 1
-   :widths: 30 70
+   :widths: 25 20 55
 
-   * - Property
-     - Value
-   * - Default host
-     - ``localhost``
-   * - Default port
+   * - Parameter
+     - Default
+     - Meaning
+   * - ``host``
+     - ``"localhost"``
+     - Address to listen on
+   * - ``port``
      - ``9941``
-   * - Encoding
-     - UTF-8
-   * - Message format
-     - JSON array of actions
-   * - Max receive buffer
-     - 8192 bytes
-   * - Response terminator
-     - ``Return_Data_Over_JE``
-   * - Shutdown command
-     - ``quit_server``
-   * - Threading model
-     - Multi-threaded (``socketserver.ThreadingMixIn``)
+     - Port to listen on; ``0`` picks a free one, given by ``server.server_address``
+   * - ``auth_token``
+     - ``None``
+     - When set, every request must carry it
+   * - ``certfile``, ``keyfile``
+     - ``None``
+     - PEM files; TLS is used when both are given
 
-Response Format
----------------
+.. warning::
 
-After executing actions, the server sends results back one by one.
-Each result is followed by a newline (``\n``).
-The final message is always ``Return_Data_Over_JE\n``.
+   Whoever can reach the port can run any command, JavaScript included. Keep the server on ``localhost``. If it has to
+   be reachable from other machines, set ``auth_token`` and TLS.
 
-If an error occurs, the error message is sent to the client followed by the same terminator.
+Send actions from Python
+------------------------
 
-Server Classes
---------------
+.. code-block:: python
 
-**TCPServerHandler** (extends ``socketserver.BaseRequestHandler``):
-Handles incoming requests, parses JSON, executes actions, and returns results.
+    import json
+    import socket
 
-**TCPServer** (extends ``socketserver.ThreadingMixIn, socketserver.TCPServer``):
-Multi-threaded TCP server with a ``close_flag`` attribute for shutdown control.
+    from je_web_runner import send_command
+
+    actions = [
+        ["WR_new_driver", {"webdriver_name": "chrome"}],
+        ["WR_to_url", {"url": "https://example.com"}],
+        ["WR_get_title"],
+        ["WR_quit_all"],
+    ]
+    with socket.create_connection(("localhost", 9941)) as connection:
+        reply = send_command(connection, json.dumps(actions), auth_token="a-long-random-token")
+    print(reply.decode("utf-8"))
+
+The reply has one line for each action: its result, or its error, as text. ``send_command`` handles one command per
+connection. ``encode_frame`` and ``read_frame`` are the two halves it is made of.
+
+The protocol
+------------
+
+A request is a header line with the length of the body in bytes, then the body:
+
+.. code-block:: text
+
+    WRLEN <bytes>
+    <body>
+
+The body is the action list as UTF-8 JSON. With ``auth_token`` set, the token and a newline come before it. The reply
+has the same form.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 65
+
+   * - Case
+     - What happens
+   * - The token is missing or wrong
+     - The reply is ``unauthorized`` and nothing runs
+   * - The body is ``quit_server``
+     - The server stops
+   * - The request is larger than 8 MiB
+     - It is dropped
+   * - The client sends nothing for 30 seconds
+     - The connection is closed
+
+Clients written for older versions may send the JSON without the header. They receive each result followed by a newline,
+then the line ``Return_Data_Over_JE``. New clients should send the header: without it the server has to guess where a
+request ends.

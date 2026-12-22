@@ -1,51 +1,57 @@
 建立專案
 ========
 
-概述
-----
+起始工作區
+----------
 
-WebRunner 可以產生快速啟動的專案結構，包含範例 JSON 關鍵字檔案和 Python 執行器腳本。
+.. code-block:: bash
 
-用法
-----
+    webrunner --init my_tests
+
+會寫出：
+
+.. code-block:: text
+
+    my_tests/
+    ├── actions/sample.json              # 範例動作檔
+    ├── .webrunner/action-schema.json    # 給編輯器用的 JSON schema
+    ├── .webrunner/drivers.json          # 固定驅動程式版本的範本
+    ├── .webrunner/ledger.json           # 空的執行紀錄
+    ├── .githooks/pre-commit             # commit 前檢查動作檔
+    ├── .github/workflows/webrunner.yml  # GitHub Actions 工作流程
+    ├── .gitignore
+    └── README.md
+
+目錄必須位於工作目錄之內。已存在的檔案會保留。在 Python 中使用 ``init_workspace``：
+
+.. code-block:: python
+
+    from je_web_runner.utils.bootstrapper import init_workspace
+
+    init_workspace("my_tests")
+
+Python 腳本範本
+---------------
+
+``create_project_dir`` 是較舊的範本，會寫出範例動作檔與執行它們的 Python 腳本：
 
 .. code-block:: python
 
     from je_web_runner import create_project_dir
 
-    # 在當前工作目錄建立
-    create_project_dir()
-
-    # 在指定路徑建立
-    create_project_dir(project_path="./my_project")
-
-    # 自訂父目錄名稱
-    create_project_dir(project_path="./my_project", parent_name="MyTest")
-
-命令列方式
-----------
-
-.. code-block:: bash
-
-    python -m je_web_runner --create_project ./my_project
-
-產生的結構
-----------
+    create_project_dir(project_path=".", parent_name="WebRunner")
 
 .. code-block:: text
 
-    my_project/WebRunner/
+    WebRunner/
     ├── keyword/
-    │   ├── keyword1.json          # 範例動作檔案（成功案例）
-    │   ├── keyword2.json          # 範例動作檔案（成功案例）
-    │   └── bad_keyword_1.json     # 範例動作檔案（失敗案例）
+    │   ├── keyword1.json          # 開啟 Firefox 並調整視窗大小
+    │   ├── keyword2.json          # 開啟頁面並在欄位輸入
+    │   └── bad_keyword_1.json     # 載入執行器會拒絕的套件
     └── executor/
-        ├── executor_one_file.py   # 執行單一 JSON 檔案
-        ├── executor_folder.py     # 執行資料夾中所有 JSON 檔案
-        └── executor_bad_file.py   # 執行失敗案例檔案
-
-參數
-----
+        ├── executor_one_file.py   # 執行 keyword1.json
+        ├── executor_folder.py     # 執行 keyword/ 內的所有檔案
+        └── executor_bad_file.py   # 執行 bad_keyword_1.json，會失敗
 
 .. list-table::
    :header-rows: 1
@@ -55,8 +61,10 @@ WebRunner 可以產生快速啟動的專案結構，包含範例 JSON 關鍵字�
      - 預設值
      - 說明
    * - ``project_path``
-     - 當前工作目錄
-     - 專案建立路徑
+     - 工作目錄
+     - 建立專案目錄的位置
    * - ``parent_name``
      - ``"WebRunner"``
-     - 頂層專案目錄名稱
+     - 專案目錄的名稱
+
+同名的既有檔案會被覆寫。

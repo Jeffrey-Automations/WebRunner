@@ -1,72 +1,76 @@
-測試記錄
+測試紀錄
 ========
 
-概述
-----
+測試紀錄是一次執行中對瀏覽器的呼叫清單，所有報告都由它產生。
 
-所有 WebRunner 動作都可以自動記錄，用於稽核追蹤和報告產生。
-全域實例 ``test_record_instance`` 管理記錄狀態和儲存記錄。
-
-啟用記錄
---------
-
-記錄預設為停用。在執行動作前啟用：
+紀錄預設是關閉的。命令列的 ``--report`` 會開啟它；其他情況要在想列入報告的動作之前自己開啟：
 
 .. code-block:: python
 
     from je_web_runner import test_record_instance
 
     test_record_instance.set_record_enable(True)
+    # ... 執行動作 ...
+    for record in test_record_instance.test_record_list:
+        print(record["function_name"], record["program_exception"])
 
-或透過動作執行器：
+    test_record_instance.clean_record()
+
+在動作檔中：
+
+.. code-block:: json
+
+    [["WR_set_record_enable", {"set_enable": true}]]
+
+會記錄什麼
+----------
+
+Selenium 與 Playwright 包裝器的每次呼叫都會記錄，不論來自動作檔或 Python；非同步執行的每個指令也會記錄。
+
+不經過包裝器的指令不會留下紀錄：``WR_assert_var``、``WR_fail``、HTTP 與資料庫指令、大部分的函式庫稽核，以及不存在的
+指令名稱。它們失敗時，失敗會出現在輸出、``execute_action`` 的結果與結束狀態中，但 **不會出現在報告裡**。
+``WR_assert_title`` 只會記錄讀取標題的那次呼叫。在 CI 中請以結束狀態為準，不要只看報告。
+
+一筆紀錄的內容
+--------------
 
 .. code-block:: python
 
-    from je_web_runner import execute_action
-
-    execute_action([
-        ["WR_set_record_enable", {"set_enable": True}],
-    ])
-
-存取記錄
---------
-
-.. code-block:: python
-
-    records = test_record_instance.test_record_list
-
-    for record in records:
-        print(record)
-
-記錄格式
---------
-
-每筆記錄是一個字典，包含以下欄位：
+    {
+        "function_name": "webdriver wrapper to_url",
+        "local_param": {"url": "https://example.com"},
+        "time": "2026-12-22 12:00:00",
+        "program_exception": "None",
+    }
 
 .. list-table::
    :header-rows: 1
-   :widths: 25 25 50
+   :widths: 28 72
 
    * - 欄位
-     - 型別
      - 說明
    * - ``function_name``
-     - ``str``
-     - 執行的函式名稱
+     - 執行的包裝器與方法，例如 ``webdriver wrapper to_url``
    * - ``local_param``
-     - ``dict | None``
-     - 傳遞給函式的參數
+     - 參數
    * - ``time``
-     - ``str``
-     - 執行時間戳記
+     - 完成時間
    * - ``program_exception``
-     - ``str``
-     - 例外寫成 ``Type('message')``\ （它的 ``repr``；若 ``repr`` 不含訊息，例如
-       Selenium 的例外，則補上訊息），成功時為 ``"None"``
+     - 錯誤的文字；通過時是文字 ``"None"``
+   * - ``handled_exception``
+     - 只在測試自己處理了失敗時出現，例如有 ``on_error`` 的 ``WR_try``。這種紀錄算通過。
 
-清除記錄
---------
+.. list-table::
+   :header-rows: 1
+   :widths: 35 65
 
-.. code-block:: python
-
-    test_record_instance.clean_record()
+   * - ``test_record_instance`` 的成員
+     - 用途
+   * - ``set_record_enable(set_enable=True)``
+     - 開啟或關閉紀錄
+   * - ``test_record_list``
+     - 目前的紀錄
+   * - ``clean_record()``
+     - 清除所有紀錄
+   * - ``init_record``
+     - 紀錄是否開啟

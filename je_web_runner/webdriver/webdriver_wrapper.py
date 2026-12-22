@@ -5,8 +5,8 @@ WebDriverWrapper: Selenium wrapper assembled from theme-specific mixins.
 各主題方法分散在 ``_wrapper_mixins/`` 下，本檔保留：
 This file keeps only:
 
-* 瀏覽器 / Options / webdriver_manager 對應表 (測試會 ``patch.dict`` 這幾個名稱)
-  Browser / Options / webdriver_manager dicts (test code ``patch.dict``s these)
+* 瀏覽器 / Options / webdriver_manager 對應表 (測試會以 ``patch.dict`` 替換這幾個名稱)
+  Browser / Options / webdriver_manager dicts (test code patches these with ``patch.dict``)
 * ``WebDriverWrapper`` 類別本體 (__init__ + 生命週期 + 元素 + 等待 + quit)
   The ``WebDriverWrapper`` class itself (lifecycle + element finding + waits + quit)
 * ``webdriver_wrapper_instance`` 全域單例 / module-level singleton

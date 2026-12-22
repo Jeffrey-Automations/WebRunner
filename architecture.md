@@ -30,7 +30,7 @@ has a `WR_*` command or a stated reason for having none (`utils/executor/_adapte
 | `je_web_runner/pytest_plugin/`, `je_web_runner_pytest.py` | pytest plugin that collects action files as tests. The hooks are the top-level module `je_web_runner_pytest` (standard library and pytest only), so the `pytest11` entry point does not import `je_web_runner`; `pytest_plugin/nodes.py` runs the files and is imported only once a project has opted in. |
 | `je_web_runner/utils/` | One flat level of subpackages; functional areas below. |
 | `test/` | `unit_test/` (mock-based), `integration_test/` (real I/O, MCP / LSP / CLI subprocesses), `e2e_test/` (Selenium Grid). |
-| `docs/` | Sphinx sources (`docs/source/Eng`, `Zh`, `API`; longer architecture chapter in `docs/source/Eng/doc/architecture/architecture_doc.rst`), generated `docs/reference/command_reference.md` and `webrunner-action-schema.json`, IDE samples in `docs/ide/`. |
+| `docs/` | Sphinx sources: the manual in `docs/source/Eng` and `Zh`, nine chapters with the same pages in both, and `docs/source/API`, generated from the docstrings of the core modules when the manual is built, generated `docs/reference/command_reference.md` and `webrunner-action-schema.json`, IDE samples in `docs/ide/`. |
 | `examples/`, `docker/`, `web_runner_driver/` | Example scripts and action files, Selenium Grid compose file for e2e, driver build script. |
 
 **`utils/` functional areas** (examples, not exhaustive; `docs/reference/utils_index.md` lists every subpackage by layer):
@@ -181,7 +181,7 @@ anywhere in an action. `test/integration_test/test_autocontrol_bridge_real.py` c
 package and skips without it.
 
 **Public promise (README):** the top-level `webdriver_wrapper_instance`, `execute_action`, `TestObject` and the
-original CLI entry points (`-e`, `-d`, `--execute_str`) stay unchanged; README › Advanced WebDriverWrapper also keeps
+original CLI entry points (`-e`, `-d`, `--execute_str`) stay unchanged; README › Public API & Deprecation Policy also keeps
 `WebDriverWrapper` and the `_options_dict` / `_webdriver_dict` / `_webdriver_manager_dict` patch targets stable.
 
 **Supported module paths (public, README › Public API & Deprecation Policy):**

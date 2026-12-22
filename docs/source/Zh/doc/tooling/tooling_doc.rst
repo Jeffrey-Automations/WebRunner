@@ -1,101 +1,98 @@
-====
-工具
-====
-
-可靠度
-======
-
-* ``adaptive_retry.run_with_retry`` — 依 classifier 結果決定是否重試
-* ``linter.locator_strength.score_locator`` — locator 0–100 分強度評估
-* ``smart_wait.wait_for_fetch_idle`` / ``wait_for_spa_route_stable`` —
-  比 ``time.sleep`` 智慧的 SPA 等待
-* ``throttler.throttle("svc")`` — 跨 shard 的檔案信號量
-
-Browser pool / BiDi bridge
-==========================
-
-* ``browser_pool.BrowserPool`` — 暖機 N 個 browser instance、checkout/
-  checkin、健康檢查與最大次數淘汰
-* ``bidi_backend.BidiBridge`` — 跨 Selenium 4 BiDi 與 Playwright 的
-  事件訂閱統一介面，可 ``register_translator`` 擴充
-
-HAR replay server
-=================
-
-把 ``har_replay.load_har("recorded.har")`` 載入後給
-``HarReplayServer(entries).start()`` 啟用本機 HTTP server，URL pattern
-支援字面 / glob / ``re:`` regex、重複條目自動輪播。
-
-Test impact analysis
+撰寫與維護測試的工具
 ====================
 
-``impact_analysis.build_index("./actions")`` 走訪 action JSON 建立
-locator / URL / template / command 反查表；
-``affected_action_files(index, locators=["primary_cta"])`` 回傳所有
-參考此 locator 的測試檔，搭配 ``sharding.diff_shard`` 做精準測試選擇。
-``build_index("./actions", cache_path=".webrunner_impact_cache.json")`` 只解析
-有變動的檔案：修改時間與大小相同就從快取沿用，時間變了（新 checkout）但
-SHA-256 相同也沿用。命令列上可用 ``-d DIR --affected-by locator:NAME``\ （或
-``url:`` / ``template:`` / ``command:``，可重複，``@檔案`` 讀清單）與
-``--changed-since REF``\ （改到的動作檔，加上與它們共用 locator 或範本的檔案）
-依影響範圍挑選，``--impact-cache PATH`` 快取索引。
+函式名稱都相對於 ``je_web_runner.utils``。許多功能也是命令列旗標（:doc:`../cli/cli_doc`）。
 
-Bootstrapper / driver pinner
-============================
+更快寫出測試
+------------
 
-* ``bootstrapper.init_workspace`` — 一鍵 scaffold 起手式
-  （sample actions / ledger / pre-commit / GitHub Actions）
-* ``driver_pin.install_for_browser`` — 讀 ``.webrunner/drivers.json``
-  下載並快取 driver，避開 webdriver-manager 的 GitHub API 限流
+.. list-table::
+   :header-rows: 1
+   :widths: 48 52
 
-Selenium → Playwright 翻譯
-==========================
+   * - 函式
+     - 用途
+   * - ``recorder`` （``WR_recorder_start``、``WR_recorder_save``）
+     - 將你在瀏覽器中的操作錄成草稿（:doc:`../integrations/integrations_doc`）
+   * - ``pom_codegen.codegen.discover_elements_from_html(html)``、``render_pom_module(elements)``
+     - 產生 Python 類別，為每個有 test id、id 或 name 的元素建立一個 ``TestObject``
+   * - ``md_authoring.markdown_to_actions.parse_markdown(text)``
+     - 將以文字寫成的清單轉成動作
+   * - ``form_autofill.autofill.plan_fill_actions(fields, fixture)``
+     - 產生填寫表單的動作，依名稱、標籤或類型辨識欄位
+   * - ``storybook.discovery.discover_stories(source)``、``plan_actions_for_stories``
+     - 產生逐一造訪 Storybook story 的動作
+   * - ``action_formatter.formatter.format_file(path)``
+     - 標準排版，同 ``--format``
 
-* ``sel_to_pw.translate_for_backend(actions, backend)`` — ``--backend`` 背後的嚴格翻譯器：清單或整份
-  文件、雙向皆可，會轉換引數並走訪區塊與 ``meta``。遇到沒有忠實對應的指令會丟出
-  ``BackendTranslationError``\ （``.problems``：位置、指令、原因）並列出全部。
-  ``how_translated(command, backend)`` 可查單一指令的處理方式。
-* ``sel_to_pw.translate_python_source`` — 常見 Selenium 寫法靜態翻譯成
-  Playwright 等價（``find_element(By.ID, "x")`` → ``page.locator("#x")``）
-* ``sel_to_pw.translate_action_list`` — ``WR_*`` action JSON 轉
-  ``WR_pw_*``、自動丟掉 ``WR_implicitly_wait``
+``parse_markdown`` 看得懂以下寫法，其他行會變成 ``WR_note``。
 
-Action formatter / Markdown 撰寫
-================================
+.. code-block:: text
 
-* ``action_formatter.format_actions`` — canonical 縮排與鍵順序，搭配
-  既有 LSP 一起用
-* ``md_authoring.parse_markdown`` — 用 Markdown bullet 寫測試流程，再
-  轉成 ``WR_*`` action JSON。無法辨識的條目保留為 ``WR_note``。產出的
-  每個命令都已註冊（``WR_assert_title``、``WR_press_keys``、
-  ``WR_render_template``、``WR_note``），結果可以直接執行；
-  ``WR_render_template`` 會填入動作範本並執行，遇到第一個失敗就停止。
+    - open https://example.com
+    - type "alice" into #user
+    - click button[type=submit]
+    - wait 1s
+    - assert title "Dashboard"
+    - press Enter
+    - screenshot
+    - run template accept_cookies
+    - quit
 
-Page Object codegen
-===================
+讓測試更穩定
+------------
 
-``pom_codegen.discover_elements_from_html`` 走過 HTML 抓
-``data-testid`` / ``id`` / form fields，``render_pom_module`` 產生
-Python POM 模組。
+.. list-table::
+   :header-rows: 1
+   :widths: 48 52
 
-Coverage map
-============
+   * - 函式
+     - 用途
+   * - ``WR_find_with_healing``、``WR_register_fallback_locator``
+     - 第一個定位器找不到元素時，改試其他定位器
+   * - ``smart_wait.smart_wait.wait_for_fetch_idle(driver)``、``wait_for_spa_route_stable``
+     - 等待單頁應用程式載入完成
+   * - ``adaptive_retry.policy.run_with_retry(func)``
+     - 只重試看起來是暫時性的失敗
+   * - ``browser_pool.pool.BrowserPool(factory, size)``
+     - 重複使用已啟動的瀏覽器
+   * - ``driver_pin.pinner.install_for_browser(pin_file, browser)``
+     - 使用檔案中指定的固定驅動程式版本
 
-* ``coverage_map.build_coverage_map`` — 從 action JSON 抽出 ``WR_to_url``
-  的 path 建立 route → files 反查表，``coverage.uncovered`` 找出未覆蓋
-  的 route
+``WR_sleep`` 等待固定的時間。``seconds`` 為負數或不是數字時，會拋出 ``ValueError``。
 
-WR_sleep
-========
+只執行相關的測試
+----------------
 
-Executor 內建的同步 sleep 命令，給 action JSON 用：
+.. code-block:: python
 
-.. code-block:: json
+    from je_web_runner.utils.impact_analysis import affected_action_files, build_index
 
-   [
-     ["WR_to_url", {"url": "https://example.com"}],
-     ["WR_sleep", {"seconds": 2.5}],
-     ["WR_get_screenshot_as_png"]
-   ]
+    index = build_index("./actions", cache_path=".webrunner_impact_cache.json")
+    print(affected_action_files(index, locators=["primary_cta"]))
 
-負數 / 非數字會丟 ``ValueError``，typo 不會被默默忽略。
+索引記錄了哪些檔案使用哪些定位器、網址、範本與指令，``--affected-by`` 與 ``--changed-since`` 都使用它。``coverage_map.coverage.build_coverage_map("./actions")``
+列出檔案造訪過的路由，對結果呼叫 ``uncovered(routes)`` 則列出沒有造訪的。
+
+改用 Playwright
+---------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 48 52
+
+   * - 函式
+     - 用途
+   * - ``sel_to_pw.translate_for_backend(actions, backend)``
+     - ``--backend`` 使用的嚴格翻譯。有無法忠實對應的指令時，拋出 ``BackendTranslationError`` 並全部列出。
+   * - ``sel_to_pw.how_translated(command, backend)``
+     - 查詢單一指令的處理方式
+   * - ``sel_to_pw.translate_action_list(actions)``
+     - 較簡單的改寫，將檔案轉成 ``WR_pw_*``，供你之後修改
+   * - ``sel_to_pw.translate_python_source(text)``
+     - 對 Python 中的 Selenium 程式碼提出建議
+
+其他工具
+--------
+
+``bidi_backend.bridge.BidiBridge().subscribe(target, event, callback)`` 可在任一後端監聽主控台與網路事件。
