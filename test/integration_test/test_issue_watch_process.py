@@ -1,4 +1,4 @@
-"""Real child-process termination/restart and local CLI drain with short fixture lease timings."""
+"""Real child-process termination/restart and local CLI drain; the crashed lease is expired by hand."""
 import json
 import os
 from pathlib import Path
@@ -7,7 +7,7 @@ import sys
 import threading
 import time
 
-from je_web_runner.utils.issue_worker.runtime import WorkerRuntime
+from je_web_runner.utils.issue_worker.runtime import STALE_SECONDS, WorkerRuntime
 from je_web_runner.utils.issue_worker.store import IssueStore
 
 CHILD = '''
@@ -16,7 +16,6 @@ from unittest.mock import patch
 import je_web_runner.utils.issue_worker.runtime as runtime
 from je_web_runner.utils.issue_worker import IssueWorker, IssueWorkerConfig
 runtime.HEARTBEAT_SECONDS = 0.03
-runtime.STALE_SECONDS = 0.5
 worker = IssueWorker(IssueWorkerConfig(sys.argv[1], "fixture", "worker-bot", poll_seconds=0.05))
 worker.run_once = lambda: {"status": "idle"}
 try:
@@ -37,8 +36,13 @@ def wait_for(predicate, timeout=15):
     return False
 
 
-def test_watch_process_crash_restart_and_cli_stop(tmp_path, monkeypatch):
-    monkeypatch.setattr("je_web_runner.utils.issue_worker.runtime.STALE_SECONDS", 0.5)
+def expire_lease(runtime):
+    """Age the last heartbeat past the lease, as waiting STALE_SECONDS after a crash would."""
+    with runtime.store.connection() as connection:
+        connection.execute("UPDATE worker_runtime SET heartbeat=heartbeat-?", (STALE_SECONDS + 1,))
+
+
+def test_watch_process_crash_restart_and_cli_stop(tmp_path):
     state = tmp_path / "state"
     runtime = WorkerRuntime(IssueStore(state))
     environment = dict(os.environ, WEBRUNNER_LOG_PATH=os.devnull)
@@ -58,7 +62,9 @@ def test_watch_process_crash_restart_and_cli_stop(tmp_path, monkeypatch):
         assert duplicate.wait(timeout=15) != 0
         first.kill()
         first.wait(timeout=5)
-        assert wait_for(lambda: runtime.health()["status"] == "stale")
+        # A shortened lease would also expire under a live worker that the machine stalls for a moment.
+        expire_lease(runtime)
+        assert runtime.health()["status"] == "stale"
         successor = launch()
         assert wait_for(lambda: runtime.health().get("instance") != first_instance and
                         runtime.health()["status"] == "healthy")

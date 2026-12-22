@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261222-01 | 2026-12-22 | Stop the watch-process test from losing its worker to a half-second lease | #done #tests #ci | [2026-12](2026-12.md) |
 | U-20261216-03 | 2026-12-16 | Keep the --report base and the --lint and --format targets inside the working directory | #fix #security | [2026-12](2026-12.md) |
 | U-20261216-02 | 2026-12-16 | Settle the SonarCloud findings left on the dev to main pull request | #fix #quality | [2026-12](2026-12.md) |
 | U-20261216-01 | 2026-12-16 | Keep file paths of config, init, schema and report merge inside the working directory | #fix #security #quality | [2026-12](2026-12.md) |
