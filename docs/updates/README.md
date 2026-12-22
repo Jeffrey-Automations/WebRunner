@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261223-01 | 2026-12-23 | Keep the trace when Firefox loses its window, and let the executor script fail | #test #ci #firefox #incident | [2026-12](2026-12.md) |
 | U-20261222-17 | 2026-12-22 | The runner image can be pulled without a login | #docker #kubernetes #release #decision #done | [2026-12](2026-12.md) |
 | U-20261222-16 | 2026-12-22 | Let two integration scripts fail when their browser commands do | #fix #test #ci #done | [2026-12](2026-12.md) |
 | U-20261222-15 | 2026-12-22 | Translate files between the backends without a silent change of meaning, in both directions | #done #fix #backends #selenium #playwright | [2026-12](2026-12.md) |
