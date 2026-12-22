@@ -69,8 +69,8 @@ def test_a_getter_that_fails_is_recorded_once(monkeypatch):
     assert _outcomes() == [("webdriver wrapper get_title", False)]
 
 
-def test_switching_recording_on_is_not_a_step():
-    record_store.init_record = False
+def test_switching_recording_on_is_not_a_step(monkeypatch):
+    monkeypatch.setattr(record_store, "init_record", False)
     executor.execute_action([["WR_set_record_enable", {"set_enable": True}], ["WR_set_var", {"name": "a", "value": 1}]])
     assert _outcomes() == [("WR_set_var", True)]
 
