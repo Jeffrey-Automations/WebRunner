@@ -126,7 +126,8 @@ def test_api_version_compat_response():
     good = api.api_version_compat_check_response("/users", fields, {"id": 1})
     assert good == {"endpoint": "/users", "passed": True, "error": ""}
     bad = api.api_version_compat_check_response("/users", fields, {"id": "1"})
-    assert bad["passed"] is False and "old client expects integer" in bad["error"]
+    assert bad["passed"] is False
+    assert "old client expects integer" in bad["error"]
     json.dumps(bad)
     assert api.api_version_compat_assert_response("/users", fields, {"id": 1}) is True
     with pytest.raises(WebRunnerException):
@@ -182,7 +183,8 @@ STREAM = {
 
 def test_grpc_streaming_assert_commands():
     parsed = api.grpc_streaming_assert_parse(STREAM)
-    assert parsed["mode"] == "bidi" and len(parsed["frames"]) == 3
+    assert parsed["mode"] == "bidi"
+    assert len(parsed["frames"]) == 3
     json.dumps(parsed)
     assert api.grpc_streaming_assert_status(STREAM) is True
     assert api.grpc_streaming_assert_frames(STREAM, min_count=1, max_count=2, max_bytes=1000) == 2
@@ -265,7 +267,8 @@ def test_idempotency_check_commands():
     first = {"status_code": 201, "body": {"id": 7, "request_id": "a"}, "side_effect_count": 1}
     repeat = {"status_code": 201, "body": {"id": 7, "request_id": "b"}, "side_effect_count": 1}
     report = api.idempotency_check_compare(first, repeat, ignore_body_keys=["request_id"])
-    assert report["passed"] is True and report["violations"] == []
+    assert report["passed"] is True
+    assert report["violations"] == []
     json.dumps(report)
     assert api.idempotency_check_compare(first, repeat)["violations"] == ["response body differs between calls"]
     conflict = {"status_code": 409, "body": {"id": 7, "request_id": "a"}, "side_effect_count": 1}
@@ -273,7 +276,8 @@ def test_idempotency_check_commands():
     with pytest.raises(WebRunnerException):
         api.idempotency_check_assert(first, conflict)
     key = api.idempotency_check_key(["user-1", 100])
-    assert len(key) == 64 and key == api.idempotency_check_key(["user-1", 100])
+    assert len(key) == 64
+    assert key == api.idempotency_check_key(["user-1", 100])
     assert key != api.idempotency_check_key(["user-1", 101])
 
 
@@ -410,7 +414,8 @@ def test_graphql_network_commands():
         )
     assert result == answer
     sent = opened.call_args.args[0]
-    assert json.loads(sent.data)["variables"] == {"id": "1"} and sent.get_header("Authorization") == "Bearer x"
+    assert json.loads(sent.data)["variables"] == {"id": "1"}
+    assert sent.get_header("Authorization") == "Bearer x"
     json.dumps(result)
     schema = {"data": {"__schema": {"types": [{"name": "Query"}, {"name": "User"}]}}}
     with patch("je_web_runner.utils.graphql.client.urllib.request.urlopen", _urlopen_returning(schema)):
@@ -438,7 +443,8 @@ def test_graphql_field_commands():
 
 def test_api_mock_commands():
     route = api2.api_mock_register("GET", "https://api.test/users/*", body={"id": 1}, times=1)
-    assert route["url_pattern"] == "https://api.test/users/*" and route["response"]["body"] == {"id": 1}
+    assert route["url_pattern"] == "https://api.test/users/*"
+    assert route["response"]["body"] == {"id": 1}
     json.dumps(route)
     answer = api2.api_mock_match("get", "https://api.test/users/1")
     assert answer == {"status": 200, "headers": {"content-type": "application/json"}, "body": '{"id": 1}'}
@@ -470,7 +476,8 @@ def test_har_replay_commands(tmp_path):
     with pytest.raises(WebRunnerException):
         api2.har_replay_calls()
     started = api2.har_replay_start(str(har_file))
-    assert started["base_url"] == f"http://127.0.0.1:{started['port']}" and started["entries"] == 2
+    assert started["base_url"] == f"http://127.0.0.1:{started['port']}"
+    assert started["entries"] == 2
     with pytest.raises(WebRunnerException):
         api2.har_replay_start(str(har_file))
     assert _http(started["base_url"] + "/users/42?verbose=1") == (200, '{"id": 42, "name": "Ann"}')
@@ -495,12 +502,14 @@ def test_mock_services_commands():
     status, body = _http(oauth["token_url"], data=b"grant_type=client_credentials")
     assert status == 200
     smtp = api2.mock_services_start_smtp()
-    assert smtp["host"] == "127.0.0.1" and smtp["port"] > 0
+    assert smtp["host"] == "127.0.0.1"
+    assert smtp["port"] > 0
     with smtplib.SMTP(smtp["host"], smtp["port"], timeout=5) as client:
         client.sendmail("app@x.test", ["user@x.test"], "Subject: Hi\r\n\r\nYour code is 1234\r\n")
     captured = api2.mock_services_captured()
     assert captured["oauth_tokens"] == [json.loads(body)["access_token"]]
-    assert len(captured["smtp_messages"]) == 1 and "Your code is 1234" in captured["smtp_messages"][0]
+    assert len(captured["smtp_messages"]) == 1
+    assert "Your code is 1234" in captured["smtp_messages"][0]
     assert api2.mock_services_stop() == captured
     assert api2.mock_services_stop() == {"oauth_tokens": [], "smtp_messages": []}
 
@@ -509,7 +518,8 @@ def test_mock_services_commands():
 
 def test_email_deliverability_commands():
     headers = api2.email_deliverability_parse(RAW_MAIL)
-    assert headers["subject"] == ["Welcome aboard"] and "dkim-signature" in headers
+    assert headers["subject"] == ["Welcome aboard"]
+    assert "dkim-signature" in headers
     audit = api2.email_deliverability_audit(RAW_MAIL, expected_policy="reject")
     assert {name: result["passed"] for name, result in audit.items()} == {
         "spf": True, "dkim": True, "dmarc": True, "list_unsubscribe": True, "no_bcc_leak": True,
@@ -541,7 +551,8 @@ def test_email_render_load_and_assert(tmp_path):
     (tmp_path / "two.eml").write_bytes(EML.replace("Welcome aboard", "Reset").encode("utf-8"))
     loaded = api2.email_render_load_eml(str(tmp_path / "one.eml"))
     assert len(loaded) == 1
-    assert loaded[0]["subject"] == "Welcome aboard" and loaded[0]["to"] == ["a@x.test", "b@x.test"]
+    assert loaded[0]["subject"] == "Welcome aboard"
+    assert loaded[0]["to"] == ["a@x.test", "b@x.test"]
     assert "<table>" in loaded[0]["html_body"]
     json.dumps(loaded)
     assert [mail["subject"] for mail in api2.email_render_load_eml(str(tmp_path))] == ["Welcome aboard", "Reset"]
@@ -576,14 +587,16 @@ def test_email_render_screenshots(tmp_path):
             email, str(tmp_path), viewports=[{"name": "tablet", "width": 768, "height": 1024}],
         )
     assert [shot["viewport"] for shot in shots] == ["desktop-light", "desktop-dark", "mobile-light"]
-    assert shots[2]["width"] == 390 and shots[0]["screenshot_path"].endswith("m1_x_test__desktop-light.png")
+    assert shots[2]["width"] == 390
+    assert shots[0]["screenshot_path"].endswith("m1_x_test__desktop-light.png")
     json.dumps(shots)
     assert driver.set_window_size.call_args_list[1].args == (800, 1200)
     schemes = [call.args[1]["features"][0]["value"] for call in driver.execute_cdp_cmd.call_args_list]
     assert schemes == ["light", "dark", "light", "light"]
     opened = driver.get.call_args.args[0]
     assert base64.b64decode(opened.split("base64,", 1)[1]) == b"<p>Hello</p>"
-    assert [shot["viewport"] for shot in custom] == ["tablet"] and driver.save_screenshot.call_count == 4
+    assert [shot["viewport"] for shot in custom] == ["tablet"]
+    assert driver.save_screenshot.call_count == 4
     with patch.object(api2, "selenium_driver", return_value=driver), pytest.raises(WebRunnerException):
         api2.email_render_screenshots({"message_id": "m2", "text_body": "plain"}, str(tmp_path))
 
@@ -675,7 +688,9 @@ def test_push_delivery_commands():
                        "android": {"ttl": "3600s", "collapse_key": "order"}}}
     apns = {"aps": {"alert": {"title": "Hi", "body": "Order shipped"}}}
     checked = api2.push_delivery_check(fcm, collapse=True)
-    assert checked["passed"] is True and checked["error"] == "" and checked["size_bytes"] > 50
+    assert checked["passed"] is True
+    assert checked["error"] == ""
+    assert checked["size_bytes"] > 50
     json.dumps(checked)
     leaked = {"message": {"token": "t", "notification": {"title": "Hi", "body": "mail ann@x.test"}}}
     assert "PII" in api2.push_delivery_check(leaked)["error"]
@@ -698,13 +713,16 @@ def test_slack_digest_commands():
         "cost": {"current_usd": 120, "previous_usd": 100}, "extra_lines": ["Nightly is green"],
     }
     payload = api2.slack_digest_payload(digest, channel="#qa")
-    assert payload["channel"] == "#qa" and len(payload["blocks"]) == 6
+    assert payload["channel"] == "#qa"
+    assert len(payload["blocks"]) == 6
     assert payload["blocks"][1]["text"]["text"] == "*Suite pass rate:* 95.0% (▲5.0 pts vs prev)"
     json.dumps(payload)
     card = api2.slack_digest_teams_card(digest)
-    assert card["type"] == "AdaptiveCard" and len(card["body"]) == 6
+    assert card["type"] == "AdaptiveCard"
+    assert len(card["body"]) == 6
     text = api2.slack_digest_text(digest)
-    assert "`login.json` (score 0.42)" in text and "<#12|#12> Rework cart — risk 81.5" in text
+    assert "`login.json` (score 0.42)" in text
+    assert "<#12|#12> Rework cart — risk 81.5" in text
     assert "Nothing notable" in api2.slack_digest_text({})
     with pytest.raises(WebRunnerException):
         api2.slack_digest_payload({"suite_pass_rate": 95})
@@ -727,7 +745,8 @@ def test_webhook_receiver_commands():
     assert _http(base_url + "/hook?x=1", data=body, headers={"X-Signature": "abc"})[0] == 200
     assert _http(base_url + "/ping")[0] == 200
     received = api2.webhook_receiver_received(path="/hook", method="post")
-    assert len(received) == 1 and received[0]["query"] == {"x": ["1"]}
+    assert len(received) == 1
+    assert received[0]["query"] == {"x": ["1"]}
     assert json.loads(received[0]["body"]) == {"event": "paid", "order": 7}
     json.dumps(received)
     assert len(api2.webhook_receiver_received()) == 2

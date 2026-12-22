@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261222-08 | 2026-12-22 | Fix the issue worker after the rename, a flaky browser test and the SonarCloud findings | #fix #quality #test #done | [2026-12](2026-12.md) |
 | U-20261222-07 | 2026-12-22 | Close the open findings of the code review | #security #fix #test #done | [2026-12](2026-12.md) |
 | U-20261222-06 | 2026-12-22 | Put every step in the reports | #fix #test #done | [2026-12](2026-12.md) |
 | U-20261222-05 | 2026-12-22 | Rewrite the manual and the three READMEs | #docs #done | [2026-12](2026-12.md) |

@@ -52,7 +52,7 @@ class TestTables(unittest.TestCase):
         for package in PACKAGES:
             has_command = any(name.startswith(f"WR_{package}_") for name in COMMANDS)
             self.assertTrue(has_command or package in python_only, package)
-        self.assertTrue(set(python_only) <= set(PACKAGES))
+        self.assertLessEqual(set(python_only), set(PACKAGES))
         for reason in python_only.values():
             self.assertTrue(reason.strip())
 
@@ -65,8 +65,8 @@ class TestTables(unittest.TestCase):
             self.assertTrue((function.__doc__ or "").strip(), name)
 
     def test_network_commands_are_commands(self):
-        self.assertTrue(_commands_ai.NETWORK_COMMANDS <= set(_commands_ai.AI_COMMANDS))
-        self.assertTrue(_commands_ai_2.NETWORK_COMMANDS <= set(_commands_ai_2.AI_2_COMMANDS))
+        self.assertLessEqual(_commands_ai.NETWORK_COMMANDS, set(_commands_ai.AI_COMMANDS))
+        self.assertLessEqual(_commands_ai_2.NETWORK_COMMANDS, set(_commands_ai_2.AI_2_COMMANDS))
         self.assertIsInstance(_commands_ai.NETWORK_COMMANDS, frozenset)
         self.assertIsInstance(_commands_ai_2.NETWORK_COMMANDS, frozenset)
 

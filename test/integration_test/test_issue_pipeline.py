@@ -208,8 +208,8 @@ class FixtureAPI:
         self.pr_posts += 1
         row = {"number": 40, "html_url": self.url + "/pull/40", "state": "open", "body": data["body"],
                "user": {"login": "worker-bot"}, "head": {"ref": data["head"], "sha": self.refs[data["head"]],
-               "repo": {"full_name": "Integration-Automation/WebRunner"}},
-               "base": {"ref": "dev", "repo": {"full_name": "Integration-Automation/WebRunner"}}}
+               "repo": {"full_name": "Jeffrey-Automations/WebRunner"}},
+               "base": {"ref": "dev", "repo": {"full_name": "Jeffrey-Automations/WebRunner"}}}
         self.prs.append(row)
         if self.lose_pr_reply:
             self.lose_pr_reply = False
@@ -371,18 +371,22 @@ def test_ready_issue_to_single_reviewed_pr_with_real_regression_evidence(pipelin
     worker, api, original = pipeline
     preview = worker.run_once(dry_run=True)
     assert len(preview["preview"]) == 1
-    assert api.owner == "" and api.model_calls == 0
+    assert api.owner == ""
+    assert api.model_calls == 0
     result = worker.run_once()
     assert result["status"] == "awaiting_review", result
     assert api.checks == [1, 0]  # real failing baseline, real passing patched test
-    assert api.model_calls == 3 and len(api.prs) == 1
+    assert api.model_calls == 3
+    assert len(api.prs) == 1
     assert api.pr_posts == 1
-    assert "automation-review" in api.labels and "automation-ready" not in api.labels
+    assert "automation-review" in api.labels
+    assert "automation-ready" not in api.labels
     assert len(api.comments) == 1
     assert "return 1" in (original / "je_web_runner/calc.py").read_text()
     assert worker.run_once()["status"] == "idle"
     encoded = json.dumps(worker.status())
-    assert "fixture-github-secret" not in encoded and "fixture-jira-secret" not in encoded
+    assert "fixture-github-secret" not in encoded
+    assert "fixture-jira-secret" not in encoded
     assert all(auth is None for _method, path, auth in api.requests if path.startswith("/api/"))
 
 
@@ -395,7 +399,8 @@ def test_lost_pr_reply_recovers_without_second_pr_or_model_run(pipeline):
     worker.store.save(uncertain["key"], uncertain["status"], uncertain["data"])
     recovered = worker.run_once(discover=False)
     assert recovered["status"] == "awaiting_review", recovered
-    assert api.pr_posts == 1 and api.model_calls == 3
+    assert api.pr_posts == 1
+    assert api.model_calls == 3
     assert recovered["data"]["report_pending"] is False
 
 
@@ -409,7 +414,8 @@ def test_cli_preview_uses_platform_reads_without_claiming_or_running_a_model(pip
                             timeout=30, check=False)
     assert result.returncode == 0, result.stderr
     assert len(json.loads(result.stdout)["preview"]) == 1
-    assert api.owner == "" and api.model_calls == 0
+    assert api.owner == ""
+    assert api.model_calls == 0
     assert worker.status() == []
 
 
@@ -427,8 +433,10 @@ def test_real_runtime_model_container_and_reviewed_delivery(pipeline, lose_reply
         result = worker.run_once(discover=False)
         assert worker.config.max_tools - result["data"]["tool_count"] == calls
     assert result["status"] == "awaiting_review", result
-    assert api.checks[0] == 1 and api.checks[-1] == 0
-    assert api.pr_posts == 1 and len(api.prs) == 1
+    assert api.checks[0] == 1
+    assert api.checks[-1] == 0
+    assert api.pr_posts == 1
+    assert len(api.prs) == 1
     assert api.model_calls == 0  # The fixture model endpoint must never be used here.
     assert "return 1" in (original / "je_web_runner/calc.py").read_text()
     assert "fixture-github-secret" not in json.dumps(worker.status())
@@ -452,9 +460,11 @@ def test_real_runtime_review_revises_same_pr_and_recovers_lost_reference(pipelin
     recovered = worker.run_once(discover=False)
     assert recovered["status"] == "awaiting_review", recovered
     assert recovered["data"]["review_rounds"] == 1
-    assert api.pr_posts == 1 and len(api.pr_comments) == 1
+    assert api.pr_posts == 1
+    assert len(api.pr_comments) == 1
     assert api.model_calls == 0
-    assert api.checks[0] == 1 and api.checks[-1] == 0
+    assert api.checks[0] == 1
+    assert api.checks[-1] == 0
     code = git_run(api.git_root, ["show", ":je_web_runner/calc.py"])
     function = next(node for node in ast.parse(code).body if isinstance(node, ast.FunctionDef) and node.name == "value")
     assert ast.get_docstring(function)
@@ -484,7 +494,9 @@ def test_soak_observer_requires_a_successful_poll_after_the_injected_failures():
     assert "recovered" not in observed  # Starting a new preflight clears the error before any successful poll.
     health["phase"] = "waiting"
     _observe_soak_health(health, observed, instances, faults)
-    assert "recovered" in observed and instances == {"first"} and not faults
+    assert "recovered" in observed
+    assert instances == {"first"}
+    assert not faults
 
 
 @pytest.mark.parametrize("pipeline", [{"source": "github"}], indirect=True)
@@ -540,7 +552,8 @@ def test_real_runtime_watch_soak(pipeline):
     if seconds >= 150:
         assert observed == {"429", "503", "disconnect", "recovered"}, report
         assert len(instances) >= 2, report
-    assert len(api.prs) == 1 and api.pr_posts == 1
+    assert len(api.prs) == 1
+    assert api.pr_posts == 1
     assert worker.health()["status"] == "stopped"
 
 
@@ -582,7 +595,8 @@ def test_watch_recovers_after_rate_limit_and_tcp_disconnect(pipeline):
         monitor_thread.join(timeout=5)
     assert faults == []
     assert worker.status()[0]["status"] == "awaiting_review"
-    assert api.pr_posts == 1 and len(api.prs) == 1
+    assert api.pr_posts == 1
+    assert len(api.prs) == 1
 
 
 @pytest.mark.parametrize("pipeline", ["github", "jira"], indirect=True)
@@ -611,7 +625,8 @@ def test_review_updates_original_pr_with_real_git_and_tests_and_recovers_lost_re
     recovered = worker.run_once(discover=False)
     assert recovered["status"] == "awaiting_review", recovered
     assert recovered["data"]["review_rounds"] == 1
-    assert api.pr_posts == 1 and len(api.pr_comments) == 1
+    assert api.pr_posts == 1
+    assert len(api.pr_comments) == 1
     assert api.model_calls == 6
     assert api.checks == [1, 0, 0, 0]  # baseline/final on initial delivery and revision
     assert "Return two for callers" in git_run(api.git_root, ["show", ":je_web_runner/calc.py"])
@@ -630,7 +645,8 @@ def test_requirement_analysis_produces_tree_bound_evidence_in_the_pr(pipeline):
     assert evidence["tree"] == result["data"]["validated_tree"]
     assert evidence["criteria"][0]["status"] == "evidence_passed"
     assert '"business_verified": false' in api.prs[0]["body"]
-    assert api.model_calls == 4 and api.coding_calls == 3
+    assert api.model_calls == 4
+    assert api.coding_calls == 3
 
 
 def test_requirement_questions_reach_source_without_coding_or_pr(pipeline):
@@ -640,6 +656,7 @@ def test_requirement_questions_reach_source_without_coding_or_pr(pipeline):
     api.requirement_reply["questions"] = ["Which return value is correct?"]
     result = worker.run_once()
     assert result["status"] == "needs_info", result
-    assert api.coding_calls == 0 and api.pr_posts == 0
+    assert api.coding_calls == 0
+    assert api.pr_posts == 0
     assert "Which return" in api.comments[0]["body"]
     assert "return 1" in (original / "je_web_runner/calc.py").read_text()

@@ -15,6 +15,7 @@ from je_web_runner.utils.issue_worker.store import IssueStore
 from je_web_runner.utils.issue_worker.types import IssueWorkerError
 
 HEARTBEAT_SECONDS = 10
+_OWNERSHIP_LOST = "watch ownership was lost"
 STALE_SECONDS = 45
 
 
@@ -65,11 +66,11 @@ class WorkerRuntime:
     def assert_allowed(self) -> None:
         """Fence stale daemons and refuse manual run while another watch owns this directory."""
         if self.lost.is_set():
-            raise IssueWorkerError("watch ownership was lost")
+            raise IssueWorkerError(_OWNERSHIP_LOST)
         health = self.health()
         if self.token:
             if health.get("instance") != self.token or health["status"] in {"stopped", "stale"}:
-                raise IssueWorkerError("watch ownership was lost")
+                raise IssueWorkerError(_OWNERSHIP_LOST)
         elif health["active"] and health["status"] != "stale":
             raise IssueWorkerError("another watch owns this state directory")
 
@@ -90,7 +91,7 @@ class WorkerRuntime:
                  time.time() - STALE_SECONDS),
             )
             if cursor.rowcount != 1:
-                raise IssueWorkerError("watch ownership was lost")
+                raise IssueWorkerError(_OWNERSHIP_LOST)
 
     def begin_job(self, key: str) -> bool:
         """Atomically order drain requests against taking the next job."""

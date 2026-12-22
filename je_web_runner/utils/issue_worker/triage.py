@@ -29,13 +29,13 @@ def assess_issue(snapshot: IssueSnapshot, config: IssueWorkerConfig) -> dict[str
     if len(body) >= 40:
         score += 20
         signals.append("description_present")
-    if re.search(r"acceptance|expected|驗收|验收|預期|预期|- \[[ xX]\]", body, re.IGNORECASE):
+    if re.search(r"acceptance|expected|驗收|验收|預期|预期|- \[[ x]\]", body, re.IGNORECASE):
         score += 25
         signals.append("acceptance_described")
     if re.search(r"test|pytest|測試|测试|重現|复现|reproduce", body, re.IGNORECASE):
         score += 15
         signals.append("test_or_reproduction_described")
-    if re.search(r"[\w/-]+\.(py|html|js|rst|md)\b", body):
+    if re.search(r"[\w/-]\.(?:py|html|js|rst|md)\b", body):
         score += 10
         signals.append("source_paths_present")
     manual = sorted(labels & MANUAL_LABELS)

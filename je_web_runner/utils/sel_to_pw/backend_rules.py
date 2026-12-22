@@ -185,7 +185,8 @@ def _attach(args: dict[str, Any]) -> list[Action]:
     if str(args.get("webdriver_name", "chrome")).lower() not in ("chrome", "chromium", "edge"):
         raise Untranslatable("Playwright attaches over the DevTools protocol, to Chromium browsers only")
     address = _text(args.get("debugger_address"), "debugger_address")
-    endpoint = address if "://" in address else f"http://{address}"
+    # Chrome's DevTools endpoint speaks plain HTTP only.
+    endpoint = address if "://" in address else f"http://{address}"  # NOSONAR python:S5332
     return [["WR_pw_connect_over_cdp", {"endpoint_url": endpoint}]]
 
 

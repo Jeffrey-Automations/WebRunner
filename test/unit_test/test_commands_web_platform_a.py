@@ -220,7 +220,8 @@ def test_compression_streams_compress_in_page(driver: Any) -> None:
     driver.execute_script.return_value = "H4sIAAAA"
     assert run("WR_compression_streams_compress", "payload", "deflate-raw") == "H4sIAAAA"
     script, algorithm, text = driver.execute_script.call_args.args
-    assert script.startswith("return (") and script.endswith(")(arguments[0], arguments[1]);")
+    assert script.startswith("return (")
+    assert script.endswith(")(arguments[0], arguments[1]);")
     assert (algorithm, text) == ("deflate-raw", "payload")
     with pytest.raises(CompressionStreamsError):
         run("WR_compression_streams_compress", "payload", "lzma")
@@ -274,7 +275,8 @@ def test_cookie_store_api_assert() -> None:
 def test_cookie_store_api_changes(driver: Any) -> None:
     driver.execute_script.return_value = CHANGES
     events = run("WR_cookie_store_api_changes")
-    assert events[0]["deleted"] == ["old"] and events[0]["changed"][0]["name"] == "sid"
+    assert events[0]["deleted"] == ["old"]
+    assert events[0]["changed"][0]["name"] == "sid"
     assert run("WR_cookie_store_api_assert_change", events, "old")["timestamp_ms"] == pytest.approx(12.5)
     assert run("WR_cookie_store_api_assert_change", CHANGES, "sid")["changed"][0]["value"] == "new"
     with pytest.raises(CookieStoreApiError, match="no change event"):
@@ -304,7 +306,8 @@ def test_credential_management_harvest_and_assert(driver: Any) -> None:
         "WR_credential_management_assert", harvested, stored_id="amy@example.com",
         prevent_silent_access=1, mediation="required", forbid_password=True,
     )
-    assert log["prevent_count"] == 1 and log["stored"][0]["id"] == "amy@example.com"
+    assert log["prevent_count"] == 1
+    assert log["stored"][0]["id"] == "amy@example.com"
 
 
 def test_credential_management_assert_fails() -> None:
@@ -325,7 +328,9 @@ def test_file_system_access_install(driver: Any) -> None:
     files = [{"name": "notes.txt", "contents": "hello"}]
     assert run("WR_file_system_access_install", files, save_suggested_name="out.txt") is True
     script = script_of(driver)
-    assert '"name": "notes.txt"' in script and '"mime_type": "text/plain"' in script and '"out.txt"' in script
+    assert '"name": "notes.txt"' in script
+    assert '"mime_type": "text/plain"' in script
+    assert '"out.txt"' in script
     with pytest.raises(FileSystemAccessError, match="non-empty string"):
         run("WR_file_system_access_install", [{"contents": "nameless"}])
     with pytest.raises(FileSystemAccessError, match="must be an object"):
@@ -355,9 +360,11 @@ def test_file_system_access_assert_fails() -> None:
 def test_indexed_db_explorer_harvest(driver: Any) -> None:
     driver.execute_script.return_value = IDB
     snapshot = run("WR_indexed_db_explorer_harvest", "todo-db")
-    assert snapshot["stores"]["todos"]["keys"] == [1, 2] and snapshot["version"] == 3
+    assert snapshot["stores"]["todos"]["keys"] == [1, 2]
+    assert snapshot["version"] == 3
     script = script_of(driver)
-    assert script.startswith("return (async function") and 'const dbName = "todo-db";' in script
+    assert script.startswith("return (async function")
+    assert 'const dbName = "todo-db";' in script
     assert run("WR_indexed_db_explorer_assert", snapshot, "todos", minimum=2) == {
         "name": "todo-db", "stores": ["todos"], "records": 2,
     }
@@ -434,7 +441,8 @@ def test_notifications_audit_assert_fails() -> None:
 def test_payment_request_assert_install(driver: Any) -> None:
     assert run("WR_payment_request_assert_install", {"payerEmail": "amy@example.com"}) is True
     script, canned = driver.execute_script.call_args.args
-    assert "__wr_payment__" in script and canned == {"payerEmail": "amy@example.com"}
+    assert "__wr_payment__" in script
+    assert canned == {"payerEmail": "amy@example.com"}
     run("WR_payment_request_assert_install")
     assert driver.execute_script.call_args.args[1] == {}
     with pytest.raises(PaymentRequestAssertError, match="must be an object"):
@@ -525,7 +533,8 @@ def test_speculation_rules_build_tag() -> None:
         prefetch=[{"urls": ["/next"], "eagerness": "eager"}],
         prerender=[{"source": "document", "where": {"href_matches": "/product/*"}}],
     )
-    assert tag.startswith('<script type="speculationrules">') and tag.endswith("</script>")
+    assert tag.startswith('<script type="speculationrules">')
+    assert tag.endswith("</script>")
     assert json.loads(tag[len('<script type="speculationrules">'):-len("</script>")]) == {
         "prefetch": [{"source": "list", "urls": ["/next"], "eagerness": "eager"}],
         "prerender": [{"source": "document", "where": {"href_matches": "/product/*"}, "eagerness": "moderate"}],
@@ -561,7 +570,8 @@ def test_speech_api_assert_push_and_harvest(driver: Any) -> None:
     driver.execute_script.return_value = True
     assert run("WR_speech_api_assert_push_transcript", "open settings") is True
     script, text = driver.execute_script.call_args.args
-    assert "pushTranscript(arguments[0])" in script and text == "open settings"
+    assert "pushTranscript(arguments[0])" in script
+    assert text == "open settings"
     driver.execute_script.return_value = [{"text": "Hi", "lang": "en-GB", "volume": 0}]
     assert run("WR_speech_api_assert_harvest") == [
         {"text": "Hi", "lang": "en-GB", "rate": 1.0, "pitch": 1.0, "volume": 0.0},

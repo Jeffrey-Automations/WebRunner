@@ -362,25 +362,27 @@ def mask_sensitive_events(events: Iterable[dict]) -> list[dict]:
     event's ``url``, and the ``key`` of a ``key`` event that is not a named key
     (a typed character must never be kept).
     """
-    masked: list[dict] = []
-    for event in events:
-        copy = dict(event)
-        if copy.get("type") in _VALUE_EVENT_TYPES and not copy.get("masked"):
-            value = copy.get("value", "")
-            if _looks_sensitive(copy.get("selector", ""), value):
-                copy["value"] = MASKED_VALUE
-                copy["masked"] = True
-        if copy.get("type") == "assert" and not copy.get("masked"):
-            if _looks_sensitive(copy.get("selector", ""), copy.get("text", "")):
-                copy["text"] = MASKED_VALUE
-                copy["masked"] = True
-        if copy.get("type") == "key" and _named_key(copy.get("key"), _KEY_NAMES) is None:
-            copy["key"] = MASKED_VALUE
-            copy["masked"] = True
-        if isinstance(copy.get("url"), str):
-            copy["url"] = mask_url(copy["url"])
-        masked.append(copy)
-    return masked
+    return [_masked_event(event) for event in events]
+
+
+def _typed_field(kind: Any) -> str | None:
+    """The field of an event of type ``kind`` that holds what the page shows or the user typed."""
+    if kind in _VALUE_EVENT_TYPES:
+        return "value"
+    return "text" if kind == "assert" else None
+
+
+def _masked_event(event: dict) -> dict:
+    """A copy of ``event`` without the secrets it holds."""
+    copy = dict(event)
+    field = _typed_field(copy.get("type"))
+    if field and not copy.get("masked") and _looks_sensitive(copy.get("selector", ""), copy.get(field, "")):
+        copy.update({field: MASKED_VALUE, "masked": True})
+    if copy.get("type") == "key" and _named_key(copy.get("key"), _KEY_NAMES) is None:
+        copy.update({"key": MASKED_VALUE, "masked": True})
+    if isinstance(copy.get("url"), str):
+        copy["url"] = mask_url(copy["url"])
+    return copy
 
 
 def _resolve_driver(driver_or_wrapper) -> Any:

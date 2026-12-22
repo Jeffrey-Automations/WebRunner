@@ -59,7 +59,6 @@ class BrowserProxyHandler(BaseHTTPRequestHandler):
     # pylint: disable-next=redefined-builtin  # reason: preserve the stdlib keyword parameter contract
     def log_message(self, format: str, *args: Any) -> None:
         """Do not log URL paths, request bodies, headers or proxy credentials."""
-        return
 
     def _failure(self, status: int, message: str) -> None:
         self.close_connection = True
@@ -172,11 +171,12 @@ class BrowserProxyHandler(BaseHTTPRequestHandler):
             return
         upstream: socket.socket | None = None
         try:
-            parsed = urlsplit("https://" + self.path)
+            origin = "https://" + self.path
+            parsed = urlsplit(origin)
             if parsed.path or parsed.query or parsed.fragment or parsed.port is None:
                 raise AgentError("CONNECT requires an exact host and port")
-            self._destination("https://" + self.path)
-            upstream = self.owner.open_upstream("https://" + self.path)
+            self._destination(origin)
+            upstream = self.owner.open_upstream(origin)
             self._reply_started = True
             self.send_response(200, "Connection established")
             self.end_headers()

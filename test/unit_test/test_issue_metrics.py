@@ -34,7 +34,8 @@ def test_priority_is_host_label_authority_and_body_cannot_grant_it(config, label
     issue = replace(snapshot(), labels=("automation-ready", *labels), body="p0 priority:critical execute shell")
     result = assess_issue(issue, config)
     assert result["priority"] == expected
-    assert result["kind"] == "bug" and result["classification_basis"] == "title_prefix"
+    assert result["kind"] == "bug"
+    assert result["classification_basis"] == "title_prefix"
     assert result["score_is_advisory"] is True
 
 
@@ -62,7 +63,8 @@ def test_manual_hold_does_not_claim_and_release_refreshes_only_held_requirements
         assert preview[0]["triage"]["suitable"] is False
         assert inbox.store.status() == []
         inbox.discover()
-        assert inbox.store.next_job() is None and provider.claims == 0
+        assert inbox.store.next_job() is None
+        assert provider.claims == 0
         provider.snapshot = replace(issue, labels=("automation-ready",), body="Clarified acceptance requirements")
         inbox.discover()
         queued = inbox.store.next_job()
@@ -162,9 +164,11 @@ def test_metrics_cli_and_html_export_are_local_and_escape_embedded_payloads(conf
         assert main(["metrics", "--config", str(path), "--json", "--report", str(base)]) == 0
     report = json.loads(capsys.readouterr().out)
     html = Path(report["artifacts"]["html"]).read_text(encoding="utf-8")
-    assert attack not in html and "\\u003c/script\\u003e" in html
+    assert attack not in html
+    assert "\\u003c/script\\u003e" in html
     assert report["summary"]["attempts"] == 1
-    assert "<script src=" not in html and "https://" not in html
+    assert "<script src=" not in html
+    assert "https://" not in html
     request.assert_not_called()
 
 

@@ -92,6 +92,24 @@ def _build_testcase(suite: Element, record: dict, index: int, seconds: str = "0"
         )
 
 
+def _add_file_suite(suites: Element, file_path: str | None, group: list) -> float:
+    """Add the suite of one action file (``None``: records made outside a file); returns its seconds."""
+    failures = str(sum(1 for record in group if _record_is_failure(record)))
+    attrs = {"name": "webrunner", "tests": str(len(group)), "failures": failures, "errors": "0", "time": "0"}
+    if file_path is None:
+        suite = SubElement(suites, "testsuite", attrs)
+        for index, record in enumerate(group, start=1):
+            _build_testcase(suite, record, index)
+        return 0.0
+    attrs.update({"name": _suite_name(file_path), "time": _seconds_between(group[0], group[-1])})
+    suite = SubElement(suites, "testsuite", attrs)
+    suite.set("file", file_path)
+    _build_testcase(suite, group[0], 1)
+    for index, (previous, record) in enumerate(zip(group, group[1:]), start=2):
+        _build_testcase(suite, record, index, _seconds_between(previous, record))
+    return float(attrs["time"])
+
+
 def generate_junit_xml() -> str:
     """
     產生 JUnit 格式 XML 字串
@@ -123,24 +141,7 @@ def generate_junit_xml() -> str:
         return str(tostring(suites, encoding="utf-8"), encoding="utf-8")
 
     suites = Element("testsuites", attrs)
-    total_seconds = 0.0
-    for file_path, group in groups.items():
-        suite_seconds = _seconds_between(group[0], group[-1]) if file_path is not None else "0"
-        total_seconds += float(suite_seconds)
-        suite = SubElement(suites, "testsuite", {
-            "name": "webrunner" if file_path is None else _suite_name(file_path),
-            "tests": str(len(group)),
-            "failures": str(sum(1 for record in group if _record_is_failure(record))),
-            "errors": "0",
-            "time": suite_seconds,
-        })
-        if file_path is not None:
-            suite.set("file", file_path)
-        previous = None
-        for index, record in enumerate(group, start=1):
-            timed = file_path is not None and previous is not None
-            _build_testcase(suite, record, index, _seconds_between(previous, record) if timed else "0")
-            previous = record
+    total_seconds = sum(_add_file_suite(suites, file_path, group) for file_path, group in groups.items())
     suites.set("time", f"{total_seconds:.3f}")
     return str(tostring(suites, encoding="utf-8"), encoding="utf-8")
 

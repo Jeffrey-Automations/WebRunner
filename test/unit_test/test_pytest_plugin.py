@@ -272,4 +272,5 @@ def test_document_problem_tells_action_documents_from_other_json():
     assert document_problem({"login": {"by": "id"}})[0] is False
     assert document_problem("text")[0] is False
     claimed, problem = document_problem({"webdriver_wrapper": []})
-    assert claimed is True and problem
+    assert claimed is True
+    assert problem

@@ -13,7 +13,12 @@ import time
 from pathlib import Path
 from typing import Any
 
-from je_web_runner.utils.issue_worker.types import EnvironmentUnavailable, IssueWorkerConfig, IssueWorkerError
+from je_web_runner.utils.issue_worker.types import (
+    CHANGED_PYTHON,
+    EnvironmentUnavailable,
+    IssueWorkerConfig,
+    IssueWorkerError,
+)
 from je_web_runner.utils.issue_worker.workspace import IssueWorkspace
 
 # This directory is a fresh container's private tmpfs, never a shared host temporary path.
@@ -72,8 +77,8 @@ class PodmanSandbox:
                    if path.endswith(".py") and (workspace.root / path).exists()]
         command = []
         for argument in self.config.checks[check]:
-            command.extend(changed if argument == "{changed_python}" else [argument])
-        if "{changed_python}" in self.config.checks[check] and not changed:
+            command.extend(changed if argument == CHANGED_PYTHON else [argument])
+        if CHANGED_PYTHON in self.config.checks[check] and not changed:
             return []
         return [
             self.executable, "run", "--rm", "--name", name, "--label", self.label,

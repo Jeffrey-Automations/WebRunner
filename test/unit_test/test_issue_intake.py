@@ -8,7 +8,13 @@ import pytest
 from je_web_runner.utils.issue_worker.inbox import IssueInbox
 from je_web_runner.utils.issue_worker.providers import GitHubIssues, JiraIssues, adf_document, adf_text
 from je_web_runner.utils.issue_worker.store import IssueStore
-from je_web_runner.utils.issue_worker.types import IssueSnapshot, IssueWorkerConfig, IssueWorkerError, ProviderError
+from je_web_runner.utils.issue_worker.types import (
+    REPOSITORY,
+    IssueSnapshot,
+    IssueWorkerConfig,
+    IssueWorkerError,
+    ProviderError,
+)
 from je_web_runner.utils.issue_worker.http import PlatformClient
 
 
@@ -18,7 +24,7 @@ def config(tmp_path, **kwargs):
 
 def snapshot(**kwargs):
     values = dict(source="github", external_id="12", title="Fix behavior", body="Expected behavior and reproduction",
-                  url="https://github.com/Integration-Automation/WebRunner/issues/12", labels=("automation-ready",))
+                  url="https://github.com/Jeffrey-Automations/WebRunner/issues/12", labels=("automation-ready",))
     values.update(kwargs)
     return IssueSnapshot(**values)
 
@@ -27,6 +33,9 @@ def test_config_is_closed_and_relative_state_is_resolved(tmp_path):
     path = tmp_path / "config.json"
     path.write_text(json.dumps({"state_dir": "state", "model": "local-model", "github_bot": "worker-bot"}))
     assert IssueWorkerConfig.load(path).state_dir == str(tmp_path / "state")
+    path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")),
+                                "repository": "Integration-Automation/WebRunner"}), encoding="utf-8")
+    assert IssueWorkerConfig.load(path).repository == REPOSITORY  # the organization was renamed
     with pytest.raises(IssueWorkerError):
         config(tmp_path, repository="other/repository")
     with pytest.raises(IssueWorkerError):

@@ -170,7 +170,7 @@ class TestCaptureAndHar(_BidiCase):
         self.events._on_script_message({"channel": selenium_events._DOM_CHANNEL, "data": {"value": "{bad"}})
         self.assertEqual([(m["type"], m["text"]) for m in self.events.console_messages()],
                          [("info", "hi"), ("error", "boom")])
-        self.assertEqual(self.events.network_responses()[0]["ok"], False)
+        self.assertIs(self.events.network_responses()[0]["ok"], False)
         self.assertEqual(self.events.dom_mutation_records(), [{"type": "childList", "added": 1}])
         with self.assertRaises(EventCaptureError):
             self.events.capture.assert_no_5xx()

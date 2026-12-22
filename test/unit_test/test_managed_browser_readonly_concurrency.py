@@ -82,7 +82,8 @@ def test_foreign_thread_refuses_before_browser_or_cleanup_access(readable, froze
         with pytest.raises(ManagedBrowserError, match="wrong_thread") as failure:
             future.result(timeout=3)
     assert failure.value.uncertain is False
-    assert effects == [] and readable.effects == []
+    assert effects == []
+    assert readable.effects == []
     assert not instance.closed
     assert instance._proxy.closed is frozen
     readable.browser.close.side_effect = None

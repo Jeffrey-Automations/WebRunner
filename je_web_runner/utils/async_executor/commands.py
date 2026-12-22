@@ -42,7 +42,9 @@ async def new_page(
     return session.current
 
 
-async def switch_to_page(session: AsyncSession, index: int) -> str:
+# Every command is awaited through one table, so one that has nothing to await is a coroutine as well. ``timeout`` is an
+# argument of the action file, in seconds.
+async def switch_to_page(session: AsyncSession, index: int) -> str:  # NOSONAR python:S7503
     """Make page ``index`` current; returns its URL."""
     return session.switch_to(index).url
 
@@ -78,13 +80,13 @@ async def title(session: AsyncSession) -> str:
     return await session.page.title()
 
 
-async def url(session: AsyncSession) -> str:
+async def url(session: AsyncSession) -> str:  # NOSONAR python:S7503
     """The current page's URL."""
     return session.page.url
 
 
 async def wait_for_selector(session: AsyncSession, selector: str, state: str = "visible",
-                            timeout: float = 10.0) -> None:
+                            timeout: float = 10.0) -> None:  # NOSONAR python:S7483
     """Wait until ``selector`` is ``attached`` / ``detached`` / ``visible`` / ``hidden`` (``timeout`` in seconds)."""
     await session.page.wait_for_selector(selector, state=state, timeout=float(timeout) * 1000)
 
@@ -124,12 +126,14 @@ async def sleep(
     await asyncio.sleep(float(seconds))
 
 
-async def websocket_messages(session: AsyncSession, direction: str | None = None) -> list[dict[str, Any]]:
+async def websocket_messages(  # NOSONAR python:S7503
+        session: AsyncSession, direction: str | None = None) -> list[dict[str, Any]]:
     """Every WebSocket frame the session's pages sent or received: ``{url, direction, payload}``."""
     return [frame for frame in session.websocket_frames if direction is None or frame["direction"] == direction]
 
 
-async def wait_for_websocket_message(session: AsyncSession, contains: str, timeout: float = 10.0) -> dict[str, Any]:
+async def wait_for_websocket_message(
+        session: AsyncSession, contains: str, timeout: float = 10.0) -> dict[str, Any]:  # NOSONAR python:S7483
     """Wait until a received WebSocket frame contains ``contains``; returns it."""
     deadline = time.monotonic() + float(timeout)
     while True:

@@ -34,7 +34,7 @@ class AcceptanceCriterion:
 
     def validate(self, config: IssueWorkerConfig) -> None:
         """Refuse invented check/scenario names and unverified criteria disguised as automated proof."""
-        if not isinstance(self.id, str) or not re.fullmatch(r"C[1-9][0-9]*", self.id):
+        if not isinstance(self.id, str) or not re.fullmatch(r"C[1-9]\d*", self.id, re.ASCII):
             raise IssueWorkerError("criterion IDs must be C1, C2, ...")
         _text(self.description, 1000)
         _names(self.checks, set(config.checks))
@@ -130,18 +130,21 @@ def requirement_revision(snapshot: dict[str, Any], feedback: list[dict[str, Any]
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
+def _evidence(kind: str, name: str, report: dict[str, Any], tree: str) -> dict[str, Any]:
+    """What one check says about a criterion, for exactly the files in ``tree``."""
+    return {"kind": kind, "name": name, "tree": report.get("tree"),
+            "passed": report.get("tree") == tree and report.get("passed") is True,
+            "not_run": report.get("not_run") is True}
+
+
 def criterion_evidence(analysis: dict[str, Any], data: dict[str, Any], tree: str) -> list[dict[str, Any]]:
     """Report supporting evidence honestly; even passing suites do not prove all business requirements."""
     result = []
     for criterion in analysis["criteria"]:
-        evidence = []
-        for kind, field in (("check", "checks"), ("browser", "browser_checks")):
-            names = criterion["checks"] if kind == "check" else criterion["browser"]
-            for name in names:
-                report = data.get(field, {}).get(name, {})
-                evidence.append({"kind": kind, "name": name, "tree": report.get("tree"),
-                                 "passed": report.get("tree") == tree and report.get("passed") is True,
-                                 "not_run": report.get("not_run") is True})
+        evidence = [_evidence(kind, name, data.get(field, {}).get(name, {}), tree)
+                    for kind, names, field in (("check", criterion["checks"], "checks"),
+                                               ("browser", criterion["browser"], "browser_checks"))
+                    for name in names]
         status = "manual_review"
         if any(not item["passed"] for item in evidence):
             status = "failed"

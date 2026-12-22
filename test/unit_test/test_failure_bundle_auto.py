@@ -44,7 +44,7 @@ class _BundleCase(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def bundle_files(self) -> list[Path]:
+    def _bundle_files(self) -> list[Path]:
         return sorted(self.bundles.glob("*.zip")) if self.bundles.exists() else []
 
 
@@ -53,13 +53,13 @@ class TestBundleOnFailure(_BundleCase):
     def test_off_by_default(self):
         executor.execute_action([FAILING])
         self.assertIsNone(executor.failure_bundle_dir)
-        self.assertEqual(self.bundle_files(), [])
+        self.assertEqual(self._bundle_files(), [])
 
     def test_a_failed_action_writes_one_bundle_and_names_it_in_the_record(self):
         executor.set_failure_bundle_dir(str(self.bundles))
         executor.variables.set("reason", "s3cret")
         records = executor.execute_action([["WR_set_var", {"name": "ok", "value": 1}], FAILING])
-        files = self.bundle_files()
+        files = self._bundle_files()
         self.assertEqual(len(files), 1)
         self.assertIn("WR_fail", files[0].name)
         self.assertTrue(any(str(files[0]) in str(value) for value in records.values()))
@@ -76,7 +76,7 @@ class TestBundleOnFailure(_BundleCase):
         with patch.object(action_executor, "_try_selenium_screenshot", return_value=b"\x89PNG-bytes"), \
                 patch.object(auto, "selenium_page_html", return_value="<html>page</html>"):
             executor.execute_action([FAILING])
-        entries = _entries(str(self.bundle_files()[0]))
+        entries = _entries(str(self._bundle_files()[0]))
         self.assertEqual(entries["artifacts/screenshot.png"], b"\x89PNG-bytes")
         self.assertEqual(entries["artifacts/dom.html"], b"<html>page</html>")
 
@@ -85,7 +85,7 @@ class TestBundleOnFailure(_BundleCase):
         path = self.folder / "login.json"
         path.write_text(json.dumps([FAILING]), encoding="utf-8")
         executor.execute_file(str(path))
-        manifest = json.loads(_entries(str(self.bundle_files()[0]))["manifest.json"])
+        manifest = json.loads(_entries(str(self._bundle_files()[0]))["manifest.json"])
         self.assertEqual(Path(manifest["metadata"]["file"]).name, "login.json")
 
     def test_skipped_actions_capture_nothing(self):
@@ -96,14 +96,14 @@ class TestBundleOnFailure(_BundleCase):
             executor.execute_action([FAILING, ["WR_set_var", {"name": "a", "value": 1}],
                                      ["WR_set_var", {"name": "b", "value": 2}]])
         # One failure: one bundle, and the screenshot was taken for it alone (once for the PNG, once for the zip).
-        self.assertEqual(len(self.bundle_files()), 1)
+        self.assertEqual(len(self._bundle_files()), 1)
         self.assertEqual(screenshot.call_count, 2)
         self.assertEqual(len(list((self.folder / "shots").glob("*.png"))), 1)
 
     def test_a_command_name_cannot_leave_the_directory(self):
         executor.set_failure_bundle_dir(str(self.bundles))
         executor.execute_action([["../../escape", {}]])
-        for path in self.bundle_files():
+        for path in self._bundle_files():
             self.assertEqual(path.parent, self.bundles)
         self.assertFalse((self.folder.parent / "escape.zip").exists())
 

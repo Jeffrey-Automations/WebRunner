@@ -282,9 +282,11 @@ def render_markdown(report: TriageReport, *, heading_level: int = 2) -> str:
         pieces.extend(f"{idx}. {line}" for idx, line in enumerate(report.next_steps, 1))
         pieces.append("")
     if report.suggested_fix:
-        pieces.append(f"{h2} Suggested fix")
-        pieces.append(report.suggested_fix)
-        pieces.append("")
+        pieces.extend([
+            f"{h2} Suggested fix",
+            report.suggested_fix,
+            "",
+        ])
     return "\n".join(pieces).rstrip() + "\n"
 
 

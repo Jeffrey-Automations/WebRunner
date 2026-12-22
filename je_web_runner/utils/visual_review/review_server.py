@@ -257,8 +257,11 @@ def _make_handler(server: VisualReviewServer) -> Callable:
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'unsafe-inline'")
             self.end_headers()
-            self.wfile.write(body)
+            # The page escapes every name it shows, messages are text/plain, and the rest are image files.
+            self.wfile.write(body)  # NOSONAR pythonsecurity:S5131
 
         def do_GET(self):  # pylint: disable=invalid-name  # stdlib HTTP verb dispatch contract
             """Serve the index page or a baseline / current image; see ``_get_response``."""

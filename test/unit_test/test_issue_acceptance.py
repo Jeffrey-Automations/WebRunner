@@ -143,7 +143,8 @@ def test_criteria_evidence_is_tree_bound_and_does_not_claim_business_proof(issue
     outcome, job, _planner, _sandbox = run_processor(issue_workspace, analysis())
     assert outcome == "ready"
     evidence = job["data"]["acceptance"]["criteria"][0]
-    assert evidence["status"] == "evidence_passed" and evidence["business_verified"] is False
+    assert evidence["status"] == "evidence_passed"
+    assert evidence["business_verified"] is False
     altered = criterion_evidence(job["data"]["analysis"], job["data"], "different-tree")
     assert altered[0]["status"] == "failed"
     provider = Mock(config=issue_workspace[0].config)
@@ -188,7 +189,8 @@ def test_browser_boundary_uses_trusted_code_and_rejects_forged_tree_evidence(iss
     with patch("je_web_runner.utils.issue_worker.browser_acceptance.PodmanSandbox._execute", execute):
         result = validator.check(workspace, "form", 10)
     assert result["passed"] is False
-    assert "--network=none" in captured and "--read-only" in captured
+    assert "--network=none" in captured
+    assert "--read-only" in captured
     assert "PYTHONPATH=/trusted" in captured
     assert "/trusted/entry.py" in captured
     assert validator.signature("form") == result["signature"]

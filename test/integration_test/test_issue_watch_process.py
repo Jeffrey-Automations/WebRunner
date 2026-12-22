@@ -67,7 +67,8 @@ def test_watch_process_crash_restart_and_cli_stop(tmp_path, monkeypatch):
                           encoding="utf-8")
         stopped = subprocess.run([sys.executable, "-m", "je_web_runner.issue_worker", "stop", "--config", str(config)],
                                  capture_output=True, env=environment, timeout=15, check=False)
-        assert stopped.returncode == 0 and json.loads(stopped.stdout)["stop_requested"] is True
+        assert stopped.returncode == 0
+        assert json.loads(stopped.stdout)["stop_requested"] is True
         assert successor.wait(timeout=15) == 0
         assert runtime.health()["status"] == "stopped"
         assert runtime.request_stop() is False

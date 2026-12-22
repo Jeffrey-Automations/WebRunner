@@ -75,9 +75,9 @@ webrunner-issue-worker = "je_web_runner.utils.cli.entry_points:issue_worker_main
 webrunner = "je_web_runner_pytest"
 
 [project.urls]
-Homepage = "https://github.com/Integration-Automation/WebRunner"
+Homepage = "https://github.com/Jeffrey-Automations/WebRunner"
 Documentation = "https://webrunner.readthedocs.io/en/latest/"
-Code = "https://github.com/Integration-Automation/WebRunner"
+Code = "https://github.com/Jeffrey-Automations/WebRunner"
 
 [project.readme]
 file = "README.md"

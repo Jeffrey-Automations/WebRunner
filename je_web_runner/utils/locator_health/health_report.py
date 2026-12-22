@@ -442,9 +442,11 @@ def render_health_markdown(report: LocatorHealthReport) -> str:
         "",
     ]
     if report.weakest:
-        pieces.append("### Weakest locators")
-        pieces.append("| File | Idx | Strategy | Value | Score | Reasons |")
-        pieces.append("|------|-----|----------|-------|-------|---------|")
+        pieces.extend([
+            "### Weakest locators",
+            "| File | Idx | Strategy | Value | Score | Reasons |",
+            "|------|-----|----------|-------|-------|---------|",
+        ])
         for f in report.weakest:
             value = (f.value[:60] + "…") if len(f.value) > 60 else f.value
             pieces.append(
@@ -453,9 +455,11 @@ def render_health_markdown(report: LocatorHealthReport) -> str:
             )
         pieces.append("")
     if report.fallback_offenders:
-        pieces.append("### Self-healing offenders (fallback fired at runtime)")
-        pieces.append("| File | Strategy | Hits | Fallback used | Rate |")
-        pieces.append("|------|----------|------|---------------|------|")
+        pieces.extend([
+            "### Self-healing offenders (fallback fired at runtime)",
+            "| File | Strategy | Hits | Fallback used | Rate |",
+            "|------|----------|------|---------------|------|",
+        ])
         for f in report.fallback_offenders:
             pieces.append(
                 f"| `{Path(f.file_path).name}` | `{f.strategy}` | {f.hits} | "

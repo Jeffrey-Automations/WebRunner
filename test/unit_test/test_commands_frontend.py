@@ -130,7 +130,8 @@ def test_forced_colors_profiles_and_apply(driver: MagicMock) -> None:
     assert method == "Emulation.setEmulatedMedia"
     assert {"name": "prefers-color-scheme", "value": "dark"} in params["features"]
     custom = part_one.forced_colors_mode_apply(forced_colors="active", contrast="more")
-    assert custom["name"] == "custom" and custom["forced_colors"] == "active"
+    assert custom["name"] == "custom"
+    assert custom["forced_colors"] == "active"
     with pytest.raises(ForcedColorsModeError):
         part_one.forced_colors_mode_apply(profile="sepia")
     with pytest.raises(ForcedColorsModeError):
@@ -141,7 +142,8 @@ def test_forced_colors_audit_and_assert() -> None:
     baseline = {".btn": {"background_color": "#fff", "color": "#000"}}
     broken = {"baseline": baseline, "dark": {".btn": {"background_color": "#000", "color": "#000"}}}
     report = _json(part_one.forced_colors_mode_audit(broken))
-    assert report["passed"] is False and report["invisible_in_modes"] == {"dark": [".btn"]}
+    assert report["passed"] is False
+    assert report["invisible_in_modes"] == {"dark": [".btn"]}
     with pytest.raises(ForcedColorsModeError):
         part_one.forced_colors_mode_assert_no_invisible(broken)
     fine = {"baseline": baseline, "dark": {".btn": {"background_color": "#000", "color": "#fff"}}}
@@ -155,7 +157,8 @@ def test_forced_colors_audit_and_assert() -> None:
 def test_number_currency_locale() -> None:
     assert _json(part_one.number_currency_locale_check("1.234,56 €", "de-DE", currency=True))["passed"] is True
     wrong = part_one.number_currency_locale_check("1,234.56", "de-DE", currency=True)
-    assert wrong["passed"] is False and len(wrong["problems"]) == 2
+    assert wrong["passed"] is False
+    assert len(wrong["problems"]) == 2
     assert part_one.number_currency_locale_assert_number("1,234.56", "en-US") is True
     with pytest.raises(NumberCurrencyLocaleError):
         part_one.number_currency_locale_assert_number("1,234.56", "de-DE")
@@ -175,7 +178,8 @@ def test_ocr_commands_on_a_file() -> None:
         assert part_one.ocr_assert_extract_text("chart.png", lang="deu") == "Q4  2025\nRevenue"
         backend.assert_called_with(lang="deu")
         found = _json(part_one.ocr_assert_contains("chart.png", "q4 2025"))
-        assert found["matched"] is True and found["mode"] == "contains"
+        assert found["matched"] is True
+        assert found["mode"] == "contains"
         assert part_one.ocr_assert_fuzzy("chart.png", "Q4 2025 Revenue")["score"] == pytest.approx(1.0)
         assert part_one.ocr_assert_any("chart.png", ["Costs", "Revenue"])["needle"] == "Revenue"
         with pytest.raises(OcrAssertError):
@@ -204,10 +208,12 @@ def test_pseudo_localization(driver: MagicMock) -> None:
     assert "{name}" in part_one.pseudo_localization_text("Hi {name}")
     catalogue = {"save": "Save changes", "ok": "OK"}
     pseudo = _json(part_one.pseudo_localization_catalogue(catalogue, bracket=False))
-    assert set(pseudo) == {"save", "ok"} and "Save" not in pseudo["save"]
+    assert set(pseudo) == {"save", "ok"}
+    assert "Save" not in pseudo["save"]
     leaked = "<button>Save changes</button><button>Save changes</button>"
     report = _json(part_one.pseudo_localization_scan(leaked, catalogue))
-    assert report["passed"] is False and report["hits"] == [{"string": "Save changes", "occurrences": 2}]
+    assert report["passed"] is False
+    assert report["hits"] == [{"string": "Save changes", "occurrences": 2}]
     driver.page_source = "<button>⟦Šäṽé⟧</button>"
     assert part_one.pseudo_localization_scan_page(catalogue)["passed"] is True
     assert part_one.pseudo_localization_assert_no_hardcoded("⟦Šäṽé⟧", catalogue) == 6
@@ -229,7 +235,8 @@ def test_rtl_layout_verify() -> None:
     assert good == {"document_dir": "rtl", "passed": True, "problems": []}
     assert part_one.rtl_layout_verify_assert(_rtl_payload(), ["nav li"], ["nav li"]) == 4
     bad = part_one.rtl_layout_verify_check(_rtl_payload("ltr", "12px"), ["nav li"])
-    assert bad["passed"] is False and len(bad["problems"]) == 2
+    assert bad["passed"] is False
+    assert len(bad["problems"]) == 2
     with pytest.raises(RtlLayoutVerifyError):
         part_one.rtl_layout_verify_assert(_rtl_payload("ltr"))
 
@@ -242,7 +249,8 @@ def test_screen_reader_runner() -> None:
         {"role": "button", "name": "Save"},
     ]}
     walked = _json(part_one.screen_reader_runner_walk(tree))
-    assert walked["speech"] == "heading level 1: Orders button: Save" and walked["passed"] is True
+    assert walked["speech"] == "heading level 1: Orders button: Save"
+    assert walked["passed"] is True
     assert part_one.screen_reader_runner_assert_no_violations(tree) == 2
     assert part_one.screen_reader_runner_assert_reads(tree, "save")["role"] == "button"
     with pytest.raises(ScreenReaderError):
@@ -271,12 +279,15 @@ def _images(folder: Path) -> tuple[str, str]:
 def test_visual_ai_files(tmp_path: Path) -> None:
     gradient, checker = _images(tmp_path)
     hashed = _json(part_one.visual_ai_hash(gradient))
-    assert hashed["kind"] == "dHash" and hashed["bits"] == "1" * 64 and hashed["hex"] == "f" * 16
+    assert hashed["kind"] == "dHash"
+    assert hashed["bits"] == "1" * 64
+    assert hashed["hex"] == "f" * 16
     assert len(part_one.visual_ai_hash(gradient, kind="phash", crop_box=[0, 0, 32, 32])["bits"]) == 63
     with pytest.raises(VisualAIError):
         part_one.visual_ai_hash(gradient, kind="md5")
     same = _json(part_one.visual_ai_compare(gradient, gradient))
-    assert same["composite"] == pytest.approx(1.0) and same["passed"] is True
+    assert same["composite"] == pytest.approx(1.0)
+    assert same["passed"] is True
     assert part_one.visual_ai_compare(gradient, checker)["passed"] is False
     assert part_one.visual_ai_assert_similar(gradient, gradient, mask_boxes=[[0, 0, 8, 8]])["passed"] is True
     with pytest.raises(VisualAIError):
@@ -341,9 +352,11 @@ def test_touch_gesture_builders() -> None:
     with pytest.raises(TouchGestureError):
         part_two.touch_gesture_tap(10, 20, hold_ms=100)
     swipe = part_two.touch_gesture_swipe(0, 0, 100, 0)
-    assert len(swipe["frames"]) == 9 and swipe["distance_px"] == pytest.approx(87.5)
+    assert len(swipe["frames"]) == 9
+    assert swipe["distance_px"] == pytest.approx(87.5)
     pinch = part_two.touch_gesture_pinch(50, 50, start_radius=10, end_radius=40)
-    assert len(pinch[0]["touchPoints"]) == 2 and pinch[-1]["type"] == "touchEnd"
+    assert len(pinch[0]["touchPoints"]) == 2
+    assert pinch[-1]["type"] == "touchEnd"
     with pytest.raises(TouchGestureError):
         part_two.touch_gesture_pinch(50, 50, start_radius=0, end_radius=40)
 
@@ -366,11 +379,13 @@ def test_touch_gesture_dispatch_and_assert(driver: MagicMock) -> None:
 
 def test_viewport_audit(driver: MagicMock) -> None:
     good = _json(part_two.viewport_audit_check(VIEWPORT_OK))
-    assert good["passed"] is True and good["parsed"]["width"] == "device-width"
+    assert good["passed"] is True
+    assert good["parsed"]["width"] == "device-width"
     locked = '<meta name="viewport" content="width=device-width, user-scalable=no">'
     assert len(part_two.viewport_audit_check(locked, notch_aware=True)["problems"]) == 2
     missing = part_two.viewport_audit_check("<html></html>")
-    assert missing["present"] is False and len(missing["problems"]) == 1
+    assert missing["present"] is False
+    assert len(missing["problems"]) == 1
     driver.page_source = VIEWPORT_OK
     assert part_two.viewport_audit_check_page()["passed"] is True
     assert part_two.viewport_audit_assert_meta(VIEWPORT_OK) == "width=device-width, initial-scale=1"
@@ -383,7 +398,8 @@ def test_viewport_audit(driver: MagicMock) -> None:
 def test_viewport_safe_area(driver: MagicMock) -> None:
     driver.execute_script.return_value = {"padding_top": "47px", "padding_bottom": "34px"}
     padding = part_two.viewport_audit_safe_area_page()
-    assert padding["padding_top"] == "47px" and padding["padding_left"] == "0px"
+    assert padding["padding_top"] == "47px"
+    assert padding["padding_left"] == "0px"
     assert part_two.viewport_audit_assert_safe_area(padding) is True
     with pytest.raises(ViewportAuditError):
         part_two.viewport_audit_assert_safe_area({"padding_top": "0px"})
@@ -394,7 +410,8 @@ def test_viewport_safe_area(driver: MagicMock) -> None:
 def test_virtual_keyboard(driver: MagicMock) -> None:
     driver.execute_script.return_value = {"viewport_width": 390, "viewport_height": 800, "scale": 1}
     before = _json(part_two.virtual_keyboard_snapshot_page())
-    assert before["viewport_height"] == 800 and before["keyboard_inset"] == ""
+    assert before["viewport_height"] == 800
+    assert before["keyboard_inset"] == ""
     after = {**before, "viewport_height": 500, "keyboard_inset": " 300px"}
     assert part_two.virtual_keyboard_assert_shrunk(before, after) == pytest.approx(300.0)
     with pytest.raises(VirtualKeyboardError):
@@ -446,7 +463,8 @@ def test_multi_tab(driver: MagicMock) -> None:
 def test_pom_codegen(driver: MagicMock) -> None:
     html = '<form><input id="email"><button data-testid="submit-btn">Go</button></form>'
     rendered = _json(part_two.pom_codegen_render(html, "LoginPage"))
-    assert "class LoginPage:" in rendered["source"] and "def submit_btn(self)" in rendered["source"]
+    assert "class LoginPage:" in rendered["source"]
+    assert "def submit_btn(self)" in rendered["source"]
     assert [item["strategy"] for item in rendered["elements"]] == ["ID", "CSS_SELECTOR"]
     with pytest.raises(PomCodegenError):
         part_two.pom_codegen_render(html, "not a class")
@@ -464,7 +482,8 @@ def test_state_diff(driver: MagicMock) -> None:
                       "local_storage": {"cart": "2"}, "session_storage": {}}
     after = {"cookies": before["cookies"], "local_storage": {"cart": "3", "seen": "1"}}
     diff = _json(part_two.state_diff_compare(before, after))
-    assert diff["has_changes"] is True and diff["cookies"]["changed"] == {}
+    assert diff["has_changes"] is True
+    assert diff["cookies"]["changed"] == {}
     assert diff["local_storage"] == {"added": {"seen": "1"}, "removed": {}, "changed": {"cart": ["2", "3"]}}
     assert part_two.state_diff_assert_no_change(before, before) is True
     assert part_two.state_diff_assert_no_change(before, after, allow_keys=["cart", "seen"]) is True
@@ -531,7 +550,8 @@ def test_visual_review(tmp_path: Path) -> None:
 def test_webauthn(driver: MagicMock) -> None:
     driver.execute_cdp_cmd.return_value = {"authenticatorId": "auth-1"}
     enabled = _json(part_two.webauthn_enable(transport="usb"))
-    assert enabled["authenticator_id"] == "auth-1" and enabled["transport"] == "usb"
+    assert enabled["authenticator_id"] == "auth-1"
+    assert enabled["transport"] == "usb"
     credential = {"credentialId": "YWJj", "rpId": "example.test", "isResidentCredential": True}
     assert part_two.webauthn_add_credential("auth-1", credential) is True
     driver.execute_cdp_cmd.assert_called_with(
@@ -556,7 +576,8 @@ def test_form_autofill() -> None:
     matches = _json(part_two.form_autofill_match(fields, fixture))
     assert [match["fixture_key"] for match in matches] == ["email", "password"]
     plan = part_two.form_autofill_plan(fields, fixture, {"strategy": "ID", "value": "go"})
-    assert len(plan) == 9 and plan[2] == ["WR_element_input", {"input_value": "user@example.test"}]
+    assert len(plan) == 9
+    assert plan[2] == ["WR_element_input", {"input_value": "user@example.test"}]
     assert plan[-1] == ["WR_element_click"]
     assert part_two.form_autofill_assert_all_matched(fields[:2], fixture) == 2
     with pytest.raises(FormAutoFillError):
@@ -572,7 +593,9 @@ def test_cross_browser(tmp_path: Path, driver: MagicMock) -> None:
     assert chrome == {"browser": "chrome", "title": "Home", "dom_text": "<html>home</html>"}
     firefox = {**chrome, "browser": "firefox", "title": "Home - Firefox"}
     report = _json(part_two.cross_browser_diff([chrome, firefox]))
-    assert report["reference"] == "chrome" and report["matches"] is False and report["major"] == 1
+    assert report["reference"] == "chrome"
+    assert report["matches"] is False
+    assert report["major"] == 1
     assert report["findings_by_browser"]["firefox"][0]["field"] == "title"
     with pytest.raises(CrossBrowserError):
         part_two.cross_browser_assert_parity([chrome, firefox])
@@ -582,7 +605,8 @@ def test_cross_browser(tmp_path: Path, driver: MagicMock) -> None:
     webkit = {**chrome, "browser": "webkit", "screenshot_path": str(tmp_path / "webkit.png")}
     shot = {**chrome, "screenshot_path": str(tmp_path / "chrome.png")}
     minor = part_two.cross_browser_diff([shot, webkit], reference_browser="chrome")
-    assert minor["major"] == 0 and minor["findings_by_browser"]["webkit"][0]["field"] == "screenshot_hash"
+    assert minor["major"] == 0
+    assert minor["findings_by_browser"]["webkit"][0]["field"] == "screenshot_hash"
     assert part_two.cross_browser_assert_parity([shot, webkit]) is True
     with pytest.raises(CrossBrowserError):
         part_two.cross_browser_assert_parity([shot, webkit], only_major=False)
@@ -597,7 +621,8 @@ def test_extension_harness(tmp_path: Path) -> None:
                 "action": {"default_popup": "popup.html"}, "permissions": ["storage"]}
     (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     info = _json(part_two.extension_harness_info(str(tmp_path)))
-    assert info["popup"] == "popup.html" and info["extension_dir"] == str(tmp_path.resolve())
+    assert info["popup"] == "popup.html"
+    assert info["extension_dir"] == str(tmp_path.resolve())
     assert part_two.extension_harness_info(manifest)["extension_dir"] is None
     with pytest.raises(ExtensionHarnessError):
         part_two.extension_harness_info({**manifest, "manifest_version": 1})
@@ -607,7 +632,9 @@ def test_extension_harness(tmp_path: Path) -> None:
     with pytest.raises(ExtensionHarnessError):
         part_two.extension_harness_chrome_arguments([str(tmp_path / "missing")])
     launch = part_two.extension_harness_playwright_args([str(tmp_path)], "profile-dir")
-    assert launch["user_data_dir"] == "profile-dir" and launch["headless"] is False and len(launch["args"]) == 2
+    assert launch["user_data_dir"] == "profile-dir"
+    assert launch["headless"] is False
+    assert len(launch["args"]) == 2
 
 
 # ---------- pr_comment ---------------------------------------------------
@@ -615,7 +642,8 @@ def test_extension_harness(tmp_path: Path) -> None:
 def test_pr_comment_build_markdown() -> None:
     summary = {"total": 10, "passed": 8, "failed": 2, "sections": [{"title": "Failures", "body": "- login"}]}
     markdown = part_two.pr_comment_build_markdown(summary, "https://ci.example.test/run/1")
-    assert "- **Passed:** 8 (80.0%)" in markdown and "### Failures" in markdown
+    assert "- **Passed:** 8 (80.0%)" in markdown
+    assert "### Failures" in markdown
     assert "[https://ci.example.test/run/1]" in markdown
     with pytest.raises(PrCommentError):
         part_two.pr_comment_build_markdown({"total": 10})

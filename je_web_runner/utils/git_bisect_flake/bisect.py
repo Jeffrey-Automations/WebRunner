@@ -246,9 +246,11 @@ def report_markdown(result: BisectResult) -> str:
             lines.append("- No good commit observed in window.")
         lines.append(f"- First bad commit: `{result.first_bad_commit}`")
     if result.history:
-        lines.append("")
-        lines.append("| Commit | Passed |")
-        lines.append("|--------|--------|")
+        lines.extend([
+            "",
+            "| Commit | Passed |",
+            "|--------|--------|",
+        ])
         for entry in result.history[:10]:
             mark = "✓" if entry.get("passed") else "✗"
             lines.append(f"| `{str(entry.get('commit'))[:10]}` | {mark} |")

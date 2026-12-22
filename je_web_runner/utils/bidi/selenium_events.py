@@ -333,16 +333,16 @@ class SeleniumBidiEvents:  # pylint: disable=too-many-instance-attributes  # fac
 
     def route_unmock(self, url_pattern: str | dict[str, str]) -> None:
         """Remove the mocks registered for ``url_pattern``."""
-        for intercept, (pattern, _response) in list(self._mocks.items()):
-            if pattern == url_pattern:
-                self._remove_mock(intercept)
+        matching = [intercept for intercept, (pattern, _response) in self._mocks.items() if pattern == url_pattern]
+        for intercept in matching:
+            self._remove_mock(intercept)
         if not self._mocks:
             self._stop_mock_listener()
 
     def route_clear(self) -> None:
         """Remove every mock and stop intercepting."""
-        for intercept in list(self._mocks):
-            self._remove_mock(intercept)
+        while self._mocks:
+            self._remove_mock(next(iter(self._mocks)))
         self._stop_mock_listener()
 
     def _remove_mock(self, intercept: str) -> None:

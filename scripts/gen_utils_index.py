@@ -22,6 +22,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 UTILS_DIR = REPO_ROOT / "je_web_runner" / "utils"
 API_DIR = REPO_ROOT / "je_web_runner" / "api"
 INDEX_PATH = REPO_ROOT / "docs" / "reference" / "utils_index.md"
+PACKAGE_FILE = "__init__.py"
 UTILS_PREFIX = "je_web_runner.utils."
 OTHER_THEME = "Other feature subpackages"
 NO_SUMMARY = "(no docstring)"
@@ -69,9 +70,9 @@ def subpackage_summary(package: Path) -> str:
     Its ``__init__`` docstring, else its ``CORE`` text, else its first documented module. A core
     package's ``CORE`` text beats a module docstring, which would describe only that module.
     """
-    line = _first_line(_module_docstring(package / "__init__.py")) or CORE.get(package.name)
+    line = _first_line(_module_docstring(package / PACKAGE_FILE)) or CORE.get(package.name)
     if not line:
-        modules = sorted(p for p in package.glob("*.py") if p.name != "__init__.py")
+        modules = sorted(p for p in package.glob("*.py") if p.name != PACKAGE_FILE)
         line = next(filter(None, (_first_line(_module_docstring(p)) for p in modules)), None)
     return line.replace("|", "\\|") if line else NO_SUMMARY
 
@@ -80,7 +81,7 @@ def subpackages() -> list[str]:
     """Names of the subpackages directly under ``je_web_runner/utils``."""
     return sorted(
         p.name for p in UTILS_DIR.iterdir()
-        if p.is_dir() and (p / "__init__.py").exists()
+        if p.is_dir() and (p / PACKAGE_FILE).exists()
     )
 
 
@@ -88,7 +89,7 @@ def facade_themes() -> dict[str, tuple[str, set[str]]]:
     """Map each ``api`` theme module to ``(heading, utils subpackages it re-exports)``."""
     themes = {}
     for path in sorted(API_DIR.glob("*.py")):
-        if path.name == "__init__.py":
+        if path.name == PACKAGE_FILE:
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"))
         heading = _first_line(ast.get_docstring(tree)) or path.stem

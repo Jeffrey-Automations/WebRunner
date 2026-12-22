@@ -125,7 +125,8 @@ def test_repeat_freeze_keeps_one_context_until_explicit_close(readable):
     assert instance.freeze_readonly() is view
     context_id = view.context_id
     view.close()
-    assert instance.closed and instance._proxy.closed
+    assert instance.closed
+    assert instance._proxy.closed
     assert view.context_id == context_id
     instance.close()
     view.close()

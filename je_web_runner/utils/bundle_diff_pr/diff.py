@@ -165,10 +165,12 @@ def report_markdown(
     regressions = diff.regressions(min_bytes=min_bytes)
     if regressions:
         regressions.sort(key=lambda d: -d.delta)
-        lines.append("")
-        lines.append("**Largest regressions:**")
-        lines.append("| URL | Kind | Δ bytes | Δ % |")
-        lines.append("|-----|------|---------|-----|")
+        lines.extend([
+            "",
+            "**Largest regressions:**",
+            "| URL | Kind | Δ bytes | Δ % |",
+            "|-----|------|---------|-----|",
+        ])
         for d in regressions[:top_n]:
             lines.append(
                 f"| `{d.url}` | {d.kind.value} | {d.delta:+,} | {d.percent:+.1f}% |"

@@ -61,11 +61,15 @@ def test_staged_diff_preview_is_bounded_and_explicitly_marks_omitted_content(iss
     isolated = issue_workspace[0]
     baseline_tree = isolated.fingerprint()
     initial = isolated.preview()
-    assert initial["tree"] == baseline_tree and initial["diff"] == "" and not initial["truncated"]
+    assert initial["tree"] == baseline_tree
+    assert initial["diff"] == ""
+    assert not initial["truncated"]
     isolated.patch(PATCH.replace("+    return 2", '+    return "' + "A" * 18000 + '"'))
     draft = isolated.preview()
-    assert len(draft["diff"]) == 16000 and draft["truncated"] is True
-    assert draft["tree"] == isolated.fingerprint() and draft["tree"] != baseline_tree
+    assert len(draft["diff"]) == 16000
+    assert draft["truncated"] is True
+    assert draft["tree"] == isolated.fingerprint()
+    assert draft["tree"] != baseline_tree
     assert draft["base_commit"] == isolated.base_sha
 
 
@@ -136,7 +140,8 @@ def test_grounded_schema_and_parser_both_require_initial_repository_inspection()
     try:
         with patch.object(client, "_request", side_effect=responses) as request:
             result = client.plan({"history": []}, 5)
-        assert result.kind == "read" and request.call_count == 2
+        assert result.kind == "read"
+        assert request.call_count == 2
         payload = request.call_args_list[0].args[2]
         embedded = payload["messages"][0]["content"].split("\nJSON schema:\n", 1)[1]
         assert json.loads(embedded) == payload["format"]
@@ -181,7 +186,8 @@ def test_a_check_without_python_changes_is_reported_as_not_run(issue_workspace):
     sandbox.config = isolated.config
     with patch.object(PodmanSandbox, "argv", return_value=[]):
         report = sandbox.check(isolated, "lint", 5)
-    assert report["passed"] and report["not_run"]
+    assert report["passed"]
+    assert report["not_run"]
     analysis = {"criteria": [{"id": "C1", "description": "d", "checks": ["lint"], "browser": [], "manual": True}]}
     data = {"checks": {"lint": report}}
     assert criterion_evidence(analysis, data, report["tree"])[0]["status"] == "manual_review"
@@ -371,7 +377,8 @@ else:
     assert "isolation verified" in result["output"]
     isolated.config.checks = {"timeout": ["python", "-c", "import time; time.sleep(30)"]}
     result = sandbox.check(isolated, "timeout", 0.5)
-    assert not result["passed"] and "limit" in result["reason"]
+    assert not result["passed"]
+    assert "limit" in result["reason"]
     # Force cleanup already ran; recovery must find no residual containers in this unique state scope.
     with patch.object(sandbox, "_remove_container", wraps=sandbox._remove_container) as remove:
         sandbox.recover()

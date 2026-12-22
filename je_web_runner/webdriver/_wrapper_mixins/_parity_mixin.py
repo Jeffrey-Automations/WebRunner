@@ -56,7 +56,7 @@ class _ParityMixin(_WrapperBase):
     # ----- waits ---------------------------------------------------------
 
     @recorded
-    def wait_for_element(self, selector: str, by: str = "css selector", timeout: float = 10.0,
+    def wait_for_element(self, selector: str, by: str = By.CSS_SELECTOR, timeout: float = 10.0,
                          state: str = "visible") -> Any:
         """
         等元素出現（``present`` / ``visible`` / ``clickable``）或消失（``hidden``）
@@ -92,14 +92,14 @@ class _ParityMixin(_WrapperBase):
     # ----- raw selectors -------------------------------------------------
 
     @recorded
-    def find_element_by(self, selector: str, by: str = "css selector") -> Any:
+    def find_element_by(self, selector: str, by: str = By.CSS_SELECTOR) -> Any:
         """Find by a raw selector (no saved ``TestObject``) and make it the current element."""
         element = self.current_webdriver.find_element(resolve_by(by), selector)
         web_element_wrapper.current_web_element = element
         return element
 
     @recorded
-    def find_elements_by(self, selector: str, by: str = "css selector") -> list[Any]:
+    def find_elements_by(self, selector: str, by: str = By.CSS_SELECTOR) -> list[Any]:
         """Find every match of a raw selector; they become the current element list."""
         elements = self.current_webdriver.find_elements(resolve_by(by), selector)
         web_element_wrapper.current_web_element_list = elements

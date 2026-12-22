@@ -170,7 +170,8 @@ def test_close_does_not_retire_another_owned_context(readable):
         assert not second.closed
         assert other.capabilities()["input_supported"] is False
         assert other.url == "https://allowed.test/form"
-    assert second.closed and readable.instance.closed
+    assert second.closed
+    assert readable.instance.closed
 
 
 @pytest.mark.parametrize("url", ["about:blank", "https://unreviewed.test/private"])
@@ -179,7 +180,8 @@ def test_unreviewed_preflight_does_not_retire_a_writable_owner(readable, url):
     readable.page.url = url
     with pytest.raises(ManagedBrowserError, match="readonly_context_unavailable") as failure:
         instance.freeze_readonly()
-    assert failure.value.uncertain is False and not instance._proxy.closed
+    assert failure.value.uncertain is False
+    assert not instance._proxy.closed
     readable.page.url = "https://allowed.test/form"
     instance.perform(AgentAction("navigate", value="https://allowed.test/form"))
     assert readable.effects == ["navigate"]

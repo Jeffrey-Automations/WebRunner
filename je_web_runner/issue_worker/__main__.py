@@ -16,8 +16,8 @@ from je_web_runner.utils.issue_worker.store import IssueStore
 from je_web_runner.utils.issue_worker.worker import IssueWorker
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """Keep this CLI independent of the legacy browser execution flags."""
+def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
+    """Parse the command line and refuse a flag its command does not use."""
     parser = argparse.ArgumentParser(prog="python -m je_web_runner.issue_worker")
     parser.add_argument("command", choices=("run", "watch", "status", "retry", "doctor", "health", "stop",
                                             "retry-review", "metrics"))
@@ -39,6 +39,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("--json is only supported with doctor, health or metrics")
     if (args.since_hours is not None or args.report) and args.command != "metrics":
         parser.error("--since-hours/--report are only supported with metrics")
+    return args
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Keep this CLI independent of the legacy browser execution flags."""
+    args = _parse(argv)
     config = IssueWorkerConfig.load(args.config)
     if args.command == "metrics":
         return _metrics(config, args)

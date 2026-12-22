@@ -22,6 +22,8 @@ from typing import Any
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
 
+_NO_REQUEST = "page never constructed a PaymentRequest"
+
 
 class PaymentRequestAssertError(WebRunnerException):
     """Raised on malformed input or assertion failure."""
@@ -123,7 +125,7 @@ def assert_supports(log: PaymentLog, *, method: str) -> None:
     if not method:
         raise PaymentRequestAssertError("method must be non-empty")
     if not log.constructed:
-        raise PaymentRequestAssertError("page never constructed a PaymentRequest")
+        raise PaymentRequestAssertError(_NO_REQUEST)
     if not any(c.supports_method(method) for c in log.constructed):
         offered = sorted({m.get("supportedMethods", "?")
                           for c in log.constructed for m in c.method_data
@@ -141,7 +143,7 @@ def assert_total_currency(log: PaymentLog, *, currency: str) -> None:
     if not currency:
         raise PaymentRequestAssertError("currency must be non-empty")
     if not log.constructed:
-        raise PaymentRequestAssertError("page never constructed a PaymentRequest")
+        raise PaymentRequestAssertError(_NO_REQUEST)
     for c in log.constructed:
         total = c.details.get("total")
         amount = total.get("amount") if isinstance(total, dict) else None
@@ -175,7 +177,7 @@ def assert_shipping_required(log: PaymentLog) -> None:
     or none was constructed.
     """
     if not log.constructed:
-        raise PaymentRequestAssertError("page never constructed a PaymentRequest")
+        raise PaymentRequestAssertError(_NO_REQUEST)
     for c in log.constructed:
         if not c.options.get("requestShipping"):
             raise PaymentRequestAssertError(

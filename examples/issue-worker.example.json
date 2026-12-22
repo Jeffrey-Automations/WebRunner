@@ -2,7 +2,7 @@
   "state_dir": "../../.webrunner-issues/WebRunner",
   "model": "YOUR_INSTALLED_LOCAL_MODEL",
   "github_bot": "your-bot-login",
-  "repository": "Integration-Automation/WebRunner",
+  "repository": "Jeffrey-Automations/WebRunner",
   "base_branch": "dev",
   "review_enabled": true,
   "requirements_enabled": true,

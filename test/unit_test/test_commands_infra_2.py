@@ -280,8 +280,10 @@ def test_driver_pin_load(tmp_path: Path):
     load = infra_2.INFRA_2_COMMANDS["WR_driver_pin_load"]
     pin_file = _write_json(tmp_path / "drivers.json", {"drivers": [PIN, {**PIN, "platforms": ["plan9"]}]})
     pins = load(pin_file)
-    assert pins[0]["version"] == "131.0.1" and pins[0]["matches_current_platform"] is True
-    assert pins[1]["platforms"] == ["plan9"] and pins[1]["matches_current_platform"] is False
+    assert pins[0]["version"] == "131.0.1"
+    assert pins[0]["matches_current_platform"] is True
+    assert pins[1]["platforms"] == ["plan9"]
+    assert pins[1]["matches_current_platform"] is False
     assert json.dumps(pins)
     bad = _write_json(tmp_path / "bad.json", {"drivers": [{**PIN, "url": "ftp://drivers.example/x.zip"}]})
     with pytest.raises(DriverPinError):
@@ -360,7 +362,8 @@ def test_k8s_runner_render_manifests():
 
 def test_k8s_runner_render_yaml_and_bad_config():
     text = infra_2.INFRA_2_COMMANDS["WR_k8s_runner_render_yaml"](SHARD_CONFIG)
-    assert text.count("kind: Job") == 2 and "\n---\n" in text
+    assert text.count("kind: Job") == 2
+    assert "\n---\n" in text
     with pytest.raises(K8sRunnerError):
         infra_2.k8s_runner_render_yaml({**SHARD_CONFIG, "name_prefix": "Nightly_Run"})
     with pytest.raises(K8sRunnerError):

@@ -21,7 +21,7 @@ from je_web_runner.utils.logging.redaction import mask_text
 from je_web_runner.utils.smart_wait.smart_wait import SmartWaitError, wait_until
 
 _SESSION_LOCK = threading.Lock()
-_ENV = re.compile(r"\$\{ENV\.([A-Za-z_][A-Za-z0-9_]*)\}")
+_ENV = re.compile(r"\$\{ENV\.([A-Za-z_]\w*)\}", re.ASCII)
 
 
 @contextmanager
