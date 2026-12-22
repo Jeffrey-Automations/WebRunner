@@ -102,6 +102,10 @@ class TestInteractiveReport(unittest.TestCase):
         self.assertLess(page.index("early.png"), page.index("#1 "))
         self.assertIn("Screenshots before the first step", page)
 
+    def test_the_failure_pictures_of_an_earlier_run_are_left_out(self):
+        (self.tmp / "20260930_100006_000000_WR_check_title.png").write_bytes(_PNG)
+        self.assertNotIn("data:image/png", generate_interactive_html(screenshot_dir=str(self.tmp)))
+
     def test_network_waterfall_from_a_har_file(self):
         har = self.tmp / "run.har"
         har.write_text(json.dumps(_HAR), encoding="utf-8")

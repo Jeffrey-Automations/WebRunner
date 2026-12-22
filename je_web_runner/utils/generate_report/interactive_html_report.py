@@ -66,8 +66,12 @@ def _parse_time(text: object) -> datetime.datetime | None:
         return None
 
 
-def _screenshots(screenshot_dir: str | None) -> list[tuple[datetime.datetime, Path]]:
-    """Every image in ``screenshot_dir`` with the time it was taken, oldest first."""
+def _screenshots(screenshot_dir: str | None,
+                 run_start: datetime.datetime | None = None) -> list[tuple[datetime.datetime, Path]]:
+    """
+    Every image in ``screenshot_dir`` with the time it was taken, oldest first. A failure screenshot from
+    before ``run_start`` belongs to an earlier run and is left out.
+    """
     if not screenshot_dir:
         return []
     directory = Path(screenshot_dir)
@@ -80,6 +84,8 @@ def _screenshots(screenshot_dir: str | None) -> list[tuple[datetime.datetime, Pa
         match = _SHOT_NAME.match(path.name)
         taken = (datetime.datetime.strptime(match.group(1), "%Y%m%d_%H%M%S_%f") if match
                  else datetime.datetime.fromtimestamp(path.stat().st_mtime))
+        if match and run_start is not None and taken < run_start:
+            continue
         shots.append((taken, path))
     return sorted(shots)
 
@@ -231,7 +237,8 @@ def generate_interactive_html(screenshot_dir: str | None = None, har_path: str |
     summary = (f"<div class='summary'><span class='pill'>{len(records)} steps</span>"
                f"<span class='pill pass'>{len(records) - failures} passed</span>"
                f"<span class='pill {'fail' if failures else 'pass'}'>{failures} failed</span></div>")
-    body = (f"<h1>Test report</h1>{summary}<h2>Timeline</h2>{_timeline(records, _screenshots(screenshot_dir))}"
+    shots = _screenshots(screenshot_dir, _parse_time(records[0].get("time")))
+    body = (f"<h1>Test report</h1>{summary}<h2>Timeline</h2>{_timeline(records, shots)}"
             f"{_waterfall(har_path)}{_accessibility(a11y_results)}")
     return (f"<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>"
             f"<meta name='viewport' content='width=device-width,initial-scale=1'><title>Test report</title>"

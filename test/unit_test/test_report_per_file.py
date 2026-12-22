@@ -13,6 +13,7 @@ from defusedxml.ElementTree import fromstring, parse
 
 from je_web_runner.utils.cli.cli_main import _report_formats, main
 from je_web_runner.utils.exception.exceptions import WebRunnerExecuteException
+from je_web_runner.utils.executor import action_executor
 from je_web_runner.utils.executor.action_executor import executor
 from je_web_runner.utils.flow.subflow import FileStack
 from je_web_runner.utils.generate_report.generate_junit_xml_report import generate_junit_xml
@@ -137,6 +138,15 @@ class TestReportFormats(_Recording):
                          ["out_interactive.html", "out_junit.xml"])
         suite = parse(str(self.root / "out_junit.xml")).getroot().find("testsuite")
         self.assertEqual(suite.get("name"), "a.json")
+
+    def test_the_interactive_report_has_the_failure_pictures(self):
+        self.addCleanup(executor.set_failure_screenshot_dir, executor.failure_screenshot_dir)
+        Path("webrunner.toml").write_text('failure_screenshot_dir = "failures"\n', encoding="utf-8")
+        Path("a.json").write_text('[["WR_fail", {"message": "no"}]]', encoding="utf-8")
+        with patch.object(action_executor, "_try_selenium_screenshot", return_value=b"png"), \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["-e", "a.json", "--report", "out", "--report-format", "interactive"]), 1)
+        self.assertIn("<img class='shot'", Path("out_interactive.html").read_text(encoding="utf-8"))
 
 
 class TestMergeReports(_Recording):
