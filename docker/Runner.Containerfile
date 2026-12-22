@@ -1,6 +1,9 @@
 # WebRunner runner image: Python, the je_web_runner package, Chromium and chromedriver.
 # It runs action files headless, so a CI job or a Kubernetes shard Job needs no setup of its own.
 #
+# Every stable release is published as ghcr.io/jeffrey-automations/webrunner-runner:<version> and :latest
+# (amd64) by .github/workflows/publish_runner_image.yml. Build it yourself for another package or platform.
+#
 # Build (BuildKit or buildah >= 1.27; the context is docker/, which keeps it small):
 #   docker build -f docker/Runner.Containerfile -t webrunner-runner docker
 # Build with another package: a pinned release or the dev channel
@@ -23,7 +26,8 @@
 #   - install_driver false: the image already has chromedriver; the default downloads another one.
 #   - --no-sandbox: Chromium's sandbox needs privileges an unprivileged container does not have.
 #
-# Checked by .github/workflows/runner_distribution.yml on every change to this file: the image builds
+# Checked by docker/check_runner_image.sh, in .github/workflows/runner_distribution.yml on every change to
+# this file and before every publication: the image builds
 # (about 350 MB), the CLI starts as uid 65532, examples/ci/image/smoke.json runs in Chromium with the
 # options above and writes its reports, and a failing action file makes the container exit non-zero.
 # Not checked:

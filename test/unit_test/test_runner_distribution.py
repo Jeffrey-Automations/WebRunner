@@ -281,3 +281,40 @@ def test_example_runs_shards_and_merges_their_reports(path):
     assert merge.group(2).split() == [f"reports/shard-{shard}" for shard in shards]
     assert "--merge-reports" in _cli_flags()
     assert re.search(r"^\s+needs:\s*run\s*$", text, re.MULTILINE)
+
+
+# ---------- publication of the image ---------------------------------------
+
+_PUBLISH = _ROOT / ".github" / "workflows" / "publish_runner_image.yml"
+
+
+def test_the_published_image_is_the_one_kubernetes_jobs_use():
+    text = _PUBLISH.read_text(encoding="utf-8")
+    repository, tag = RUNNER_IMAGE.rsplit(":", 1)
+    assert re.search(rf"^  IMAGE: {re.escape(repository)}$", text, re.MULTILINE)
+    assert f'docker push "$IMAGE:{tag}"' in text
+
+
+def test_the_image_is_checked_before_it_is_pushed():
+    text = _PUBLISH.read_text(encoding="utf-8")
+    check = 'docker/check_runner_image.sh "$IMAGE:$VERSION"'
+    assert text.index("docker build") < text.index(check) < text.index("docker login") < text.index("docker push")
+    assert (_ROOT / "docker" / "check_runner_image.sh").is_file()
+
+
+def test_only_the_publishing_jobs_may_write_packages():
+    granted = {path.name: len(re.findall(r"^\s+packages: write$", path.read_text(encoding="utf-8"), re.MULTILINE))
+               for path in _WORKFLOWS}
+    assert {name for name, count in granted.items() if count} == {
+        "publish_runner_image.yml", "publish_stable.yml", "runner_distribution.yml"}
+    for name in ("publish_stable.yml", "runner_distribution.yml"):
+        assert granted[name] == 1
+        text = (_ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+        job = text[text.index("packages: write"):]
+        assert "uses: ./.github/workflows/publish_runner_image.yml" in job
+
+
+def test_every_stable_release_gets_its_image():
+    text = (_ROOT / ".github" / "workflows" / "publish_stable.yml").read_text(encoding="utf-8")
+    assert "version: ${{ needs.publish.outputs.version }}" in text
+    assert "version: ${{ steps.bump.outputs.new_version }}" in text

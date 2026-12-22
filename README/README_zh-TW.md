@@ -278,7 +278,11 @@ WebRunner 將警告與錯誤寫入 `~/.je_web_runner/logs/WEBRunner.log`。`WEBR
 webrunner_action_paths = ["actions"]
 ```
 
-**容器。** `docker/Runner.Containerfile` 可建立包含 Chromium 與 WebRunner 的映像檔。本專案不發佈這個映像檔。
+**容器。** 每個正式版都會發佈一個包含 Chromium 與 WebRunner 的映像檔：
+
+```bash
+docker run --rm --shm-size=1g -v "$PWD:/work" ghcr.io/jeffrey-automations/webrunner-runner -d actions --report reports/run
+```
 
 輸入、選項與範例請見 [CI 頁面](../docs/source/Zh/doc/ci/ci_doc.rst)。
 

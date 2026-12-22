@@ -114,18 +114,24 @@ GitHub Actions
 容器映像檔
 ----------
 
-``docker/Runner.Containerfile`` 會建立內含 Chromium、驅動程式與 ``webrunner`` 的映像檔。需要 BuildKit。
+每個正式版都會發佈一個映像檔，內含 Chromium、驅動程式與 ``webrunner``：
 
 .. code-block:: bash
 
-    docker build -f docker/Runner.Containerfile -t webrunner-runner docker
-    docker run --rm --shm-size=1g -v "$PWD:/work" webrunner-runner -d actions --report reports/run
+    docker run --rm --shm-size=1g -v "$PWD:/work" ghcr.io/jeffrey-automations/webrunner-runner -d actions --report reports/run
+
+* ``latest`` 是最新的正式版。每個版本也有自己的標籤，例如 ``:0.0.99``：需要每次執行都相同時請使用它。映像檔是為 ``amd64`` 建立的。
 
 * 容器以使用者 65532 在 ``/work`` 中執行，掛載的目錄必須讓它可以寫入。在 Linux 上，加上 ``--user "$(id -u):$(id -g)"`` 是簡單的做法。
 * 啟動瀏覽器時加上 ``"install_driver": false``，以及選項 ``--headless=new``、``--no-sandbox`` 與 ``--disable-dev-shm-usage``。
-* ``--build-arg WEBRUNNER_PACKAGE=je_web_runner==<version>`` 可指定版本。
 
-本專案沒有發佈這個映像檔。Kubernetes 輔助工具 ``ShardJobConfig`` 有預設的映像檔名稱，但該名稱下沒有任何東西：請推送自己的映像檔，並傳入它的名稱。
+Kubernetes 輔助工具 ``ShardJobConfig`` 預設使用這個映像檔，除非你傳入另一個。
+
+需要其他版本或平台時可以自行建立，需要 BuildKit：
+
+.. code-block:: bash
+
+    docker build -f docker/Runner.Containerfile --build-arg WEBRUNNER_PACKAGE=je_web_runner_dev -t webrunner-runner docker
 
 Selenium Grid
 -------------
