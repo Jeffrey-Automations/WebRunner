@@ -23,7 +23,7 @@ WebRunner（`je_web_runner`）執行瀏覽器測試與自動化。你以 JSON �
 本頁說明入門所需的內容。完整手冊有[繁體中文](../docs/source/Zh/zh_index.rst)與[英文](../docs/source/Eng/eng_index.rst)，並發佈在 [Read the Docs](https://webrunner.readthedocs.io/en/latest/)。
 
 <p align="center">
-  <a href="https://github.com/Jeffrey-Automations/WebRunner/blob/dev/docs/source/_static/intro/intro_zh-TW.mp4"><img src="https://raw.githubusercontent.com/Jeffrey-Automations/WebRunner/dev/docs/source/_static/intro/poster_zh-TW.png" alt="介紹影片，70 秒，無聲：動作檔在瀏覽器中執行，一項檢查失敗，報告說明原因" width="860"></a>
+  <a href="https://cdn.jsdelivr.net/gh/Jeffrey-Automations/WebRunner@dev/docs/source/_static/intro/intro_zh-TW.mp4"><img src="https://raw.githubusercontent.com/Jeffrey-Automations/WebRunner/dev/docs/source/_static/intro/poster_zh-TW.png" alt="介紹影片，70 秒，無聲：動作檔在瀏覽器中執行，一項檢查失敗，報告說明原因" width="860"></a>
 </p>
 
 ## 目錄

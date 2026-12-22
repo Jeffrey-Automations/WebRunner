@@ -27,7 +27,7 @@ This page covers what you need to start. The full manual is in
 on [Read the Docs](https://webrunner.readthedocs.io/en/latest/).
 
 <p align="center">
-  <a href="https://github.com/Jeffrey-Automations/WebRunner/blob/dev/docs/source/_static/intro/intro_en.mp4"><img src="https://raw.githubusercontent.com/Jeffrey-Automations/WebRunner/dev/docs/source/_static/intro/poster_en.png" alt="Introduction video, 70 seconds, no sound: an action file runs in a browser, a check fails, and the report shows why" width="860"></a>
+  <a href="https://cdn.jsdelivr.net/gh/Jeffrey-Automations/WebRunner@dev/docs/source/_static/intro/intro_en.mp4"><img src="https://raw.githubusercontent.com/Jeffrey-Automations/WebRunner/dev/docs/source/_static/intro/poster_en.png" alt="Introduction video, 70 seconds, no sound: an action file runs in a browser, a check fails, and the report shows why" width="860"></a>
 </p>
 
 ## Table of Contents
