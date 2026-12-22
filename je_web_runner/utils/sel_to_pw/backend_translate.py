@@ -419,6 +419,8 @@ def _to_selenium_candidates() -> dict[str, tuple[_Candidate, ...]]:
         inverted = _inverted(name, rule) if isinstance(rule, Rule) else None
         if inverted is not None and isinstance(rule, Rule):
             found.setdefault(rule.target, []).append(_Candidate(inverted, rule.add))
+            if not rule.inverse_needs_add:
+                found[rule.target].append(_Candidate(inverted))
     # The rule that asks for more comes first; the first of the table is the fallback.
     return {name: tuple(sorted(items, key=lambda item: len(item.requires) == 0)) for name, items in found.items()}
 

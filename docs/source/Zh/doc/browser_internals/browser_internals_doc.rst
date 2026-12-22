@@ -12,7 +12,8 @@
      - 說明
    * - DevTools（CDP）
      - ``WR_cdp``、``WR_execute_cdp_cmd``、``WR_pw_cdp``
-     - 只支援 Chromium。指令碼閘門關閉時會被拒絕。
+     - 只支援 Chromium。指令碼閘門關閉時會被拒絕。需要 ``Network`` domain 的設定（例如
+       ``Network.setExtraHTTPHeaders``）會自動先啟用它。
    * - 儲存空間
      - ``WR_local_storage_*``、``WR_session_storage_*``、``WR_indexed_db_drop``
      - 有 ``WR_pw_`` 開頭的同名指令

@@ -244,6 +244,22 @@ class TestConversions(unittest.TestCase):
         self.assertEqual(self._one(["WR_set_window_size", [800, 600, "current"]]),
                          [["WR_pw_set_viewport_size", {"width": 800, "height": 600}]])
 
+    def test_cookies_and_extra_headers_keep_the_scope_they_have_on_selenium(self):
+        for command, target in (("WR_get_cookies", "WR_pw_get_cookies"), ("WR_get_cookie", "WR_pw_get_cookie"),
+                                ("WR_delete_cookie", "WR_pw_delete_cookie"),
+                                ("WR_delete_all_cookies", "WR_pw_clear_cookies")):
+            action = _keyword_action(command)
+            arguments = dict(action[1]) if len(action) > 1 else {}
+            with self.subTest(command=command):
+                self.assertEqual(self._one(action), [[target, {**arguments, "current_page_only": True}]])
+                plain = [target, arguments] if arguments else [target]
+                self.assertEqual(translate_for_backend([plain], "selenium"), [action])
+        headers = {"headers": {"X-A": "1"}}
+        self.assertEqual(self._one(["WR_set_extra_http_headers", headers]),
+                         [["WR_pw_set_extra_http_headers", {**headers, "replace": True}]])
+        self.assertEqual(translate_for_backend([["WR_pw_set_extra_http_headers", headers]], "selenium"),
+                         [["WR_set_extra_http_headers", headers]])
+
     def test_a_frozen_moment_is_given_as_text_whatever_its_form(self):
         expected = [["WR_pw_clock_set_time", {"time_ms": "2026-01-01T00:00:00.000+00:00"}]]
         for moment in ("2026-01-01T00:00:00Z", 1767225600, 1767225600000):

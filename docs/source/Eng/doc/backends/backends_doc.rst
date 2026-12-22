@@ -66,7 +66,8 @@ Running the same file on the other backend
     webrunner -e hello.json --backend playwright
 
 ``--backend`` translates every action before the file runs. A command without a faithful equivalent makes WebRunner refuse the
-whole file, and the message lists every such command. ``--backend selenium`` translates ``WR_pw_*`` commands the other way.
+whole file, and the message lists every such command. ``--backend selenium`` translates ``WR_pw_*`` commands the other way;
+cookie commands then act on the current page only, and extra headers replace the ones before.
 Commands that use no browser stay as they are.
 
 Equivalent commands
@@ -207,7 +208,11 @@ Timeouts are seconds on Selenium and milliseconds on Playwright.
        (a list), ``WR_pw_delete_cookie``, ``WR_pw_clear_cookies``,
        ``WR_pw_save_storage_state`` (load it back with the ``storage_state``
        context option)
-     - Playwright's saved state holds cookies and localStorage together.
+     - Selenium's commands act on the cookies of the current page, Playwright's
+       on the whole context. With ``current_page_only`` set to true the four
+       ``WR_pw_*`` commands that read or delete act like Selenium's;
+       ``--backend playwright`` sets it. Playwright's saved state holds cookies
+       and localStorage together.
    * - Submit, CSS value, DOM attribute
      - ``WR_element_submit``, ``WR_element_value_of_css_property``,
        ``WR_element_get_dom_attribute``
@@ -311,7 +316,9 @@ Timeouts are seconds on Selenium and milliseconds on Playwright.
        ``WR_pw_set_context_options`` (any ``browser.new_context`` option),
        ``WR_pw_launch`` with ``context_options``
      - Selenium's are Chromium-only. Playwright keeps one merged set of
-       context options, so each setting leaves the others in place.
+       context options, so each setting leaves the others in place. Extra
+       headers replace the ones before on Selenium and add to them on
+       Playwright, unless ``replace`` is true; ``--backend playwright`` sets it.
    * - Downloads, cache
      - ``WR_set_download_directory`` + ``WR_wait_for_download``,
        ``WR_set_cache_disabled`` (CDP)

@@ -28,7 +28,7 @@ class Conversion:
 
 
 @dataclass(frozen=True)
-class Rule:
+class Rule:  # pylint: disable=too-many-instance-attributes  # one per way the two commands can differ
     """One Selenium command that becomes one Playwright command (see ``backend_rules``)."""
 
     target: str
@@ -39,6 +39,8 @@ class Rule:
     # Selenium arguments filled when a Playwright action leaves them out (the other direction of ``defaults``).
     inverse_defaults: Mapping[str, Any] = field(default_factory=dict)
     inverse: bool = True
+    # Whether a Playwright action must carry the arguments of ``add`` to be read backwards.
+    inverse_needs_add: bool = True
 
 
 def number(value: Any, what: str) -> float:

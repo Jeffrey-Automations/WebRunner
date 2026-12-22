@@ -88,13 +88,15 @@ class _ContextMixin(_PlaywrightHost):  # pylint: disable=too-many-public-methods
         self._rebuild_context()
 
     @recorded(hidden=("headers",))
-    def set_extra_http_headers(self, headers: dict[str, str]) -> None:
+    def set_extra_http_headers(self, headers: dict[str, str], replace: bool = False) -> None:
         """
         合併額外的 HTTP header，立即套用於目前的 context
-        Merge ``headers`` into the extra HTTP headers sent with every request; they
-        apply to the live context at once and to every rebuilt one.
+        Merge ``headers`` into the extra HTTP headers sent with every request (with ``replace``
+        they take the place of the ones set before, as on Selenium); they apply to the live
+        context at once and to every rebuilt one.
         """
-        merged = {**(self._context_options.get("extra_http_headers") or {}), **headers}
+        kept = {} if replace else self._context_options.get("extra_http_headers") or {}
+        merged = {**kept, **headers}
         self._context_options["extra_http_headers"] = merged
         self.context.set_extra_http_headers(merged)
 

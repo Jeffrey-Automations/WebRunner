@@ -17,6 +17,11 @@ class TestCommandReference(unittest.TestCase):
         self.assertIn("WR_quit_all", markdown)
         self.assertIn("| Command | Signature | Summary |", markdown)
 
+    def test_a_default_that_is_a_function_is_shown_without_its_address(self):
+        text = build_command_reference()
+        self.assertIn("= <function _selenium_png>", text)
+        self.assertNotRegex(text, r" at 0x[0-9A-Fa-f]+")
+
     def test_export_writes_file(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             target = os.path.join(tmpdir, "reference.md")

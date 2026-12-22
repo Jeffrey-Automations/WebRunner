@@ -12,6 +12,7 @@ from je_web_runner.utils.logging.loggin_instance import web_runner_logger
 from je_web_runner.utils.test_record.test_record_class import record_action_to_list
 from je_web_runner.utils.test_record.wrapper_failures import settle_wrapper_failure
 from je_web_runner.webdriver._wrapper_mixins._base import _WrapperBase
+from je_web_runner.webdriver.devtools import send_devtools
 
 
 class _ScriptingMixin(_WrapperBase):  # pylint: disable=too-many-public-methods  # one method per command
@@ -93,7 +94,7 @@ class _ScriptingMixin(_WrapperBase):  # pylint: disable=too-many-public-methods 
                 raise CDPError("no Selenium driver active")
             if not hasattr(self.current_webdriver, "execute_cdp_cmd"):
                 raise CDPError("active driver does not support CDP (non-Chromium browser?)")
-            result = self.current_webdriver.execute_cdp_cmd(cmd, cmd_args or {})
+            result = send_devtools(self.current_webdriver.execute_cdp_cmd, cmd, cmd_args)
             record_action_to_list("webdriver wrapper execute_cdp_cmd", param, None)
             return result
         except Exception as error:
@@ -138,7 +139,7 @@ class _ScriptingMixin(_WrapperBase):  # pylint: disable=too-many-public-methods 
         """
         以 CDP ``Network.setExtraHTTPHeaders`` 為所有後續請求附加 header。
         Attach extra HTTP headers to all subsequent requests via CDP
-        ``Network.setExtraHTTPHeaders``.
+        ``Network.setExtraHTTPHeaders``. They replace the ones set before.
 
         :param headers: header 名稱對應到值 (皆為字串) / header name → string value
         """
