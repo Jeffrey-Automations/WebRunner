@@ -99,7 +99,8 @@ WebRunner 以 Selenium（預設）或 Playwright 操作瀏覽器。使用哪一�
      - ``WR_pw_new_browser``、``WR_pw_switch_browser``、
        ``WR_pw_close_browser``、``WR_pw_browser_count``
      - 每個 Playwright 瀏覽器保有自己的分頁與設定；共用一個 Playwright
-       runtime，``WR_pw_quit`` 會全部關閉。
+       runtime，``WR_pw_quit`` 會全部關閉。關閉其中一個後，其他瀏覽器的索引在
+       Selenium 上不變，在 Playwright 上會往前移，所以 ``--backend`` 會拒絕之後的切換。
    * - 附加、設定檔、遠端
      - ``WR_attach_to_existing_browser``、``WR_chrome_options_with_extension``、
        ``WR_start_remote_driver``

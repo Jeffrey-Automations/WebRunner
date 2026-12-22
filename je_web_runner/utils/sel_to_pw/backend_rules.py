@@ -476,6 +476,8 @@ QUEUED_COMMANDS = QUEUED_INPUT
 # The commands whose translation depends on the actions around them; the translator handles them itself.
 PERFORM = "WR_perform"
 RESET_ACTIONS = "WR_reset_actions"
+CLOSES_ONE_BROWSER = frozenset({"WR_quit_current", "WR_pw_close_browser"})
+SWITCHES_BROWSER = frozenset({"WR_change_index_of_webdriver", "WR_pw_switch_browser"})
 HAR_START, HAR_STOP = "WR_start_har_recording", "WR_stop_har_recording"
 PW_HAR_START, PW_HAR_STOP = "WR_pw_start_har_recording", "WR_pw_stop_har_recording"
 SEQUENCE_COMMANDS = {

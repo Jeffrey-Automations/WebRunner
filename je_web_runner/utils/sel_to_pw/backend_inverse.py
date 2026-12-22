@@ -86,7 +86,8 @@ def _start(command: str) -> Builder:
     return build
 
 
-_DEVTOOLS_ADDRESS = re.compile(r"http://((?:[^\s/@:?#\[\]]+|\[[0-9A-Fa-f:.]+\]):\d{1,5})/?")
+# Chrome's DevTools endpoint speaks plain HTTP only.
+_DEVTOOLS_ADDRESS = re.compile(r"http://((?:[^\s/@:?#\[\]]+|\[[0-9A-Fa-f:.]+\]):\d{1,5})/?")  # NOSONAR python:S5332
 
 
 def _attach(args: dict[str, Any]) -> list[Action]:

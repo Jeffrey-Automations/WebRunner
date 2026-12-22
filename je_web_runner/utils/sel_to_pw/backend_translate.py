@@ -30,6 +30,8 @@ Some translations depend on the actions around them, and are done per list of ac
   command (``WR_scroll``, ``WR_send_keys``, ``WR_left_click`` …) is therefore placed where its
   ``WR_perform`` is, and ``WR_reset_actions`` forgets the ones before it. One that no ``WR_perform``
   follows in the same list is reported.
+* After one of several browsers was closed the indexes of the others differ, so a switch that comes later
+  in the file is reported.
 * Selenium names the HAR file when recording stops, Playwright when it starts, so the path moves between
   the two actions; they have to be in the same list.
 
@@ -257,6 +259,7 @@ class _Translator:
     def __init__(self, direction: _Direction) -> None:
         self.direction = direction
         self.problems: list[TranslationProblem] = []
+        self.closed_a_browser = False
 
     def _problem(self, location: str, command: str, reason: str) -> None:
         self.problems.append(TranslationProblem(location, command, reason))
@@ -291,6 +294,10 @@ class _Translator:
 
     def _translated(self, action: Action, where: tuple[str, str], state: _ListState) -> list[Any]:
         """Translate ``action`` (under its table name); ``where`` is its location and the name the file uses."""
+        if self.closed_a_browser and action[0] in rules.SWITCHES_BROWSER:
+            raise Untranslatable("a browser was closed before it: Selenium keeps the index of the others and "
+                                 "Playwright moves them down, so the index means another browser")
+        self.closed_a_browser = self.closed_a_browser or action[0] in rules.CLOSES_ONE_BROWSER
         handler = self.direction.sequence.get(action[0])
         if handler is not None:
             was_recording = state.har is not None

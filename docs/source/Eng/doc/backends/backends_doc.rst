@@ -109,7 +109,8 @@ Timeouts are seconds on Selenium and milliseconds on Playwright.
        ``WR_pw_close_browser``, ``WR_pw_browser_count``
      - Each Playwright browser keeps its own pages and settings; one
        Playwright runtime serves them all, and ``WR_pw_quit`` closes every
-       one.
+       one. After one is closed, the indexes of the others stay on Selenium
+       and move down on Playwright, so ``--backend`` refuses a later switch.
    * - Attach, profile, remote
      - ``WR_attach_to_existing_browser``, ``WR_chrome_options_with_extension``,
        ``WR_start_remote_driver``

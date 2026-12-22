@@ -269,6 +269,15 @@ class TestConversions(unittest.TestCase):
         self.assertEqual(self._one(merged), [["WR_pw_set_extra_http_headers", headers]])
         self.assertEqual(translate_for_backend([["WR_pw_set_extra_http_headers", headers]], "selenium"), [merged])
 
+    def test_an_index_after_a_browser_was_closed_is_refused(self):
+        for backend, close, switch in (("playwright", "WR_quit_current", "WR_change_index_of_webdriver"),
+                                       ("playwright", "WR_single_quit", "WR_change_index_of_webdriver"),
+                                       ("selenium", "WR_pw_close_browser", "WR_pw_switch_browser")):
+            with self.subTest(close=close):
+                self.assertEqual(len(translate_for_backend([[switch, [0]], [close]], backend)), 2)
+                with self.assertRaisesRegex(BackendTranslationError, "a browser was closed before it"):
+                    translate_for_backend([["WR_try", {"do": [], "always": [[close]]}], [switch, [1]]], backend)
+
     def test_a_switch_that_is_only_known_at_run_time_is_refused(self):
         for action in (["WR_get_cookies", ["${everywhere}"]], ["WR_set_extra_http_headers", [{}, "${add}"]]):
             with self.subTest(action=action), self.assertRaises(BackendTranslationError):
