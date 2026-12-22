@@ -51,7 +51,8 @@ raise SystemExit(1)
     assert "end of the trace of Firefox 002" in errors
     assert "start 2" in errors
     assert "start 1" not in errors
-    assert (firefox_service.Service.__init__, firefox_webdriver.WebDriver.__init__) == before
+    assert firefox_service.Service.__init__ is before[0]
+    assert firefox_webdriver.WebDriver.__init__ is before[1]
 
 
 def test_a_firefox_that_does_not_start_is_no_skip_here(run):
