@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from je_web_runner.utils.exception.exceptions import WebRunnerHTMLException
+from je_web_runner.utils.exception.exceptions import WebRunnerAssertException, WebRunnerHTMLException
 from je_web_runner.utils.executor.action_executor import executor
 from je_web_runner.utils.generate_report.interactive_html_report import (
     _comparison_diff,
@@ -67,6 +67,13 @@ class TestInteractiveReport(unittest.TestCase):
         self.assertEqual(_comparison_diff("x " * 100_000), "")
         self.assertIn("diff-del", _comparison_diff("expected one but got two"))
         self.assertIn("diff-add", _comparison_diff("expected one but was two"))
+
+    def test_a_failed_variable_check_shows_a_diff(self):
+        recorded = repr(WebRunnerAssertException("variable total is 'Total 14.50'; expected eq 'Total 12.50'"))
+        diff = _comparison_diff(recorded)
+        self.assertIn("<span class='diff-del'>-&#x27;Total 12.50&#x27;</span>", diff)
+        self.assertIn("<span class='diff-add'>+&#x27;Total 14.50&#x27;</span>", diff)
+        self.assertEqual(_comparison_diff("variable total is 3; expected gt 5"), "")
 
     def test_hostile_har_and_accessibility_values_are_escaped(self):
         har = self.tmp / "hostile.har"

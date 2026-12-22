@@ -34,6 +34,8 @@ from je_web_runner.utils.test_record.test_record_class import test_record_instan
 
 _IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 _SHOT_NAME = re.compile(r"^(\d{8}_\d{6}_\d{6})_")
+# What ``WR_assert_var`` raises for ``op: eq``.
+_VARIABLE_CHECK = re.compile(r"variable \S+ is (?P<actual>.*); expected eq (?P<expected>.*)\Z", re.DOTALL)
 _REPR = re.compile(r"(?s)^\w+\((['\"])(.*)\1\)$")
 _IMPACTS = ("critical", "serious", "moderate", "minor")
 _CSS = """
@@ -96,10 +98,16 @@ def _exception_message(recorded: str) -> str:
 
 
 def _comparison_diff(recorded: str) -> str:
-    """A unified diff of the two sides of ``a != b`` / ``expected X but got Y``, or ``""``."""
+    """
+    A unified diff of the two sides of ``a != b``, ``expected X but got Y`` or a failed ``eq`` check of a
+    variable, or ``""``.
+    """
     message = _exception_message(recorded).strip()
+    variable = _VARIABLE_CHECK.match(message)
     left, separator, right = message.partition("!=")
-    if separator:
+    if variable:
+        left, right = variable["expected"], variable["actual"]
+    elif separator:
         prefix, colon, remainder = left.partition(":")
         if colon and "\n" not in prefix:
             left = remainder

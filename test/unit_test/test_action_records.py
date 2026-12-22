@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, PropertyMock
 import pytest
 
 from je_web_runner.utils.executor.action_executor import executor
+from je_web_runner.utils.generate_report.interactive_html_report import generate_interactive_html
 from je_web_runner.utils.test_record.test_record_class import test_record_instance as record_store
 from je_web_runner.webdriver.webdriver_wrapper import webdriver_wrapper_instance as wrapper
 
@@ -98,3 +99,19 @@ def test_switching_does_not_ask_for_an_alert(target):
         wrapper.current_webdriver = kept
     alert.assert_not_called()
     assert _outcomes() == [("webdriver wrapper switch", True)]
+
+
+def test_the_picture_of_a_failure_is_not_a_step_and_belongs_to_the_failure(tmp_path):
+    driver = MagicMock()
+    driver.get_screenshot_as_png.return_value = b"png"
+    wrapper.current_webdriver, kept = driver, wrapper.current_webdriver
+    executor.set_failure_screenshot_dir(str(tmp_path))
+    try:
+        executor.execute_action([["WR_fail", {"message": "no"}]])
+    finally:
+        executor.set_failure_screenshot_dir(None)
+        wrapper.current_webdriver = kept
+    assert _outcomes() == [("WR_fail", False)]
+    page = generate_interactive_html(screenshot_dir=str(tmp_path))
+    failed_step = page[page.index("<details class='step-fail'"):]
+    assert "<img class='shot'" in failed_step[:failed_step.index("</details>")]

@@ -94,9 +94,9 @@ _NOT_RUN_TEXTS = (SKIPPED_TEXT, ABORTED_TEXT)
 
 def _try_selenium_screenshot() -> bytes | None:
     try:
-        if webdriver_wrapper_instance.current_webdriver is None:
-            return None
-        return webdriver_wrapper_instance.get_screenshot_as_png()
+        driver = webdriver_wrapper_instance.current_webdriver
+        # Asked of the driver, not of the wrapper: the picture of a failure is not a step of the test.
+        return None if driver is None else driver.get_screenshot_as_png()
     except Exception as error:  # pylint: disable=broad-exception-caught  # best-effort capture after a failure
         web_runner_logger.warning(f"failure screenshot unavailable (Selenium): {error!r}")
         return None
