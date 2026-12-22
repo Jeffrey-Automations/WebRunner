@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261222-14 | 2026-12-22 | Publish the runner image of every stable release | #ci #docker #kubernetes #release #done | [2026-12](2026-12.md) |
 | U-20261222-13 | 2026-12-22 | Make the network settings work on Selenium; same cookie and header scope on both backends | #fix #backends #selenium #playwright #cdp #done | [2026-12](2026-12.md) |
 | U-20261222-12 | 2026-12-22 | Settle the remaining SonarCloud findings of the tests and a test that expired | #fix #test #quality #done | [2026-12](2026-12.md) |
 | U-20261222-11 | 2026-12-22 | Stop the watch-process test from losing its worker to a half-second lease | #done #tests #ci | [2026-12](2026-12.md) |

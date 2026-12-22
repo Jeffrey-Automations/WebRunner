@@ -118,21 +118,27 @@ Run only the tests a change can affect with ``--changed-since origin/main``.
 Container image
 ---------------
 
-``docker/Runner.Containerfile`` builds an image with Chromium, its driver and ``webrunner``. BuildKit is required.
+Every stable release is published as an image with Chromium, its driver and ``webrunner``:
 
 .. code-block:: bash
 
-    docker build -f docker/Runner.Containerfile -t webrunner-runner docker
-    docker run --rm --shm-size=1g -v "$PWD:/work" webrunner-runner -d actions --report reports/run
+    docker run --rm --shm-size=1g -v "$PWD:/work" ghcr.io/jeffrey-automations/webrunner-runner -d actions --report reports/run
+
+* ``latest`` is the newest stable release. Every release also has its own tag, such as ``:0.0.99``: use it where runs must
+  stay the same. The image is built for ``amd64``.
 
 * The container runs as user 65532 in ``/work``. The mounted directory must be writable for it. On Linux,
   ``--user "$(id -u):$(id -g)"`` is an easy way.
 * Start the browser with ``"install_driver": false`` and the options ``--headless=new``, ``--no-sandbox`` and
   ``--disable-dev-shm-usage``.
-* ``--build-arg WEBRUNNER_PACKAGE=je_web_runner==<version>`` chooses the version.
 
-The project does not publish the image. The Kubernetes helper ``ShardJobConfig`` has a default image name, but nothing is
-stored under it: push your own image and pass its name.
+The Kubernetes helper ``ShardJobConfig`` uses this image unless you pass another one.
+
+Build it yourself for another version or platform. BuildKit is required:
+
+.. code-block:: bash
+
+    docker build -f docker/Runner.Containerfile --build-arg WEBRUNNER_PACKAGE=je_web_runner_dev -t webrunner-runner docker
 
 Selenium Grid
 -------------

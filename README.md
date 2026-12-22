@@ -307,8 +307,11 @@ Each file is then one test:
 webrunner_action_paths = ["actions"]
 ```
 
-**Containers.** `docker/Runner.Containerfile` builds an image with Chromium and WebRunner. The project does not
-publish the image.
+**Containers.** Every stable release is published as an image with Chromium and WebRunner:
+
+```bash
+docker run --rm --shm-size=1g -v "$PWD:/work" ghcr.io/jeffrey-automations/webrunner-runner -d actions --report reports/run
+```
 
 Inputs, options and examples are on the [CI page](docs/source/Eng/doc/ci/ci_doc.rst).
 
