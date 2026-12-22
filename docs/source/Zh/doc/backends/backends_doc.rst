@@ -64,9 +64,14 @@ WebRunner 以 Selenium（預設）或 Playwright 操作瀏覽器。使用哪一�
 
     webrunner -e hello.json --backend playwright
 
-``--backend`` 會在執行前翻譯每個動作。指令沒有忠實的對應時，WebRunner 會拒絕整個檔案，並在訊息中列出所有這種指令。``--backend selenium`` 則反向翻譯 ``WR_pw_*`` 指令；
-此時 cookie 指令只處理目前頁面，額外 header 會取代先前的。
-不使用瀏覽器的指令維持原樣。
+``--backend`` 會在執行前翻譯每個動作。指令沒有忠實的對應時，WebRunner 會拒絕整個檔案，並在訊息中列出所有這種指令。``--backend selenium`` 則反向翻譯 ``WR_pw_*`` 指令。
+不使用瀏覽器的指令維持原樣。由其他指令執行的清單或檔案，會在那個指令執行時才翻譯，所以其中若有無法翻譯的指令，也是到那時才會拒絕。
+
+兩個後端的預設值不同時，翻譯會設定選項以保持檔案原本的意思，例如 cookie 的 ``current_page_only`` 或 ``all_sites``。還有三個差異：
+
+* 視窗：headless 的 Selenium 瀏覽器與 Playwright 頁面，一開始的大小不同。版面會影響結果時，請在檔案中設定大小。
+* 新分頁：在 Selenium 上，額外 header 與其他 DevTools 設定只屬於設定時所在的分頁；在 Playwright 上則套用到 context 的每個頁面。
+* Selector：Playwright 專用的 selector（``text=``、``role=``、``>>``、``:visible``）在 Selenium 上沒有對應，使用它們的檔案會被拒絕。CSS 與 XPath 兩邊都能用。
 
 對應的指令
 ----------
@@ -160,17 +165,19 @@ WebRunner 以 Selenium（預設）或 Playwright 操作瀏覽器。使用哪一�
    * - 選擇選項
      - ``WR_element_select_by_value`` / ``_by_index`` / ``_by_visible_text``
      - ``WR_pw_select_option``、``WR_pw_element_select_option``
-     - ``WR_pw_element_select_option`` 只收值。``WR_pw_select_option`` 收 selector
-       與值，另可用關鍵字 ``index`` / ``label`` 指定。
+     - 兩個 Playwright 指令都收值，或用關鍵字 ``index`` / ``label`` 指定；
+       ``WR_pw_select_option`` 先收 selector。在 ``<select multiple>`` 中，
+       Selenium 會加選，Playwright 則取代原本的選擇，除非 ``keep_selected`` 為 true。
    * - 等待
      - ``WR_implicitly_wait``、``WR_wait_for_element`` （``present`` /
        ``visible`` / ``clickable`` / ``hidden``）、``WR_wait_for_url``、
        ``WR_wait_for_title``、``WR_wait_for_ready_state``
      - ``WR_pw_wait_for_selector`` / ``_url`` / ``_load_state`` /
-       ``_timeout``
+       ``_timeout``、``WR_pw_wait_for_title``
      - Playwright 在每個動作前還會自動等元素可操作。Selenium 的等待逾時用秒。
-       ``WR_wait_for_element`` 會把元素設為目前元素；``WR_pw_wait_for_selector``
-       加上 ``make_current`` 也會。
+       ``WR_wait_for_element`` 會把元素設為目前元素，除非 ``make_current`` 為 false；
+       ``WR_pw_wait_for_selector`` 則要設為 true 才會。逾時設為 0 時，Selenium
+       只檢查一次，Playwright 則無限等待。
    * - 逾時
      - ``WR_set_page_load_timeout``、``WR_set_script_timeout``
      - ``WR_pw_set_default_timeout``、
@@ -196,17 +203,19 @@ WebRunner 以 Selenium（預設）或 Playwright 操作瀏覽器。使用哪一�
        ``WR_load_cookies``
      - ``WR_pw_get_cookies``、``WR_pw_get_cookie``、``WR_pw_add_cookies``
        （清單）、``WR_pw_delete_cookie``、``WR_pw_clear_cookies``、
+       ``WR_pw_save_cookies``、``WR_pw_load_cookies``、
        ``WR_pw_save_storage_state`` （用 context 選項 ``storage_state`` 載回）
-     - Selenium 的命令只處理目前頁面的 cookie，Playwright 的則處理整個
-       context。把 ``current_page_only`` 設為 true 時，讀取與刪除的四個
-       ``WR_pw_*`` 命令就和 Selenium 相同；``--backend playwright`` 會自動設定。
-       Playwright 存下的狀態同時包含 cookie 與 localStorage。
-   * - Submit、CSS 值、DOM 屬性
+     - Selenium 的指令只處理目前頁面的 cookie，加上 ``all_sites`` 則處理所有網站
+       （僅 Chromium）。Playwright 的指令處理整個 context，加上
+       ``current_page_only`` 則只處理目前頁面。兩個後端可以讀取彼此的 cookie 檔。
+       Storage state 同時包含 cookie 與 localStorage。
+   * - Submit、CSS 值、屬性
      - ``WR_element_submit``、``WR_element_value_of_css_property``、
-       ``WR_element_get_dom_attribute``
+       ``WR_element_get_dom_attribute``、``WR_element_get_attribute``
      - ``WR_pw_element_submit``、``WR_pw_element_value_of_css_property``、
        ``WR_pw_element_get_attribute``
-     - Playwright 的 ``get_attribute`` 本來就讀 DOM 屬性。
+     - Playwright 的 ``get_attribute`` 讀 DOM 屬性。加上 ``or_property`` 時，結果和
+       ``WR_element_get_attribute`` 相同：先讀 property，也就是連結的完整網址或輸入的值。
        ``WR_pw_element_submit`` 用表單的 ``requestSubmit``，所以會觸發 submit
        事件與驗證。
    * - 斷言
@@ -298,8 +307,7 @@ WebRunner 以 Selenium（預設）或 Playwright 操作瀏覽器。使用哪一�
        帶 ``context_options`` 的 ``WR_pw_launch``
      - Selenium 的只支援 Chromium。Playwright 維持一份合併後的 context
        選項，所以每個設定都不會蓋掉其他設定。額外 header 在 Selenium 會取代
-       先前的，在 Playwright 則會加上去，除非 ``replace`` 為 true；
-       ``--backend playwright`` 會自動設定。
+       先前的，除非 ``merge`` 為 true；在 Playwright 則會加上去，除非 ``replace`` 為 true。
    * - 下載、快取
      - ``WR_set_download_directory`` + ``WR_wait_for_download``、
        ``WR_set_cache_disabled`` （CDP）

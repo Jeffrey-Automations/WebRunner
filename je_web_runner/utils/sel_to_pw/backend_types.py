@@ -72,4 +72,24 @@ def ms_to_seconds(value: Any) -> float:
     return _tidy(number(value, "a time in milliseconds") / 1000)
 
 
+def _limited(convert: Callable[[Any], float]) -> Callable[[Any], float]:
+    """``convert`` for a timeout: 0 means opposite things on the two backends, so it is refused."""
+    def converted(value: Any) -> float:
+        if number(value, "a timeout") == 0:
+            raise Untranslatable("a timeout of 0 checks once on Selenium and waits without limit on Playwright; "
+                                 "give the time to wait")
+        return convert(value)
+    return converted
+
+
+def _negated(value: Any) -> bool:
+    if not isinstance(value, bool):
+        raise Untranslatable(f"the choice must be a literal true or false to be converted, got {value!r}")
+    return not value
+
+
 SECONDS = Conversion(seconds_to_ms, ms_to_seconds)
+# A time to wait at most, as opposed to a time to pause.
+TIMEOUT = Conversion(_limited(seconds_to_ms), _limited(ms_to_seconds))
+# A switch the two backends name for opposite things (``merge`` and ``replace``).
+NEGATED = Conversion(_negated, _negated)

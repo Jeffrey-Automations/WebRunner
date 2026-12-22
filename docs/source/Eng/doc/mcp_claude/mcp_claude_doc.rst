@@ -65,7 +65,7 @@ The server registers 31 tools.
    * - ``webrunner_run_action_files``
      - Run action files from disk
    * - ``webrunner_list_commands``
-     - List every command of the executor, 1203 of them
+     - List every command of the executor, 1206 of them
    * - **Writing and checking**
      -
    * - ``webrunner_lint_action``, ``webrunner_lint_action_file``

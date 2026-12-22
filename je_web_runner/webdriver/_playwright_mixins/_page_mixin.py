@@ -191,21 +191,27 @@ class _PageMixin(_PlaywrightHost):  # pylint: disable=too-many-public-methods  #
         self.element_wrapper.current_element_list = elements
         return elements
 
-    def find_element_with_test_object_record(self, element_name: str):
+    def find_element_with_test_object_record(self, element_name: str, must_exist: bool = False):
         """
         Resolve ``element_name`` from ``test_object_record`` and capture the
-        first matching element on ``element_wrapper``.
+        first matching element on ``element_wrapper``. When nothing matches the result is
+        None, or with ``must_exist`` an error, as on Selenium.
         """
         selector = selector_for_recorded_name(element_name)
         element = self._target.query_selector(selector)
+        if element is None and must_exist:
+            raise PlaywrightBackendError(f"no element matches the recorded {element_name!r} ({selector})")
         self.element_wrapper.current_element = element
         return element
 
-    def find_elements_with_test_object_record(self, element_name: str):
-        """Resolve ``element_name`` from ``test_object_record`` and capture every match (the first as current)."""
+    def find_elements_with_test_object_record(self, element_name: str, make_current: bool = True):
+        """
+        Resolve ``element_name`` from ``test_object_record`` and capture every match as the element list,
+        and the first as the current element unless ``make_current`` is false.
+        """
         selector = selector_for_recorded_name(element_name)
         elements = self._target.query_selector_all(selector)
         self.element_wrapper.current_element_list = list(elements)
-        if elements:
+        if elements and make_current:
             self.element_wrapper.current_element = elements[0]
         return elements

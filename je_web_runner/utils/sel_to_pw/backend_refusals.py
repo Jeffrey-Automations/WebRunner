@@ -1,10 +1,11 @@
 """
-沒有忠實 Playwright 對應的 Selenium 命令
-The Selenium commands that have no faithful Playwright translation, each with the reason an author reads
-when a file that uses one is run on Playwright.
+沒有忠實對應的命令與原因
+The commands that have no faithful translation, each with the reason an author reads when a file that
+uses one is run on the other backend: :data:`CANNOT_TRANSLATE` for Selenium's on Playwright and
+:data:`CANNOT_TRANSLATE_TO_SELENIUM` for Playwright's on Selenium.
 
-A Selenium command that is neither here nor in the translation table is refused as well, with a general
-reason; this list is for the commands whose reason helps (what to write instead, or why nothing can).
+A command that is neither here nor in the translation table is refused as well, with a general reason;
+these lists are for the commands whose reason helps (what to write instead, or why nothing can).
 """
 from __future__ import annotations
 
@@ -76,22 +77,9 @@ CANNOT_TRANSLATE: dict[str, str] = {
     "WR_implicitly_wait": "Playwright's element lookup does not wait; wait with WR_wait_for_element, which translates",
     "WR_explicit_wait": "its condition is a Python callable, which an action file cannot hold and Playwright "
                         "cannot run; wait with WR_wait_for_element or WR_wait_for_url, which translate",
-    "WR_wait_for_title": "Playwright has no wait for the page title",
     "WR_set_script_timeout": "WR_pw_evaluate has no timeout",
-    # cookies
-    "WR_save_cookies": "the file differs: Selenium saves a cookie list, WR_pw_save_storage_state saves cookies "
-                       "and localStorage, and nothing loads it into an open Playwright context",
-    "WR_load_cookies": "Playwright loads saved state only when a context is created (the storage_state option)",
     # the current element
-    "WR_element_get_attribute": "Selenium's get_attribute answers with the element's property when it has one "
-                                "(the typed value, an absolute href); WR_pw_element_get_attribute reads the "
-                                "HTML attribute only. WR_element_get_dom_attribute and WR_element_get_property "
-                                "translate",
-    "WR_element_get_select": "it returns Selenium's Select object; WR_element_select_by_value translates",
-    "WR_element_select_by_index": "WR_pw_element_select_option takes a value only; an index needs "
-                                  "WR_pw_select_option with a selector and index=",
-    "WR_element_select_by_visible_text": "WR_pw_element_select_option takes a value only; a label needs "
-                                         "WR_pw_select_option with a selector and label=",
+    "WR_element_get_select": "it returns Selenium's Select object; the WR_element_select_by_* commands translate",
     # downloads
     "WR_set_download_directory": "Playwright saves a download with WR_pw_download(selector, save_to), in one step",
     "WR_wait_for_download": "Playwright keeps a download in its own directory until WR_pw_download saves it",
@@ -113,4 +101,62 @@ CANNOT_TRANSLATE: dict[str, str] = {
     "WR_ac_assert_image_on_screen": _SCREEN,
     "WR_ac_click_element_native": _NATIVE,
     "WR_ac_basic_auth": _NATIVE,
+}
+
+
+def _by_selector(*instead: str) -> str:
+    return ("it finds a selector, waits for it and acts on it in one step, without making it the current "
+            f"element; use WR_pw_find_element_by and then {' and '.join(instead)}, which translate")
+
+
+_COORDINATES = "it takes page coordinates; Selenium's pointer commands act on a recorded TestObject or " \
+               "relative to where the pointer is"
+_POLICY = "Playwright decides about a dialog before it opens; Selenium answers the one that is open, with " \
+          "WR_alert_accept, WR_alert_dismiss and WR_alert_text"
+_TRACE = "it records for Playwright's trace viewer, and Selenium has no such recording"
+_VIDEO = "it records a video through the Playwright context, which Selenium does not do"
+_CLOCK = "Playwright's clock also controls timers; Selenium freezes Date and performance.now only " \
+         "(WR_pw_clock_set_time translates)"
+_DESCRIPTOR = "the device names differ: Playwright's descriptors here, WebRunner's presets on Selenium " \
+              "(WR_emulate_device)"
+
+CANNOT_TRANSLATE_TO_SELENIUM: dict[str, str] = {
+    # a selector and an action in one command
+    "WR_pw_click": _by_selector("WR_pw_element_click"),
+    "WR_pw_hover": _by_selector("WR_pw_element_hover"),
+    "WR_pw_check": _by_selector("WR_pw_element_check"),
+    "WR_pw_uncheck": _by_selector("WR_pw_element_uncheck"),
+    "WR_pw_fill": _by_selector("WR_pw_element_clear", "WR_pw_element_type_text"),
+    "WR_pw_type_text": _by_selector("WR_pw_element_type_text"),
+    "WR_pw_press": _by_selector("WR_pw_element_press"),
+    "WR_pw_select_option": _by_selector("WR_pw_element_select_option"),
+    "WR_pw_find_element": "it only returns the match, for a selector in Playwright's syntax; use "
+                          "WR_pw_find_element_by, which translates",
+    "WR_pw_find_elements": "it only returns the matches, for a selector in Playwright's syntax; use "
+                           "WR_pw_find_elements_by, which translates",
+    "WR_pw_find_by": "Selenium has no lookup by role, label, placeholder or test id; use "
+                     "WR_pw_find_element_by, which translates",
+    "WR_pw_element_fill": "it sets the value at once, whatever the field takes; use WR_pw_element_clear and "
+                          "WR_pw_element_type_text, which translate",
+    # dialogs, pointer, clock, devices
+    "WR_pw_set_dialog_policy": _POLICY,
+    "WR_pw_last_dialog": _POLICY,
+    "WR_pw_mouse_click": _COORDINATES,
+    "WR_pw_mouse_move": _COORDINATES,
+    "WR_pw_clock_install": _CLOCK,
+    "WR_pw_clock_run_for": _CLOCK,
+    "WR_pw_emulate": _DESCRIPTOR,
+    "WR_pw_list_devices": _DESCRIPTOR,
+    # recordings, saved state, downloads
+    "WR_pw_tracing_start": _TRACE,
+    "WR_pw_tracing_save_chunk": _TRACE,
+    "WR_pw_tracing_stop": _TRACE,
+    "WR_pw_video_start": _VIDEO,
+    "WR_pw_video_stop": _VIDEO,
+    "WR_pw_save_storage_state": "it saves cookies and localStorage together for a new Playwright context; "
+                                "WR_pw_save_cookies translates",
+    "WR_pw_download": "Selenium saves downloads into a directory set beforehand (WR_set_download_directory, "
+                      "WR_wait_for_download)",
+    "WR_pw_set_default_timeout": "Playwright waits before every action and this limits that wait; Selenium's "
+                                 "actions do not wait",
 }

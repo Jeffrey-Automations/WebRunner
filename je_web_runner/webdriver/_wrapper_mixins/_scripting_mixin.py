@@ -135,15 +135,27 @@ class _ScriptingMixin(_WrapperBase):  # pylint: disable=too-many-public-methods 
         """
         self.execute_cdp_cmd("Network.setUserAgentOverride", {"userAgent": user_agent})
 
-    def set_extra_http_headers(self, headers: dict) -> None:
+    def set_extra_http_headers(self, headers: dict, merge: bool = False) -> None:
         """
         以 CDP ``Network.setExtraHTTPHeaders`` 為所有後續請求附加 header。
         Attach extra HTTP headers to all subsequent requests via CDP
-        ``Network.setExtraHTTPHeaders``. They replace the ones set before.
+        ``Network.setExtraHTTPHeaders``, for the current tab. They replace the ones
+        set there before, or with ``merge`` are added to them.
 
         :param headers: header 名稱對應到值 (皆為字串) / header name → string value
         """
-        self.execute_cdp_cmd("Network.setExtraHTTPHeaders", {"headers": headers})
+        known = self._tab_headers()
+        sent = {**known, **headers} if merge else dict(headers)
+        self.execute_cdp_cmd("Network.setExtraHTTPHeaders", {"headers": sent})
+        known.clear()
+        known.update(sent)
+
+    def _tab_headers(self) -> dict[str, str]:
+        """The extra headers set so far in the current tab: Chrome keeps them per tab and never tells them."""
+        driver = self.current_webdriver
+        if driver is None:
+            return {}
+        return self._extra_headers.setdefault(driver, {}).setdefault(driver.current_window_handle, {})
 
     def set_geolocation(self, latitude: float, longitude: float, accuracy: float = 100) -> None:
         """

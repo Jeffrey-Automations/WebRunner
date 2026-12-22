@@ -51,7 +51,7 @@ class TestLocatorStrategies(unittest.TestCase):
 
     def test_playwright_and_healing_take_the_selenium_spelling(self):
         self.assertEqual(to_selector(TestObject("#go", "css selector")), "#go")
-        self.assertEqual(to_selector(TestObject("Buy", "link text")), "text=Buy")
+        self.assertEqual(to_selector(TestObject("Buy", "link text")), to_selector(TestObject("Buy", "LINK_TEXT")))
         self.assertEqual(_by_for("css selector"), "css selector")
 
     def test_the_spelling_given_is_kept(self):

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from je_web_runner.utils.driver_dispatch.selenium_script import selenium_get_attribute
 from je_web_runner.utils.exception.exceptions import WebRunnerException
 from je_web_runner.webdriver._playwright_mixins._common import check_fields
 from je_web_runner.utils.logging.loggin_instance import web_runner_logger
@@ -41,6 +42,10 @@ _CARET_TO_END_JS = (
     "try { el.setSelectionRange(el.value.length, el.value.length); return true; } "
     "catch (error) { return false; } }"
 )
+
+
+# The options selected so far, where a new choice does not replace the old one by itself.
+_SELECTED_INDEXES_JS = "el => el.multiple ? Array.from(el.selectedOptions, option => option.index) : []"
 
 
 class PlaywrightElementWrapper:  # pylint: disable=too-many-public-methods  # one method per command
@@ -154,12 +159,24 @@ class PlaywrightElementWrapper:  # pylint: disable=too-many-public-methods  # on
             web_runner_logger.error(f"PlaywrightElementWrapper uncheck failed: {error!r}")
             _record("uncheck", None, error)
 
-    def select_option(self, value: str | list | dict) -> list[str]:
-        """Select ``value`` in the current ``<select>``; returns the selected values (``[]`` after a failure)."""
-        web_runner_logger.info(f"PlaywrightElementWrapper select_option: {value!r}")
-        params = {"value": value}
+    def select_option(self, value: str | list | None = None, index: int | list | None = None,
+                      label: str | list | None = None, keep_selected: bool = False) -> list[str]:
+        """
+        Select an option of the current ``<select>`` by ``value`` (which a label matches too), ``index`` or
+        ``label``; returns the selected values (``[]`` after a failure). In a ``<select multiple>`` the
+        options selected before are dropped, unless ``keep_selected`` is true, as on Selenium.
+        """
+        params = {"value": value, "index": index, "label": label, "keep_selected": keep_selected}
+        web_runner_logger.info(f"PlaywrightElementWrapper select_option: {params!r}")
         try:
-            result = self._require_element().select_option(value)
+            element = self._require_element()
+            if value is None and index is None and label is None:
+                raise PlaywrightElementError("select_option needs a value, an index or a label")
+            by = {key: given for key, given in (("index", index), ("label", label)) if given is not None}
+            kept = element.evaluate(_SELECTED_INDEXES_JS) if keep_selected else []
+            if kept:
+                by["index"] = [*kept, *(index if isinstance(index, list) else [] if index is None else [index])]
+            result = element.select_option(value, **by)
             _record("select_option", params, None)
             return result
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
@@ -220,12 +237,17 @@ class PlaywrightElementWrapper:  # pylint: disable=too-many-public-methods  # on
             raise
         _record("check_current_element", {"check_dict": check_dict}, None)
 
-    def get_attribute(self, name: str) -> str | None:
-        """The current element's attribute ``name``; None when it has none or after a recorded failure."""
+    def get_attribute(self, name: str, or_property: bool = False) -> str | None:
+        """
+        The current element's attribute ``name``; None when it has none or after a recorded failure. With
+        ``or_property`` the answer is that of Selenium's ``get_attribute``: the element's property where
+        it has one (the text typed into a field, an absolute ``href``, ``"true"`` for a set flag).
+        """
         web_runner_logger.info(f"PlaywrightElementWrapper get_attribute: {name!r}")
-        params = {"name": name}
+        params = {"name": name, "or_property": or_property}
         try:
-            value = self._require_element().get_attribute(name)
+            element = self._require_element()
+            value = element.evaluate(selenium_get_attribute(), name) if or_property else element.get_attribute(name)
             _record("get_attribute", params, None)
             return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides

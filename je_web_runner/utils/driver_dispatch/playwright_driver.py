@@ -34,26 +34,16 @@ from typing import Any, Callable
 from je_web_runner.utils.driver_dispatch.js_eval import DriverDispatchError
 from je_web_runner.utils.driver_dispatch.selenium_script import as_async_function, as_function
 from je_web_runner.webdriver._playwright_mixins._common import PlaywrightBackendError
+from je_web_runner.webdriver.cookie_fields import selenium_cookie
 from je_web_runner.webdriver.playwright_wrapper import playwright_wrapper_instance
 
 # What a Selenium Chrome answers for the page source: the root element, without the doctype that
 # Playwright's ``content()`` puts in front of it.
 _PAGE_SOURCE = "() => document.documentElement.outerHTML"
-_COOKIE_FIELDS = ("name", "value", "domain", "path", "httpOnly", "secure", "sameSite")
-_SESSION_COOKIE = -1
 
 
 class SeleniumBackendRequired(DriverDispatchError):
     """Raised when a command asks the Playwright stand-in for something only a Selenium driver has."""
-
-
-def selenium_cookie(cookie: dict[str, Any]) -> dict[str, Any]:
-    """A Playwright cookie as Selenium gives it: ``expiry`` in whole seconds, absent for a session cookie."""
-    converted = {field: cookie[field] for field in _COOKIE_FIELDS if field in cookie}
-    expires = cookie.get("expires", _SESSION_COOKIE)
-    if isinstance(expires, (int, float)) and expires != _SESSION_COOKIE:
-        converted["expiry"] = int(expires)
-    return converted
 
 
 def _wrapper_cdp(method: str, params: dict[str, Any]) -> Any:

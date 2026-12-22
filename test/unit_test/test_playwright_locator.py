@@ -44,11 +44,21 @@ class TestPlaywrightLocator(unittest.TestCase):
 
     def test_link_text_strategy(self):
         obj = TestObject("Sign in", "LINK_TEXT")
-        self.assertEqual(_to_selector(obj), "text=Sign in")
+        self.assertEqual(_to_selector(obj), 'xpath=//a[normalize-space(.)="Sign in"] >> visible=true')
 
     def test_partial_link_text_strategy(self):
         obj = TestObject("Sign", "PARTIAL_LINK_TEXT")
-        self.assertEqual(_to_selector(obj), ":has-text(\"Sign\")")
+        self.assertEqual(_to_selector(obj), 'xpath=//a[contains(normalize-space(.), "Sign")] >> visible=true')
+
+    def test_quotes_in_a_link_text(self):
+        for text, quoted in (("it's", '"it\'s"'), ('"Go"', "'\"Go\"'"),
+                             ('"it\'s"', """concat("", '"', "it's", '"', "")""")):
+            self.assertIn(f"={quoted}]", _to_selector(TestObject(text, "LINK_TEXT")))
+
+    def test_an_id_that_is_no_css_identifier(self):
+        for value in ("form:name", "a.b", "1st", 'say "x"'):
+            escaped = value.replace('"', '\\"')
+            self.assertEqual(_to_selector(TestObject(value, "ID")), f'[id="{escaped}"]')
 
     def test_unknown_strategy_raises(self):
         obj = TestObject.__new__(TestObject)

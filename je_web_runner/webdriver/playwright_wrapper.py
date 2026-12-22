@@ -24,7 +24,7 @@ from je_web_runner.utils.test_object.test_object_record.test_object_record_class
     test_object_record,
 )
 from je_web_runner.webdriver._playwright_mixins import (
-    _ConnectMixin, _ContextMixin, _InteractionMixin, _LifecycleMixin, _PageMixin,
+    _ConnectMixin, _ContextMixin, _CookieMixin, _InteractionMixin, _LifecycleMixin, _PageMixin,
     _RecordingMixin, _ScopeMixin, _SessionsMixin, _StateMixin,
 )
 from je_web_runner.webdriver._playwright_mixins._common import PlaywrightBackendError
@@ -51,7 +51,7 @@ _SUPPORTED_BROWSERS = frozenset({"chromium", "firefox", "webkit"})
 
 
 class PlaywrightWrapper(  # pylint: disable=too-many-ancestors  # mixin facade
-    _LifecycleMixin, _ContextMixin, _PageMixin, _InteractionMixin, _StateMixin,
+    _LifecycleMixin, _ContextMixin, _CookieMixin, _PageMixin, _InteractionMixin, _StateMixin,
     _RecordingMixin, _ScopeMixin, _ConnectMixin, _SessionsMixin,
 ):
     """
@@ -458,14 +458,17 @@ def pw_find_elements(selector: str) -> list[Any]:
     return playwright_wrapper_instance.find_elements(selector)
 
 
-def pw_find_element_with_test_object_record(element_name: str):
-    """Find the saved test object ``element_name``; the first match becomes the current element."""
-    return playwright_wrapper_instance.find_element_with_test_object_record(element_name)
+def pw_find_element_with_test_object_record(element_name: str, must_exist: bool = False):
+    """
+    Find the saved test object ``element_name``; the first match becomes the current element. Without a
+    match the result is None, or with ``must_exist`` the command fails.
+    """
+    return playwright_wrapper_instance.find_element_with_test_object_record(element_name, must_exist)
 
 
-def pw_find_elements_with_test_object_record(element_name: str):
-    """Find every match of the saved test object ``element_name`` (the first becomes current)."""
-    return playwright_wrapper_instance.find_elements_with_test_object_record(element_name)
+def pw_find_elements_with_test_object_record(element_name: str, make_current: bool = True):
+    """Find every match of the saved test object ``element_name`` (the first becomes current by default)."""
+    return playwright_wrapper_instance.find_elements_with_test_object_record(element_name, make_current)
 
 
 def pw_click(selector: str, **options: Any) -> None:
@@ -538,6 +541,16 @@ def pw_clear_cookies(current_page_only: bool = False) -> None:
     playwright_wrapper_instance.clear_cookies(current_page_only)
 
 
+def pw_save_cookies(path: str, current_page_only: bool = False) -> str:
+    """Write the context's cookies (or only those of the current page) to a JSON file; returns ``path``."""
+    return playwright_wrapper_instance.save_cookies(path, current_page_only)
+
+
+def pw_load_cookies(path: str, current_page_only: bool = False) -> int:
+    """Add the cookies of a file saved by either backend to the context (or only those of the current site)."""
+    return playwright_wrapper_instance.load_cookies(path, current_page_only)
+
+
 def pw_screenshot(path: str, full_page: bool = False) -> str:
     """Save a screenshot of the page to ``path`` (the whole page with ``full_page``) and return ``path``."""
     return playwright_wrapper_instance.screenshot(path, full_page=full_page)
@@ -567,6 +580,11 @@ def pw_wait_for_timeout(timeout_ms: float) -> None:
 def pw_wait_for_url(url: str, timeout: float | None = None) -> None:
     """Wait until the page has navigated to ``url``; ``timeout`` is in milliseconds."""
     playwright_wrapper_instance.wait_for_url(url, timeout=timeout)
+
+
+def pw_wait_for_title(pattern: str, timeout: float | None = None) -> None:
+    """Wait until the page's title contains ``pattern``; ``timeout`` is in milliseconds."""
+    playwright_wrapper_instance.wait_for_title(pattern, timeout)
 
 
 def pw_set_viewport_size(width: int, height: int) -> None:

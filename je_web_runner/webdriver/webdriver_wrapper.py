@@ -17,6 +17,7 @@ import importlib
 import typing
 from functools import partial
 from pathlib import Path
+from weakref import WeakKeyDictionary
 
 from selenium import webdriver
 from selenium.webdriver.common.action_chains import ActionChains
@@ -204,6 +205,8 @@ class WebDriverWrapper(
         self.current_webdriver = None
         self._webdriver_name: str | None = None
         self._action_chain = None
+        # The extra HTTP headers set in each tab, by driver and window handle.
+        self._extra_headers: WeakKeyDictionary[WebDriver, dict[str, dict[str, str]]] = WeakKeyDictionary()
 
     def set_active_driver(self, driver: WebDriver | None) -> None:
         """

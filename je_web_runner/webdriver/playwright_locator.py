@@ -8,6 +8,9 @@ Playwright backend without rewriting locators.
 """
 from __future__ import annotations
 
+import re
+from typing import Callable
+
 from je_web_runner.utils.exception.exceptions import WebRunnerException
 from je_web_runner.utils.test_object.test_object_class import TestObject, normalise_strategy
 from je_web_runner.utils.test_object.test_object_record.test_object_record_class import (
@@ -19,17 +22,41 @@ class PlaywrightLocatorError(WebRunnerException):
     """Raised when a TestObject cannot be turned into a valid selector."""
 
 
-# The selector each locator strategy becomes; ``{}`` is the TestObject's name.
-_SELECTOR_FORMATS = {
-    "": "{}",
-    "CSS_SELECTOR": "{}",
-    "XPATH": "xpath={}",
-    "ID": "#{}",
-    "NAME": "[name=\"{}\"]",
-    "CLASS_NAME": ".{}",
-    "TAG_NAME": "{}",
-    "LINK_TEXT": "text={}",
-    "PARTIAL_LINK_TEXT": ":has-text(\"{}\")",
+# An id that is a CSS identifier as it stands; ``form:name`` or ``a.b`` after a ``#`` means something else.
+_PLAIN_ID = re.compile(r"[A-Za-z_][\w-]*", re.ASCII)
+
+
+def _attribute(name: str, value: str) -> str:
+    escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+    return f'[{name}="{escaped}"]'
+
+
+def _xpath_text(value: str) -> str:
+    """``value`` as an XPath string; XPath has no escapes, so a text with both quotes is put together."""
+    if '"' not in value:
+        return f'"{value}"'
+    if "'" not in value:
+        return f"'{value}'"
+    parts = ", '\"', ".join(f'"{part}"' for part in value.split('"'))
+    return f"concat({parts})"
+
+
+def _visible_link(condition: str) -> str:
+    """The links whose text meets ``condition`` and that show: Selenium compares the text a link shows."""
+    return f"xpath=//a[{condition}] >> visible=true"
+
+
+# The selector each locator strategy becomes, from the TestObject's name.
+_SELECTORS: dict[str, Callable[[str], str]] = {
+    "": str,
+    "CSS_SELECTOR": str,
+    "XPATH": "xpath={}".format,
+    "ID": lambda value: f"#{value}" if _PLAIN_ID.fullmatch(value) else _attribute("id", value),
+    "NAME": lambda value: _attribute("name", value),
+    "CLASS_NAME": ".{}".format,
+    "TAG_NAME": str,
+    "LINK_TEXT": lambda value: _visible_link(f"normalize-space(.)={_xpath_text(value)}"),
+    "PARTIAL_LINK_TEXT": lambda value: _visible_link(f"contains(normalize-space(.), {_xpath_text(value)})"),
 }
 
 
@@ -45,9 +72,9 @@ def test_object_to_selector(test_object: TestObject) -> str:
         raise PlaywrightLocatorError("test_object is None")
     name = test_object.test_object_name
     strategy = normalise_strategy(test_object.test_object_type or "")
-    selector_format = _SELECTOR_FORMATS.get(strategy)
-    if selector_format is not None:
-        return selector_format.format(name)
+    to_selector = _SELECTORS.get(strategy)
+    if to_selector is not None:
+        return to_selector(name)
     raise PlaywrightLocatorError(f"unsupported locator strategy for Playwright: {strategy!r}")
 
 

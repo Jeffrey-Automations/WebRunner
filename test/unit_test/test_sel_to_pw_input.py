@@ -1,6 +1,5 @@
 """Translating keyboard and pointer commands, browser starts, lookups, and actions that sit alone."""
 import unittest
-from unittest import mock
 
 from je_web_runner.utils.executor.action_executor import executor
 from je_web_runner.utils.sel_to_pw import (
@@ -9,13 +8,8 @@ from je_web_runner.utils.sel_to_pw import (
     translate_for_backend,
     untranslatable_commands,
 )
-from je_web_runner.utils.sel_to_pw import backend_rules as rules
 from je_web_runner.utils.sel_to_pw.backend_binding import NEUTRAL, PLAYWRIGHT, SELENIUM, backend_of, backends_reached
 
-_LOCATOR = rules.TRANSLATED_LOCATOR
-_SAVE_GO = ["WR_save_locator", {"name": _LOCATOR, "value": "#go", "by": "CSS_SELECTOR"}]
-_FIND_SAVED = ["WR_pw_find_element_with_test_object_record", {"element_name": _LOCATOR}]
-_MUST_EXIST = ["WR_pw_element_assert", {"check_dict": {}}]
 _WAIT_GO = {"selector": "#go", "timeout": 10000, "state": "visible"}
 # Selenium commands that touch no browser object themselves and are refused all the same.
 _NOT_BROWSER_BOUND = {"WR_chrome_options_with_extension", "WR_wait_for_download", "WR_list_devices"}
@@ -35,13 +29,6 @@ def _reason(action):
     except BackendTranslationError as error:
         return error.problems[0].reason
     return ""
-
-
-def _twins(*present):
-    """Pretend the Playwright backend has exactly the twin commands (or ``command.parameter``) in ``present``."""
-    def available(command, parameter=None):
-        return (command if parameter is None else f"{command}.{parameter}") in present
-    return mock.patch.object(rules, "available", available)
 
 
 class TestKeyboard(unittest.TestCase):
@@ -147,54 +134,40 @@ class TestStartingABrowser(unittest.TestCase):
 
 class TestLookups(unittest.TestCase):
 
-    def test_without_the_twin_the_selector_is_stored_found_and_checked(self):
-        with _twins():
-            self.assertEqual(_one(["WR_find_element_by", ["#go"]]), [_SAVE_GO, _FIND_SAVED, _MUST_EXIST])
-            self.assertEqual(_one(["WR_find_elements_by", ["#go"]]), [
-                _SAVE_GO, ["WR_pw_find_elements_with_test_object_record", {"element_name": _LOCATOR}]])
-            self.assertEqual(_one(["WR_wait_for_element", ["#go"]]),
-                             [["WR_pw_wait_for_selector", _WAIT_GO], _SAVE_GO, _FIND_SAVED])
+    def test_a_lookup_is_one_action_whatever_the_strategy(self):
+        self.assertEqual(_one(["WR_find_element_by", ["go", "id"]]),
+                         [["WR_pw_find_element_by", {"selector": "go", "by": "id"}]])
+        self.assertEqual(_one(["WR_find_elements_by", {"selector": "li"}]),
+                         [["WR_pw_find_elements_by", {"selector": "li"}]])
+        self.assertEqual(_one(["WR_capture", {"name": "found", "action": ["WR_find_element_by", ["#go"]]}]),
+                         [["WR_capture", {"name": "found", "action": ["WR_pw_find_element_by", {"selector": "#go"}]}]])
 
-    def test_with_the_twins_a_lookup_is_one_action(self):
-        with _twins(rules.FIND_TWIN, rules.FIND_ALL_TWIN):
-            self.assertEqual(_one(["WR_find_element_by", ["go", "id"]]),
-                             [[rules.FIND_TWIN, {"selector": "go", "by": "id"}]])
-            self.assertEqual(_one(["WR_find_elements_by", {"selector": "li"}]),
-                             [[rules.FIND_ALL_TWIN, {"selector": "li"}]])
-            self.assertEqual(_one(["WR_wait_for_element", ["#go"]]),
-                             [["WR_pw_wait_for_selector", _WAIT_GO], [rules.FIND_TWIN, {"selector": "#go"}]])
-            self.assertEqual(
-                _one(["WR_capture", {"name": "found", "action": ["WR_find_element_by", ["#go"]]}]),
-                [["WR_capture", {"name": "found", "action": [rules.FIND_TWIN, {"selector": "#go"}]}]])
+    def test_a_wait_makes_the_element_current_unless_told_otherwise(self):
+        self.assertEqual(_one(["WR_wait_for_element", ["#go"]]),
+                         [["WR_pw_wait_for_selector", {**_WAIT_GO, "make_current": True}]])
+        self.assertEqual(_one(["WR_wait_for_element", {"selector": "#go", "make_current": False}]),
+                         [["WR_pw_wait_for_selector", _WAIT_GO]])
+        self.assertEqual(_one(["WR_wait_for_element", ["#go", "css selector", 10, "hidden"]]),
+                         [["WR_pw_wait_for_selector", {**_WAIT_GO, "state": "hidden"}]])
 
-    def test_a_wait_that_makes_the_element_current_is_one_action(self):
-        with _twins("WR_pw_wait_for_selector.make_current"):
-            self.assertEqual(_one(["WR_wait_for_element", ["#go"]]),
-                             [["WR_pw_wait_for_selector", {**_WAIT_GO, "make_current": True}]])
-            self.assertEqual(_one(["WR_wait_for_element", ["#go", "css selector", 10, "hidden"]]),
-                             [["WR_pw_wait_for_selector", {**_WAIT_GO, "state": "hidden"}]])
+    def test_a_recorded_lookup_keeps_what_it_does_without_a_match_and_to_the_current_element(self):
+        self.assertEqual(_one(["WR_find_recorded_element", ["go"]]), [
+            ["WR_pw_find_element_with_test_object_record", {"element_name": "go", "must_exist": True}]])
+        self.assertEqual(_one(["WR_find_recorded_elements", ["go"]]), [
+            ["WR_pw_find_elements_with_test_object_record", {"element_name": "go", "make_current": False}]])
 
-    def test_the_twins_are_used_exactly_when_the_executor_registers_them(self):
-        for command in (rules.FIND_TWIN, rules.FIND_ALL_TWIN):
-            self.assertEqual(rules.available(command), command in executor.event_dict)
-        self.assertTrue(rules.available("WR_pw_wait_for_selector", "selector"))
-        self.assertFalse(rules.available("WR_pw_wait_for_selector", "no_such_parameter"))
-        produced = _one(["WR_find_element_by", ["#go"]])
-        self.assertEqual(len(produced), 1 if rules.FIND_TWIN in executor.event_dict else 3)
-
-    def test_a_strategy_without_a_selector_is_refused_either_way(self):
-        for present in ((), (rules.FIND_TWIN,)):
-            with self.subTest(present=present), _twins(*present):
-                self.assertTrue(_reason(["WR_find_element_by", ["a", "no such strategy"]]))
+    def test_an_unknown_strategy_is_refused(self):
+        for command in ("WR_find_element_by", "WR_find_elements_by", "WR_wait_for_element"):
+            self.assertTrue(_reason([command, ["a", "no such strategy"]]))
 
 
 class TestActionsThatSitAlone(unittest.TestCase):
 
     def test_in_a_condition_several_actions_become_one_block_that_fails_when_one_does(self):
-        with _twins():
-            translated = _one(["WR_if", {"condition": {"succeeds": ["WR_find_element_by", ["#go"]]}, "then": []}])
-        self.assertEqual(translated, [["WR_if", {
-            "condition": {"succeeds": ["WR_try", {"do": [_SAVE_GO, _FIND_SAVED, _MUST_EXIST]}]}, "then": []}]])
+        self.assertEqual(
+            _one(["WR_if", {"condition": {"succeeds": ["WR_iframe_switch_chain", [["#a"]]]}, "then": []}]),
+            [["WR_if", {"condition": {"succeeds": ["WR_try", {"do": [
+                ["WR_pw_switch_to_main_frame"], ["WR_pw_switch_to_frame", {"selectors": ["#a"]}]]}]}, "then": []}]])
 
     def test_in_a_condition_an_action_that_becomes_nothing_still_succeeds(self):
         self.assertEqual(
@@ -204,11 +177,11 @@ class TestActionsThatSitAlone(unittest.TestCase):
                            "max_iterations": 1}]])
 
     def test_a_captured_action_has_to_stay_one_action(self):
-        with _twins(), self.assertRaises(BackendTranslationError) as raised:
-            _one(["WR_capture", {"name": "found", "action": ["WR_find_element_by", ["#go"]]}])
+        with self.assertRaises(BackendTranslationError) as raised:
+            _one(["WR_capture", {"name": "frame", "action": ["WR_iframe_switch_chain", [["#a"]]]}])
         problem, = raised.exception.problems
-        self.assertEqual((problem.location, problem.command), ("action[0].action", "WR_find_element_by"))
-        self.assertIn("3 actions", problem.reason)
+        self.assertEqual((problem.location, problem.command), ("action[0].action", "WR_iframe_switch_chain"))
+        self.assertIn("2 actions", problem.reason)
 
     def test_a_refused_action_in_a_condition_is_reported_once(self):
         with self.assertRaises(BackendTranslationError) as raised:
@@ -272,7 +245,7 @@ class TestRefusalList(unittest.TestCase):
 
     def test_the_core_commands_have_their_own_reason(self):
         listed = untranslatable_commands()
-        for command in ("WR_explicit_wait", "WR_element_get_attribute", "WR_element_get_select", "WR_get_log",
+        for command in ("WR_explicit_wait", "WR_element_get_select", "WR_get_log",
                         "WR_execute", "WR_get_window_handles", "WR_get_current_window_handle",
                         "WR_get_window_position", "WR_get_window_rect", "WR_clear_device_metrics",
                         "WR_set_webdriver_options_capability", "WR_move_by_offset", "WR_drag_and_drop",

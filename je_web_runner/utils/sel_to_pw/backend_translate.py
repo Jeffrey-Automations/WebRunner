@@ -58,6 +58,8 @@ from je_web_runner.utils.flow.structure import (
 )
 from je_web_runner.utils.sel_to_pw import backend_rules as rules
 from je_web_runner.utils.sel_to_pw.backend_binding import NEUTRAL, PLAYWRIGHT, SELENIUM, backend_of, registered_command
+from je_web_runner.utils.sel_to_pw.backend_inverse import PLAYWRIGHT_TO_SELENIUM
+from je_web_runner.utils.sel_to_pw.backend_refusals import CANNOT_TRANSLATE_TO_SELENIUM
 from je_web_runner.utils.sel_to_pw.backend_rules import Action, Builder, Conversion, Rule, Untranslatable
 from je_web_runner.utils.sel_to_pw.translator import SelToPwError
 
@@ -169,6 +171,7 @@ def _accepts(target: str, parameter: str, renamed: bool) -> bool:
 def _apply_rule(source: str, rule: Rule, args: dict[str, Any]) -> Action:
     """The target action of a :class:`Rule` for the bound ``args`` of the command ``source``."""
     result: dict[str, Any] = {}
+    given = set()
     for name, value in args.items():
         default = _default(source, name)
         if value is None and default is None:
@@ -178,10 +181,12 @@ def _apply_rule(source: str, rule: Rule, args: dict[str, Any]) -> Action:
             if value == default:
                 continue
             raise Untranslatable(f"{rule.target} has no equivalent of {name}={value!r}")
+        given.add(target_name)
         conversion = rule.convert.get(name)
-        result[target_name] = conversion.forward(value) if conversion else value
-    for name, value in rule.defaults.items():
-        result.setdefault(name, value)
+        converted = conversion.forward(value) if conversion else value
+        if conversion is None or converted != _default(rule.target, target_name):
+            result[target_name] = converted
+    result.update({name: value for name, value in rule.defaults.items() if name not in given})
     result.update(rule.add)
     return [rule.target, result] if result else [rule.target]
 
@@ -421,6 +426,8 @@ def _to_selenium_candidates() -> dict[str, tuple[_Candidate, ...]]:
             found.setdefault(rule.target, []).append(_Candidate(inverted, rule.add))
             if not rule.inverse_needs_add:
                 found[rule.target].append(_Candidate(inverted))
+    for name, builder in PLAYWRIGHT_TO_SELENIUM.items():
+        found.setdefault(name, []).append(_Candidate(builder))
     # The rule that asks for more comes first; the first of the table is the fallback.
     return {name: tuple(sorted(items, key=lambda item: len(item.requires) == 0)) for name, items in found.items()}
 
@@ -435,7 +442,7 @@ def _directions() -> dict[str, _Direction]:
             rules.HAR_START: _har_start_for_playwright,
             rules.HAR_STOP: _har_stop_for_playwright,
         }),
-        SELENIUM: _Direction(PLAYWRIGHT, SELENIUM, _to_selenium_candidates(), {}, {
+        SELENIUM: _Direction(PLAYWRIGHT, SELENIUM, _to_selenium_candidates(), CANNOT_TRANSLATE_TO_SELENIUM, {
             rules.PW_HAR_START: _har_start_for_selenium,
             rules.PW_HAR_STOP: _har_stop_for_selenium,
         }),

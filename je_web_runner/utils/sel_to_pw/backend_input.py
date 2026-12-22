@@ -5,7 +5,7 @@ The keyboard and pointer rows of the translation table: Selenium's ActionChains 
 
 Selenium names a special key by a private-use character (``Keys.ENTER`` is ``"\\ue007"``) and
 ``WR_press_keys`` by the name of that constant; Playwright names it by its key or code (``"Enter"``).
-:data:`_KEYS` maps one to the other; a key it does not list is refused. A character that is on a
+:data:`KEYS` maps one to the other; a key it does not list is refused. A character that is on a
 keyboard key is pressed as that key, and any other text is typed.
 
 The ActionChains commands act on the element they are given or, without one, where the pointer is and on
@@ -24,7 +24,7 @@ from je_web_runner.utils.sel_to_pw.backend_refusals import RECORDED_NAME
 from je_web_runner.utils.sel_to_pw.backend_types import SECONDS, Action, Builder, Rule, Untranslatable
 
 # Selenium ``Keys`` constant -> Playwright key. ``Keys.ENTER`` is the numeric keypad's Enter.
-_KEYS = {
+KEYS = {
     "BACKSPACE": "Backspace", "BACK_SPACE": "Backspace", "TAB": "Tab", "RETURN": "Enter", "ENTER": "NumpadEnter",
     "SHIFT": "Shift", "LEFT_SHIFT": "Shift", "CONTROL": "Control", "LEFT_CONTROL": "Control",
     "ALT": "Alt", "LEFT_ALT": "Alt", "META": "Meta", "COMMAND": "Meta",
@@ -38,7 +38,7 @@ _KEYS = {
     **{f"F{number}": f"F{number}" for number in range(1, 13)},
     **{f"NUMPAD{number}": f"Numpad{number}" for number in range(10)},
 }
-_KEY_OF_CHARACTER = {getattr(Keys, name): key for name, key in _KEYS.items() if hasattr(Keys, name)}
+_KEY_OF_CHARACTER = {getattr(Keys, name): key for name, key in KEYS.items() if hasattr(Keys, name)}
 # Names people write that Selenium's ``Keys`` spells differently (the ones ``WR_press_keys`` accepts).
 _KEY_ALIASES = {"ESC": "ESCAPE", "DEL": "DELETE", "CTRL": "CONTROL", "CMD": "COMMAND", "RETURN": "ENTER"}
 _PRIVATE_USE = ("", "")
