@@ -52,11 +52,14 @@ Methods
      - ``WR_change_index_of_webdriver``
      - Make another browser the current one
    * - ``close_current_webdriver()``
-     - ``WR_quit_current``
-     - Close the current browser's window and forget the browser. Choose another with ``change_webdriver`` afterwards.
+     -
+     - End the current browser and forget it. Choose another with ``change_webdriver`` afterwards.
    * - ``close_choose_webdriver(webdriver_index)``
      -
      - The same for a browser given by index. The indexes after it move down by one.
+   * - ``webdriver_wrapper.quit()``
+     - ``WR_quit_current``
+     - End the current browser and forget the saved test objects. The other browsers keep their indexes.
    * - ``quit()``
      - ``WR_quit_all``
      - End all browsers and forget the saved test objects

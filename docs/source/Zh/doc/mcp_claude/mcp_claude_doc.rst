@@ -63,7 +63,7 @@ MCP 伺服器讓 Claude Code 或 Claude Desktop 之類的 AI 用戶端撰寫、�
    * - ``webrunner_run_action_files``
      - 執行磁碟上的動作檔
    * - ``webrunner_list_commands``
-     - 列出執行器的所有指令（共 1203 個）
+     - 列出執行器的所有指令（共 1206 個）
    * - **撰寫與檢查**
      -
    * - ``webrunner_lint_action``、``webrunner_lint_action_file``

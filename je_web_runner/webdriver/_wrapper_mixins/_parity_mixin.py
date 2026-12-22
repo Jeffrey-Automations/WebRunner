@@ -57,18 +57,18 @@ class _ParityMixin(_WrapperBase):
 
     @recorded
     def wait_for_element(self, selector: str, by: str = By.CSS_SELECTOR, timeout: float = 10.0,
-                         state: str = "visible") -> Any:
+                         state: str = "visible", make_current: bool = True) -> Any:
         """
         等元素出現（``present`` / ``visible`` / ``clickable``）或消失（``hidden``）
         Wait up to ``timeout`` seconds for the element to reach ``state``. For
-        ``present``, ``visible`` and ``clickable`` the element becomes the current
-        element (for the ``WR_element_*`` commands) and is returned.
+        ``present``, ``visible`` and ``clickable`` the element is returned and, unless
+        ``make_current`` is false, becomes the current element (for the ``WR_element_*`` commands).
         """
         if state not in _WAIT_STATES:
             raise WebRunnerException(f"wait state must be one of {sorted(_WAIT_STATES)}, not {state!r}")
         condition = _WAIT_STATES[state]((resolve_by(by), selector))
         result = WebDriverWait(self.current_webdriver, timeout).until(condition)
-        if state != "hidden":
+        if make_current and state != "hidden":
             web_element_wrapper.current_web_element = result
         return result
 

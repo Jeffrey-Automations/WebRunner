@@ -189,7 +189,7 @@ webrunner --init my_tests
 | Playwright 异步 | `WR_apw_*` | `--parallel-mode async`：一个浏览器运行多个文件，每个文件一个 context |
 | Appium | `WR_appium_*` | Android 与 iOS 会话，以 Selenium 命令操作 |
 
-`--backend playwright` 会在运行前翻译 Selenium 动作文件。文件中有命令没有忠实的对应时，会拒绝运行，并在消息中列出每个这种命令。两个后端并不完全相同，[后端页面](../docs/source/Zh/doc/backends/backends_doc.rst)逐一比较各命令。
+`--backend playwright` 会在运行前翻译 Selenium 动作文件，`--backend selenium` 则翻译 Playwright 动作文件。文件中有命令没有忠实的对应时，会拒绝运行，并在消息中列出每个这种命令。两个后端并不完全相同，[后端页面](../docs/source/Zh/doc/backends/backends_doc.rst)逐一比较各命令。
 
 WebRunner 不包含商业浏览器云服务的连接器。请使用自建的 Selenium Grid（`docker/docker-compose.yml` 可启动一个）或本地的 Appium 服务器。
 
@@ -289,7 +289,7 @@ docker run --rm --shm-size=1g -v "$PWD:/work" ghcr.io/jeffrey-automations/webrun
 ## 编辑器、MCP 与 AI
 
 - **编辑器支持。** `webrunner-lsp` 是动作文件的语言服务器，提供补全、说明、检查、快速修复与格式化，请参阅[编辑器设置](../docs/ide/action-lsp.md)。没有语言客户端的编辑器，可使用 `--export-schema` 写出的 JSON schema。
-- **MCP 服务器。** `webrunner-mcp` 让 MCP 客户端编写、检查并运行动作文件。默认工具列表（31 个工具）包含 `webrunner_run_actions`，涵盖全部 1203 个 `WR_*` 命令，但安全政策拒绝的除外。请参阅 [MCP 页面](../docs/source/Zh/doc/mcp_claude/mcp_claude_doc.rst)。
+- **MCP 服务器。** `webrunner-mcp` 让 MCP 客户端编写、检查并运行动作文件。默认工具列表（31 个工具）包含 `webrunner_run_actions`，涵盖全部 1206 个 `WR_*` 命令，但安全政策拒绝的除外。请参阅 [MCP 页面](../docs/source/Zh/doc/mcp_claude/mcp_claude_doc.rst)。
 - **录制器。** `WR_recorder_start` 与 `WR_recorder_save` 将点击与输入转成动作文件。密码与其他敏感的值会被屏蔽。
 - **本地浏览器代理。** `webrunner --agent-task task.json` 运行任务，并由程序检查成功条件。自动规划需要本地的 Ollama 模型，固定步骤则不需要模型。请参阅[本地代理](../docs/source/Zh/doc/integrations/local_agent_doc.rst)。
 - **Issue worker。** `webrunner-issue-worker` 以本地模型将加上标签的 GitHub 或 Jira issue 转成待审查的 pull request。请参阅[设置指南](../docs/source/Zh/doc/integrations/issue_worker_doc.rst)。

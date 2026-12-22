@@ -66,9 +66,23 @@ Running the same file on the other backend
     webrunner -e hello.json --backend playwright
 
 ``--backend`` translates every action before the file runs. A command without a faithful equivalent makes WebRunner refuse the
-whole file, and the message lists every such command. ``--backend selenium`` translates ``WR_pw_*`` commands the other way;
-cookie commands then act on the current page only, and extra headers replace the ones before.
-Commands that use no browser stay as they are.
+whole file, and the message lists every such command. ``--backend selenium`` translates ``WR_pw_*`` commands the other way.
+Commands that use no browser stay as they are. A list or file that another command runs is translated when that command runs,
+so a refusal in it comes at that point.
+
+Where the two backends have different defaults, the translation sets the option that keeps the meaning of the file, such as
+``current_page_only`` or ``all_sites`` for cookies. A value the translation depends on has to be written out: a time to wait, a
+switch such as ``from_top``, or text that is typed key by key (``WR_send_keys``, ``WR_pw_keyboard_type``). A file with a
+``${variable}`` in such a place is refused; to type a variable, use ``WR_element_input`` or ``WR_pw_element_type_text``.
+
+Three differences remain:
+
+* The window. A headless Selenium browser and a Playwright page start with different sizes. Set the size in the file when the
+  layout matters.
+* New tabs. On Selenium, extra headers and the other DevTools settings belong to the tab in which they were set. On Playwright
+  they apply to every page of the context.
+* Selectors. Playwright's own selectors (``text=``, ``role=``, ``>>``, ``:visible``) have no Selenium form, so a file that uses
+  them is refused. CSS and XPath work on both.
 
 Equivalent commands
 -------------------
@@ -95,7 +109,8 @@ Timeouts are seconds on Selenium and milliseconds on Playwright.
        ``WR_pw_close_browser``, ``WR_pw_browser_count``
      - Each Playwright browser keeps its own pages and settings; one
        Playwright runtime serves them all, and ``WR_pw_quit`` closes every
-       one.
+       one. After one is closed, the indexes of the others stay on Selenium
+       and move down on Playwright, so ``--backend`` refuses a later switch.
    * - Attach, profile, remote
      - ``WR_attach_to_existing_browser``, ``WR_chrome_options_with_extension``,
        ``WR_start_remote_driver``
@@ -169,18 +184,21 @@ Timeouts are seconds on Selenium and milliseconds on Playwright.
    * - Select an option
      - ``WR_element_select_by_value`` / ``_by_index`` / ``_by_visible_text``
      - ``WR_pw_select_option``, ``WR_pw_element_select_option``
-     - ``WR_pw_element_select_option`` takes a value. ``WR_pw_select_option``
-       takes a selector and a value, or the keywords ``index`` / ``label``.
+     - Both Playwright commands take a value, or the keywords ``index`` /
+       ``label``; ``WR_pw_select_option`` takes a selector first. In a
+       ``<select multiple>`` Selenium adds to the choice and Playwright
+       replaces it, unless ``keep_selected`` is true.
    * - Wait
      - ``WR_implicitly_wait``, ``WR_wait_for_element`` (``present`` /
        ``visible`` / ``clickable`` / ``hidden``), ``WR_wait_for_url``,
        ``WR_wait_for_title``, ``WR_wait_for_ready_state``
      - ``WR_pw_wait_for_selector`` / ``_url`` / ``_load_state`` /
-       ``_timeout``
+       ``_timeout``, ``WR_pw_wait_for_title``
      - Playwright also waits for an element to be actionable before every
        action. Selenium's wait timeouts are in seconds. ``WR_wait_for_element``
-       makes the element current; ``WR_pw_wait_for_selector`` does so with
-       ``make_current``.
+       makes the element current unless ``make_current`` is false;
+       ``WR_pw_wait_for_selector`` does so only when it is true. A timeout of
+       0 checks once on Selenium and waits without limit on Playwright.
    * - Timeouts
      - ``WR_set_page_load_timeout``, ``WR_set_script_timeout``
      - ``WR_pw_set_default_timeout``,
@@ -206,19 +224,22 @@ Timeouts are seconds on Selenium and milliseconds on Playwright.
        ``WR_load_cookies``
      - ``WR_pw_get_cookies``, ``WR_pw_get_cookie``, ``WR_pw_add_cookies``
        (a list), ``WR_pw_delete_cookie``, ``WR_pw_clear_cookies``,
+       ``WR_pw_save_cookies``, ``WR_pw_load_cookies``,
        ``WR_pw_save_storage_state`` (load it back with the ``storage_state``
        context option)
-     - Selenium's commands act on the cookies of the current page, Playwright's
-       on the whole context. With ``current_page_only`` set to true the four
-       ``WR_pw_*`` commands that read or delete act like Selenium's;
-       ``--backend playwright`` sets it. Playwright's saved state holds cookies
-       and localStorage together.
-   * - Submit, CSS value, DOM attribute
+     - Selenium's commands act on the cookies of the current page, or with
+       ``all_sites`` on those of every site (Chromium only). Playwright's act
+       on the whole context, or with ``current_page_only`` on the current page.
+       Both backends read each other's cookie files. The storage state holds
+       cookies and localStorage together.
+   * - Submit, CSS value, attributes
      - ``WR_element_submit``, ``WR_element_value_of_css_property``,
-       ``WR_element_get_dom_attribute``
+       ``WR_element_get_dom_attribute``, ``WR_element_get_attribute``
      - ``WR_pw_element_submit``, ``WR_pw_element_value_of_css_property``,
        ``WR_pw_element_get_attribute``
-     - Playwright's ``get_attribute`` already reads the DOM attribute.
+     - Playwright's ``get_attribute`` reads the DOM attribute. With
+       ``or_property`` it answers like ``WR_element_get_attribute``: the
+       property first, so the full address of a link or the typed value.
        ``WR_pw_element_submit`` uses the form's ``requestSubmit``, so its
        submit event and validation run.
    * - Assertions
@@ -317,8 +338,8 @@ Timeouts are seconds on Selenium and milliseconds on Playwright.
        ``WR_pw_launch`` with ``context_options``
      - Selenium's are Chromium-only. Playwright keeps one merged set of
        context options, so each setting leaves the others in place. Extra
-       headers replace the ones before on Selenium and add to them on
-       Playwright, unless ``replace`` is true; ``--backend playwright`` sets it.
+       headers replace the ones before on Selenium unless ``merge`` is true,
+       and add to them on Playwright unless ``replace`` is true.
    * - Downloads, cache
      - ``WR_set_download_directory`` + ``WR_wait_for_download``,
        ``WR_set_cache_disabled`` (CDP)

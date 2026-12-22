@@ -14,6 +14,9 @@ action file as in a command that runs one.
 """
 from __future__ import annotations
 
+import pkgutil
+from functools import lru_cache
+
 _BODY = "(function () {\n%s\n})"
 
 
@@ -28,3 +31,12 @@ def as_async_function(body: str) -> str:
     it returns a promise of what the body passes to its callback, which ``evaluate`` waits for.
     """
     return f"(args) => new Promise((resolve) => {_BODY % body}.apply(null, [...args, resolve]))"
+
+
+@lru_cache(maxsize=1)
+def selenium_get_attribute() -> str:
+    """The function for ``element.evaluate(function, name)`` that ``WebElement.get_attribute`` runs in the page."""
+    source = pkgutil.get_data("selenium.webdriver.remote", "getAttribute.js")
+    if source is None:
+        raise FileNotFoundError("Selenium's getAttribute.js is not installed")
+    return f"(element, name) => ({source.decode('utf-8')}).apply(null, [element, name])"

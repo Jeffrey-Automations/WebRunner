@@ -148,21 +148,21 @@ class TestCloseClearsCurrentDriver(unittest.TestCase):
 
         manager.close_current_webdriver()
 
-        driver.close.assert_called_once()
+        driver.quit.assert_called_once()  # close() would leave the driver process behind
         self.assertIsNone(manager.current_webdriver)
         self.assertEqual(manager._current_webdriver_list, [])
 
     def test_failed_close_keeps_driver_tracked(self):
         manager = WebdriverManager()
         driver = MagicMock(name="driver")
-        driver.close.side_effect = RuntimeError("close failed")
+        driver.quit.side_effect = RuntimeError("quit failed")
         manager._current_webdriver_list = [driver]
         manager.current_webdriver = driver
 
         with self.assertRaises(RuntimeError):
             manager.close_current_webdriver()
 
-        # close() blew up, so the driver stays tracked and a later quit()
+        # It blew up, so the driver stays tracked and a later quit()
         # can still reclaim the process.
         self.assertEqual(manager._current_webdriver_list, [driver])
 
@@ -174,8 +174,8 @@ class TestCloseClearsCurrentDriver(unittest.TestCase):
 
         manager.close_choose_webdriver(1)
 
-        driver1.close.assert_called_once()
-        driver0.close.assert_not_called()
+        driver1.quit.assert_called_once()
+        driver0.quit.assert_not_called()
         self.assertEqual(manager._current_webdriver_list, [driver0])
         self.assertIsNone(manager.current_webdriver)
 

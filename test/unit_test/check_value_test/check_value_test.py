@@ -1,4 +1,5 @@
 import sys
+import traceback
 from sys import stderr
 
 from je_web_runner import webdriver_wrapper_instance, TestObject, web_element_wrapper
@@ -41,6 +42,6 @@ try:
     )
 
     webdriver_wrapper_instance.quit()
-except Exception as error:  # pylint: disable=broad-except
-    print(repr(error), file=stderr)
+except Exception:  # pylint: disable=broad-except
+    traceback.print_exc()
     sys.exit(1)

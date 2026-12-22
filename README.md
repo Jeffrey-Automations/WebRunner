@@ -206,8 +206,9 @@ Every command is listed in the [command reference](docs/reference/command_refere
 | Playwright, async | `WR_apw_*` | `--parallel-mode async`: many files in one browser, one context per file |
 | Appium | `WR_appium_*` | Android and iOS sessions, driven by the Selenium commands |
 
-`--backend playwright` translates Selenium action files before they run. A file with a command that has no faithful
-equivalent is refused, and the message names each such command. The two backends are not identical;
+`--backend playwright` translates Selenium action files before they run, and `--backend selenium` translates Playwright
+ones. A file with a command that has no faithful equivalent is refused, and the message names each such command. The two
+backends are not identical;
 the [backends page](docs/source/Eng/doc/backends/backends_doc.rst) compares them command by command.
 
 WebRunner does not include connectors for commercial browser clouds. Use a self-hosted Selenium Grid
@@ -321,7 +322,7 @@ Inputs, options and examples are on the [CI page](docs/source/Eng/doc/ci/ci_doc.
   fixes and formatting. See [editor setup](docs/ide/action-lsp.md). `--export-schema` writes a JSON schema for
   editors without a language client.
 - **MCP server.** `webrunner-mcp` lets an MCP client write, check and run action files. The default tool list (31 tools)
-  includes `webrunner_run_actions`, which covers all 1203 `WR_*` commands except those the security policy
+  includes `webrunner_run_actions`, which covers all 1206 `WR_*` commands except those the security policy
   refuses. See [the MCP page](docs/source/Eng/doc/mcp_claude/mcp_claude_doc.rst).
 - **Recorder.** `WR_recorder_start` and `WR_recorder_save` turn clicks and typing into an action file. Passwords and
   other sensitive values are masked.

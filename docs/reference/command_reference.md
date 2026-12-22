@@ -1,6 +1,6 @@
 # WebRunner command reference
 
-Auto-generated from the executor's event_dict (1203 commands).
+Auto-generated from the executor's event_dict (1206 commands).
 
 | Command | Signature | Summary |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ Auto-generated from the executor's event_dict (1203 commands).
 | `WR_adaptive_retry_assert_retryable` | `(error_text: 'str', attempt: 'int' = 1, policy: 'dict[str, Any] | None' = None, ledger_path: 'str | None' = None, file_path: 'str | None' = None) -> 'dict[str, Any]'` | Fail unless the adaptive retry policy would retry this error at this attempt. |
 | `WR_adaptive_retry_backoff` | `(attempts: 'int' = 5, policy: 'dict[str, Any] | None' = None) -> 'list[float]'` | The seconds the adaptive retry policy sleeps after each of the first ``attempts`` failed attempts. |
 | `WR_adaptive_retry_decide` | `(error_text: 'str', attempt: 'int' = 1, policy: 'dict[str, Any] | None' = None, ledger_path: 'str | None' = None, file_path: 'str | None' = None) -> 'dict[str, Any]'` | Classify an error text and say whether the adaptive retry policy would retry it. |
-| `WR_add_cookie` | `(cookie_dict: 'dict') -> 'None'` | 新增 cookie 到當前頁面 |
+| `WR_add_cookie` | `(cookie_dict: 'dict', all_sites: 'bool' = False) -> 'None'` | 新增 cookie 到當前頁面 |
 | `WR_add_package_to_callback_executor` | `(package)` | 將套件的成員加入到 callback_executor 的 event_dict |
 | `WR_add_package_to_executor` | `(package)` | 將套件的成員加入到 executor 的 event_dict |
 | `WR_add_script_to_evaluate_on_new_document` | `(source: 'str') -> 'str | None'` | 在每次新文件載入前注入一段 JavaScript (常用於 anti-bot / stealth)。 |
@@ -203,8 +203,8 @@ Auto-generated from the executor's event_dict (1203 commands).
 | `WR_db_assert_exists` | `(connection_url: 'str', sql: 'str', params: 'dict[str, Any] | None' = None) -> 'None'` | 斷言查詢回傳至少一列。 |
 | `WR_db_assert_value` | `(connection_url: 'str', sql: 'str', column: 'str', expected: 'Any', row_index: 'int' = 0, params: 'dict[str, Any] | None' = None) -> 'None'` | 斷言指定列、指定欄位的值等於 ``expected``。 |
 | `WR_db_query` | `(connection_url: 'str', sql: 'str', params: 'dict[str, Any] | None' = None) -> 'list[dict[str, Any]]'` | 對 ``connection_url`` 執行帶 bound params 的 SQL，回傳結果（list of dict） |
-| `WR_delete_all_cookies` | `() -> 'None'` | 刪除當前頁面的所有 cookies |
-| `WR_delete_cookie` | `(name: 'str') -> 'None'` | 刪除指定名稱的 cookie |
+| `WR_delete_all_cookies` | `(all_sites: 'bool' = False) -> 'None'` | 刪除當前頁面的所有 cookies |
+| `WR_delete_cookie` | `(name: 'str', all_sites: 'bool' = False) -> 'None'` | 刪除指定名稱的 cookie |
 | `WR_delete_snapshot` | `(name: 'str', snapshot_dir: 'str' = 'snapshots') -> 'bool'` | Remove a snapshot file; returns True if it existed. |
 | `WR_diff_ab_records` | `(records_a: 'list[dict[str, Any]]', records_b: 'list[dict[str, Any]]') -> 'dict[str, Any]'` | 比對兩側的 record 序列；回傳每步的差異 |
 | `WR_diff_har` | `(left: 'Any', right: 'Any') -> 'dict[str, list[dict[str, Any]]]'` | 比對兩份 HAR；回傳 ``{added, removed, changed}`` |
@@ -380,8 +380,8 @@ Auto-generated from the executor's event_dict (1203 commands).
 | `WR_generate_xml_report` | `(xml_file_name: str = 'default_name')` | 產生並輸出 XML 測試報告 |
 | `WR_geo_locale_apply` | `(latitude: 'float | None' = None, longitude: 'float | None' = None, timezone: 'str | None' = None, locale: 'str | None' = None, accuracy_meters: 'float' = 50.0) -> 'list[str]'` | Override the location, timezone and locale of the running browser (Chromium); returns the CDP methods. |
 | `WR_geo_locale_payloads` | `(latitude: 'float | None' = None, longitude: 'float | None' = None, timezone: 'str | None' = None, locale: 'str | None' = None, accuracy_meters: 'float' = 50.0) -> 'dict[str, Any]'` | Build the CDP commands and the Playwright context arguments of a location / timezone / locale override. |
-| `WR_get_cookie` | `(name: 'str') -> 'dict | None'` | 取得指定名稱的 cookie |
-| `WR_get_cookies` | `() -> 'list[dict] | None'` | 取得當前頁面的所有 cookies |
+| `WR_get_cookie` | `(name: 'str', all_sites: 'bool' = False) -> 'dict | None'` | 取得指定名稱的 cookie |
+| `WR_get_cookies` | `(all_sites: 'bool' = False) -> 'list[dict] | None'` | 取得當前頁面的所有 cookies（``all_sites`` 時為瀏覽器的全部 cookies） |
 | `WR_get_current_url` | `() -> 'str | None'` | 取得當前頁面的 URL |
 | `WR_get_current_window_handle` | `() -> 'str | None'` | 取得當前 driver 操作的視窗 handle |
 | `WR_get_env` | `(key: 'str', default: 'str | None' = None) -> 'str | None'` | Return ``os.environ[key]`` with an optional default. |
@@ -450,7 +450,7 @@ Auto-generated from the executor's event_dict (1203 commands).
 | `WR_idempotency_check_key` | `(parts: 'list[Any]') -> 'str'` | Build a stable ``Idempotency-Key`` value (SHA-256 hex) from ``parts`` such as user id and amount. |
 | `WR_if` | `(condition: 'Any', then: 'list | None' = None, otherwise: 'list | None' = None) -> 'list'` | 條件成立時執行 ``then``，否則執行 ``otherwise`` |
 | `WR_iframe_back_to_default` | `() -> 'None'` | Return Selenium focus to the top-level frame. |
-| `WR_iframe_switch_chain` | `(selectors: 'Sequence[str]') -> 'None'` | 依序切換進入多層 iframe（每層用 CSS selector 指定） |
+| `WR_iframe_switch_chain` | `(selectors: 'Sequence[str]', from_top: 'bool' = True) -> 'None'` | 依序切換進入多層 iframe（每層用 CSS selector 指定） |
 | `WR_impact_analysis_affected` | `(directory: 'str', locators: 'list[str] | None' = None, urls: 'list[str] | None' = None, templates: 'list[str] | None' = None, commands: 'list[str] | None' = None) -> 'list[str]'` | The action files under a directory that use any of the changed names. |
 | `WR_impact_analysis_index` | `(directory: 'str', glob: 'str' = '**/*.json', cache_path: 'str | None' = None) -> 'dict[str, Any]'` | Index the action files under a directory by the locators, URLs, templates and commands they use. |
 | `WR_impact_analysis_select` | `(files: 'list[str]', directory: 'str', affected_by: 'list[str]', cache_path: 'str | None' = None) -> 'list[str]'` | Keep, in their order, the ``files`` that the ``affected_by`` names reach. |
@@ -506,7 +506,7 @@ Auto-generated from the executor's event_dict (1203 commands).
 | `WR_llm_token_cost_tracker_assert_under_budget` | `(records: 'list[dict[str, Any]]', max_usd: 'float', rate_card: 'dict[str, dict[str, float]] | None' = None) -> 'dict[str, Any]'` | Fail when the recorded model calls cost more than ``max_usd``; returns the total. |
 | `WR_llm_token_cost_tracker_tally` | `(records: 'list[dict[str, Any]]', rate_card: 'dict[str, dict[str, float]] | None' = None) -> 'dict[str, Any]'` | Add up tokens and dollars of recorded model calls, in total and per test. |
 | `WR_llm_token_cost_tracker_top_spenders` | `(records: 'list[dict[str, Any]]', top_n: 'int' = 5, rate_card: 'dict[str, dict[str, float]] | None' = None) -> 'list[dict[str, Any]]'` | List the ``top_n`` tests that spent the most on model calls. |
-| `WR_load_cookies` | `(file_path: 'str') -> 'int'` | 從 JSON 檔讀回 cookies 並逐筆套用 (恢復先前的登入態)。 |
+| `WR_load_cookies` | `(file_path: 'str', all_sites: 'bool' = False) -> 'int'` | 從 JSON 檔讀回 cookies 並逐筆套用 (恢復先前的登入態)。 |
 | `WR_load_dataset_csv` | `(path: 'str', encoding: 'str' = 'utf-8') -> 'list[dict[str, str]]'` | 讀取 CSV 為 list of dict（首列為欄位名） |
 | `WR_load_dataset_json` | `(path: 'str', encoding: 'str' = 'utf-8') -> 'list[dict[str, Any]]'` | 讀取 JSON 為 list of dict |
 | `WR_load_env` | `(env_name: 'str | None' = None, env_dir: 'str' = '.', override: 'bool' = False) -> 'str'` | 載入指定環境的 ``.env`` 檔 |
@@ -722,7 +722,7 @@ Auto-generated from the executor's event_dict (1203 commands).
 | `WR_pw_element_click` | `() -> 'None'` | Click the current element; a failure is recorded, not raised. |
 | `WR_pw_element_dblclick` | `() -> 'None'` | Double-click the current element; a failure is recorded, not raised. |
 | `WR_pw_element_fill` | `(input_value: 'str') -> 'None'` | Fill (replace) the element's value. |
-| `WR_pw_element_get_attribute` | `(name: 'str') -> 'str | None'` | The current element's attribute ``name``; None when it has none or after a recorded failure. |
+| `WR_pw_element_get_attribute` | `(name: 'str', or_property: 'bool' = False) -> 'str | None'` | The current element's attribute ``name``; None when it has none or after a recorded failure. With |
 | `WR_pw_element_get_property` | `(name: 'str')` | Read a JS property via the element handle. |
 | `WR_pw_element_hover` | `() -> 'None'` | Move the mouse over the current element; a failure is recorded, not raised. |
 | `WR_pw_element_inner_html` | `() -> 'str | None'` | The current element's inner HTML, or None after a recorded failure. |
@@ -733,7 +733,7 @@ Auto-generated from the executor's event_dict (1203 commands).
 | `WR_pw_element_press` | `(key: 'str') -> 'None'` | Press ``key`` (``Enter``, ``Control+A`` …) on the current element; a failure is recorded, not raised. |
 | `WR_pw_element_screenshot` | `(filename: 'str') -> 'str | None'` | Save a screenshot of the current element as ``filename`` + ``.png``; returns the path, None on failure. |
 | `WR_pw_element_scroll_into_view` | `() -> 'None'` | Scroll the current element into view if it is not; a failure is recorded, not raised. |
-| `WR_pw_element_select_option` | `(value: 'str | list | dict') -> 'list[str]'` | Select ``value`` in the current ``<select>``; returns the selected values (``[]`` after a failure). |
+| `WR_pw_element_select_option` | `(value: 'str | list | None' = None, index: 'int | list | None' = None, label: 'str | list | None' = None, keep_selected: 'bool' = False) -> 'list[str]'` | Select an option of the current ``<select>`` by ``value`` (which a label matches too), ``index`` or |
 | `WR_pw_element_submit` | `() -> 'None'` | 送出目前元素所在的表單（元素本身是表單時送出它） |
 | `WR_pw_element_type_text` | `(input_value: 'str', delay: 'float' = 0) -> 'None'` | Type text key-by-key after the text the field already has, like Selenium ``send_keys``. Playwright |
 | `WR_pw_element_uncheck` | `() -> 'None'` | Untick the current checkbox; a failure is recorded, not raised. |
@@ -748,10 +748,10 @@ Auto-generated from the executor's event_dict (1203 commands).
 | `WR_pw_find_by` | `(by: 'str', value: 'str', wait: 'bool' = True, **options: 'Any')` | Find elements by ``role``, ``text``, ``label``, ``test_id`` …; the first match becomes the current element. |
 | `WR_pw_find_element` | `(selector: 'str')` | The first element matching ``selector`` in the current frame or page, or None; it does not wait. |
 | `WR_pw_find_element_by` | `(selector: 'str', by: 'str' = 'css selector') -> 'Any'` | Find by a raw selector (``by``: ``css selector``, ``xpath``, ``id`` ...) and make the first match the |
-| `WR_pw_find_element_with_test_object_record` | `(element_name: 'str')` | Find the saved test object ``element_name``; the first match becomes the current element. |
+| `WR_pw_find_element_with_test_object_record` | `(element_name: 'str', must_exist: 'bool' = False)` | Find the saved test object ``element_name``; the first match becomes the current element. Without a |
 | `WR_pw_find_elements` | `(selector: 'str') -> 'list[Any]'` | Every element matching ``selector`` in the current frame or page (an empty list when none). |
 | `WR_pw_find_elements_by` | `(selector: 'str', by: 'str' = 'css selector') -> 'list[Any]'` | Find every match of a raw selector; they become the current element list (empty when nothing |
-| `WR_pw_find_elements_with_test_object_record` | `(element_name: 'str')` | Find every match of the saved test object ``element_name`` (the first becomes current). |
+| `WR_pw_find_elements_with_test_object_record` | `(element_name: 'str', make_current: 'bool' = True)` | Find every match of the saved test object ``element_name`` (the first becomes current by default). |
 | `WR_pw_find_with_healing` | `(name: 'str')` | Playwright 版自我修復定位 |
 | `WR_pw_forward` | `() -> 'None'` | Go forward one entry in the current page's history. |
 | `WR_pw_frame_locator_chain` | `(selectors: 'Sequence[str]') -> 'Any'` | 依序連結 ``page.frame_locator(selector)`` 形成深層 frame locator |
@@ -768,6 +768,7 @@ Auto-generated from the executor's event_dict (1203 commands).
 | `WR_pw_launch` | `(browser: 'str' = 'chromium', headless: 'bool' = True, **options: 'Any') -> 'None'` | Launch ``chromium``, ``firefox`` or ``webkit`` and open a page (options: ``PlaywrightWrapper.launch``). |
 | `WR_pw_launch_persistent` | `(user_data_dir: 'str', browser: 'str' = 'chromium', headless: 'bool' = True, extension_paths: 'list[str] | None' = None, **context_options: 'Any') -> 'None'` | Launch with the persistent profile in ``user_data_dir``, loading unpacked ``extension_paths`` if given. |
 | `WR_pw_list_devices` | `() -> 'list[str]'` | The sorted device names ``pw_emulate`` accepts; needs a started Playwright runtime. |
+| `WR_pw_load_cookies` | `(path: 'str', current_page_only: 'bool' = False) -> 'int'` | Add the cookies of a file saved by either backend to the context (or only those of the current site). |
 | `WR_pw_local_storage_all` | `() -> 'dict'` | Return every localStorage key and value of the Playwright page as a dict. |
 | `WR_pw_local_storage_clear` | `() -> 'None'` | Empty localStorage on the Playwright page. |
 | `WR_pw_local_storage_get` | `(key: 'str') -> 'str | None'` | Return the localStorage value of ``key`` (``None`` when absent) on the Playwright page. |
@@ -794,6 +795,7 @@ Auto-generated from the executor's event_dict (1203 commands).
 | `WR_pw_route_mock` | `(url_pattern: 'str', response: 'dict') -> 'None'` | Answer requests matching ``url_pattern`` with ``response`` (``status``, ``body``, ``headers`` …). |
 | `WR_pw_route_mock_json` | `(url_pattern: 'str', json_data: 'Any', status: 'int' = 200) -> 'None'` | Answer requests matching ``url_pattern`` with ``json_data`` as a JSON body and ``status``. |
 | `WR_pw_route_unmock` | `(url_pattern: 'str') -> 'None'` | Remove the mock for ``url_pattern`` so its requests reach the network again. |
+| `WR_pw_save_cookies` | `(path: 'str', current_page_only: 'bool' = False) -> 'str'` | Write the context's cookies (or only those of the current page) to a JSON file; returns ``path``. |
 | `WR_pw_save_storage_state` | `(path: 'str') -> 'str'` | Write the context's cookies and localStorage to ``path`` and return ``path``. |
 | `WR_pw_save_test_object_to_selector` | `(test_object_name: 'str', object_type: 'str' = 'CSS_SELECTOR') -> 'str'` | 把 TestObject 存進 ``test_object_record`` 並回傳對應的 Playwright selector |
 | `WR_pw_screenshot` | `(path: 'str', full_page: 'bool' = False) -> 'str'` | Save a screenshot of the page to ``path`` (the whole page with ``full_page``) and return ``path``. |
@@ -852,6 +854,7 @@ Auto-generated from the executor's event_dict (1203 commands).
 | `WR_pw_wait_for_load_state` | `(state: 'str' = 'load', timeout: 'float | None' = None) -> 'None'` | Wait until the page reaches the load state ``state``; ``timeout`` is in milliseconds. |
 | `WR_pw_wait_for_selector` | `(selector: 'str', timeout: 'float | None' = None, state: 'str' = 'visible', make_current: 'bool' = False)` | Wait until ``selector`` reaches ``state`` (``timeout`` in ms); ``make_current`` keeps the element. |
 | `WR_pw_wait_for_timeout` | `(timeout_ms: 'float') -> 'None'` | Pause for ``timeout_ms`` milliseconds. |
+| `WR_pw_wait_for_title` | `(pattern: 'str', timeout: 'float | None' = None) -> 'None'` | Wait until the page's title contains ``pattern``; ``timeout`` is in milliseconds. |
 | `WR_pw_wait_for_url` | `(url: 'str', timeout: 'float | None' = None) -> 'None'` | Wait until the page has navigated to ``url``; ``timeout`` is in milliseconds. |
 | `WR_quarantine_age_report_assert_no_abandoned` | `(registry_path: 'str | None' = None, entries: 'list[dict[str, Any]] | None' = None, now: 'str | None' = None) -> 'Any'` | Fail when a test has been quarantined for 90 days or more. |
 | `WR_quarantine_age_report_build` | `(registry_path: 'str | None' = None, entries: 'list[dict[str, Any]] | None' = None, now: 'str | None' = None) -> 'Any'` | Report how long each quarantined test has been parked: fresh, lingering, stale or abandoned. |
@@ -900,7 +903,7 @@ Auto-generated from the executor's event_dict (1203 commands).
 | `WR_run_scheduler_for` | `(seconds: 'float') -> 'None'` | Run the module-level runner's jobs for ``seconds``, then return. |
 | `WR_run_scheduler_forever` | `() -> 'None'` | Run the module-level runner's jobs until ``stop_scheduler`` is called. |
 | `WR_run_with_dataset` | `(action_data, rows)` |  |
-| `WR_save_cookies` | `(file_path: 'str') -> 'bool'` | 將當前頁面的 cookies 序列化為 JSON 並寫入檔案 (用於 session reuse)。 |
+| `WR_save_cookies` | `(file_path: 'str', all_sites: 'bool' = False) -> 'bool'` | 將當前頁面的 cookies 序列化為 JSON 並寫入檔案 (用於 session reuse)。 |
 | `WR_save_full_page_screenshot` | `(file_path: 'str') -> 'bool'` | 將整個頁面 (含可視範圍外) 截圖儲存為 PNG，透過 CDP |
 | `WR_save_locator` | `(name: 'str', value: 'str', by: 'str' = 'CSS_SELECTOR') -> 'str'` | 以邏輯名稱儲存定位器 |
 | `WR_save_screenshot` | `(file_path: 'str') -> 'bool'` | 將當前頁面截圖儲存至指定路徑 (PNG) |
@@ -936,7 +939,7 @@ Auto-generated from the executor's event_dict (1203 commands).
 | `WR_set_device_metrics` | `(width: 'int', height: 'int', device_scale_factor: 'float' = 1, mobile: 'bool' = False) -> 'None'` | 以 CDP ``Emulation.setDeviceMetricsOverride`` 覆寫裝置外觀 (viewport / DPR / mobile)。 |
 | `WR_set_download_directory` | `(download_path: 'str', behavior: 'str' = 'allow') -> 'None'` | 透過 CDP ``Browser.setDownloadBehavior`` 指定下載資料夾 (headless 必備)。 |
 | `WR_set_driver` | `(webdriver_name: 'str', webdriver_manager_option_dict: 'dict | None' = None, options: 'list[str] | None' = None, experimental_options: 'dict | None' = None, extension_paths: 'list[str] | None' = None, enable_bidi: 'bool' = False, install_driver: 'bool' = True, **kwargs) -> 'webdriver.Chrome | webdriver.Firefox | webdriver.Edge | webdriver.Ie | webdriver.Safari'` | 啟動一個新的 WebDriver |
-| `WR_set_extra_http_headers` | `(headers: 'dict') -> 'None'` | 以 CDP ``Network.setExtraHTTPHeaders`` 為所有後續請求附加 header。 |
+| `WR_set_extra_http_headers` | `(headers: 'dict', merge: 'bool' = False) -> 'None'` | 以 CDP ``Network.setExtraHTTPHeaders`` 為所有後續請求附加 header。 |
 | `WR_set_fail_fast` | `(enabled: bool = True) -> None` | 設定第一個失敗後是否跳過清單其餘動作 |
 | `WR_set_failure_screenshot_dir` | `(path: str | None) -> None` | 設定 (或停用) 動作失敗時的自動截圖目錄 |
 | `WR_set_geolocation` | `(latitude: 'float', longitude: 'float', accuracy: 'float' = 100) -> 'None'` | 以 CDP ``Emulation.setGeolocationOverride`` 覆寫地理位置。 |
@@ -1125,7 +1128,7 @@ Auto-generated from the executor's event_dict (1203 commands).
 | `WR_visual_review_assert_no_diffs` | `(baseline_dir: 'str', current_dir: 'str') -> 'int'` | Fail when a screenshot differs from, or is missing on either side of, its baseline; returns the count. |
 | `WR_visual_review_list` | `(baseline_dir: 'str', current_dir: 'str') -> 'list[dict[str, str]]'` | Pair the PNG files of a baseline and a current directory by name and say how each pair stands. |
 | `WR_wait_for_download` | `(directory: 'str', timeout: 'float' = 60.0, suffix: 'str | None' = None, poll_seconds: 'float' = 0.5) -> 'str'` | 等待 ``directory`` 內出現新檔案（會跳過 ``.crdownload`` / ``.part``） |
-| `WR_wait_for_element` | `(selector: 'str', by: 'str' = 'css selector', timeout: 'float' = 10.0, state: 'str' = 'visible') -> 'Any'` | 等元素出現（``present`` / ``visible`` / ``clickable``）或消失（``hidden``） |
+| `WR_wait_for_element` | `(selector: 'str', by: 'str' = 'css selector', timeout: 'float' = 10.0, state: 'str' = 'visible', make_current: 'bool' = True) -> 'Any'` | 等元素出現（``present`` / ``visible`` / ``clickable``）或消失（``hidden``） |
 | `WR_wait_for_ready_state` | `(timeout: 'float' = 30.0) -> 'bool'` | Wait until ``document.readyState`` is ``complete``. |
 | `WR_wait_for_title` | `(pattern: 'str', timeout: 'float' = 10.0) -> 'bool'` | Wait until the page title contains ``pattern``. |
 | `WR_wait_for_url` | `(pattern: 'str', timeout: 'float' = 10.0) -> 'bool'` | Wait until the current URL contains ``pattern``. |

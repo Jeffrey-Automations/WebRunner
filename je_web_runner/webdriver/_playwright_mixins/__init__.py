@@ -5,6 +5,7 @@ exceeds the project's 750-line limit (mirrors ``_wrapper_mixins`` for Selenium).
 """
 from je_web_runner.webdriver._playwright_mixins._connect_mixin import _ConnectMixin
 from je_web_runner.webdriver._playwright_mixins._context_mixin import _ContextMixin
+from je_web_runner.webdriver._playwright_mixins._cookie_mixin import _CookieMixin
 from je_web_runner.webdriver._playwright_mixins._interaction_mixin import _InteractionMixin
 from je_web_runner.webdriver._playwright_mixins._lifecycle_mixin import _LifecycleMixin
 from je_web_runner.webdriver._playwright_mixins._page_mixin import _PageMixin
@@ -16,6 +17,7 @@ from je_web_runner.webdriver._playwright_mixins._state_mixin import _StateMixin
 __all__ = [
     "_ConnectMixin",
     "_ContextMixin",
+    "_CookieMixin",
     "_InteractionMixin",
     "_LifecycleMixin",
     "_PageMixin",
