@@ -106,7 +106,7 @@ class TestBothBackendsUseTheName(_Workspace):
         driver = MagicMock()
         with patch.object(webdriver_wrapper_instance, "current_webdriver", driver):
             webdriver_wrapper_instance.find_element_with_test_object_record("login_button")
-        driver.find_element.assert_called_once_with("CSS_SELECTOR", "#login")
+        driver.find_element.assert_called_once_with("css selector", "#login")
 
     def test_playwright_selector_for_logical_name(self):
         save_locator("login_button", "#login")

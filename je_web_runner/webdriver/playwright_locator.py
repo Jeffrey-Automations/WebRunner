@@ -9,7 +9,7 @@ Playwright backend without rewriting locators.
 from __future__ import annotations
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
-from je_web_runner.utils.test_object.test_object_class import TestObject
+from je_web_runner.utils.test_object.test_object_class import TestObject, normalise_strategy
 from je_web_runner.utils.test_object.test_object_record.test_object_record_class import (
     test_object_record,
 )
@@ -33,10 +33,6 @@ _SELECTOR_FORMATS = {
 }
 
 
-def _normalise(strategy: str) -> str:
-    return (strategy or "").strip().upper()
-
-
 def test_object_to_selector(test_object: TestObject) -> str:
     """
     將 ``TestObject`` 轉成 Playwright 可識別的選擇器
@@ -48,7 +44,7 @@ def test_object_to_selector(test_object: TestObject) -> str:
     if test_object is None:
         raise PlaywrightLocatorError("test_object is None")
     name = test_object.test_object_name
-    strategy = _normalise(test_object.test_object_type)
+    strategy = normalise_strategy(test_object.test_object_type or "")
     selector_format = _SELECTOR_FORMATS.get(strategy)
     if selector_format is not None:
         return selector_format.format(name)

@@ -5,7 +5,17 @@ from selenium.webdriver.common.by import By
 
 # 可用的定位方式清單
 # List of available locator strategies
-type_list = [attr for attr in dir(By) if not attr.startswith('_')]
+# Selenium's ``By`` also has methods (``register_custom_finder`` ...); only its string constants are strategies.
+type_list = [attr for attr in dir(By) if not attr.startswith('_') and isinstance(getattr(By, attr), str)]
+
+
+def normalise_strategy(strategy: str) -> str:
+    """
+    將定位方式的各種寫法統一成 ``By`` 的名稱
+    The ``By`` name for any spelling of a strategy: ``"css selector"``, ``"css_selector"`` and
+    ``"CSS_SELECTOR"`` all give ``"CSS_SELECTOR"``. An unknown strategy is returned in the same form.
+    """
+    return strategy.strip().upper().replace(" ", "_")
 
 
 class TestObject:
@@ -30,8 +40,16 @@ class TestObject:
 
         # 驗證定位方式是否合法
         # Validate locator type
-        if self.test_object_type not in type_list and self.test_object_type.upper() not in type_list:
+        if normalise_strategy(self.test_object_type) not in type_list:
             raise TypeError(f"Invalid locator type: {self.test_object_type}")
+
+    @property
+    def by(self) -> str:
+        """
+        Selenium 使用的定位方式值
+        The value Selenium takes for the strategy, such as ``"css selector"`` for ``"CSS_SELECTOR"``.
+        """
+        return getattr(By, normalise_strategy(self.test_object_type))
 
 
 def create_test_object(object_type: str, test_object_name: str) -> TestObject:
