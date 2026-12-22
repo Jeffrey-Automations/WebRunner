@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from je_web_runner.action_lsp._positions import LocationIndex
+from je_web_runner.utils.flow.structure import action_list
 from je_web_runner.utils.linter.action_linter import lint_action
 
 SOURCE = "webrunner-action-lsp"
@@ -43,13 +44,11 @@ def lint_text(text: str) -> LintResult:
     except ValueError as error:
         result.problem = f"JSON parse error: {error}"
         return result
-    dict_root = isinstance(actions, dict)
-    action_list = actions.get("webdriver_wrapper") if dict_root else actions
-    if not isinstance(action_list, list):
+    if action_list(actions) is None:
         result.data = actions
         result.problem = _ROOT_MESSAGE
         return result
-    return LintResult(index=LocationIndex(text, dict_root), data=actions, findings=lint_action(actions))
+    return LintResult(index=LocationIndex(text, isinstance(actions, dict)), data=actions, findings=lint_action(actions))
 
 
 def diagnostic(error_message: str, line: int, severity: int) -> dict[str, Any]:

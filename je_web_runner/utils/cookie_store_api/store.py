@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Iterable
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import float_field
 
 
 class CookieStoreApiError(WebRunnerException):
@@ -121,7 +122,7 @@ def parse_change_events(payload: Any) -> list[ChangeEvent]:
         out.append(ChangeEvent(
             changed=parse_cookies(raw.get("changed") or []),
             deleted=[str(d) for d in (raw.get("deleted") or [])],
-            timestamp_ms=float(raw.get("timestamp_ms") or 0.0),
+            timestamp_ms=float_field(raw, "timestamp_ms", CookieStoreApiError),
         ))
     return out
 

@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.flow.structure import ACTION_LIST_KEY, action_list
 from je_web_runner.utils.logging.loggin_instance import web_runner_logger
 
 
@@ -33,10 +34,10 @@ LEGACY_TO_NEW: dict[str, str] = {
 }
 
 
-def _migrate_action_list(action_list: list[Any]) -> tuple[list[Any], list[dict[str, Any]]]:
+def _migrate_action_list(actions: list[Any]) -> tuple[list[Any], list[dict[str, Any]]]:
     rewritten: list[Any] = []
     changes: list[dict[str, Any]] = []
-    for index, action in enumerate(action_list):
+    for index, action in enumerate(actions):
         if isinstance(action, list) and action and isinstance(action[0], str):
             new_name = LEGACY_TO_NEW.get(action[0])
             if new_name is not None:
@@ -61,13 +62,11 @@ def migrate_action(data: Any) -> tuple[Any, list[dict[str, Any]]]:
         new_list, changes = _migrate_action_list(data)
         return new_list, changes
     if isinstance(data, dict):
-        action_list = data.get("webdriver_wrapper")
-        if not isinstance(action_list, list):
+        actions = action_list(data)
+        if actions is None:
             return data, []
-        new_list, changes = _migrate_action_list(action_list)
-        new_data = dict(data)
-        new_data["webdriver_wrapper"] = new_list
-        return new_data, changes
+        new_list, changes = _migrate_action_list(actions)
+        return {**data, ACTION_LIST_KEY: new_list}, changes
     return data, []
 
 

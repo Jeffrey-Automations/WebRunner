@@ -140,10 +140,11 @@ def _decode_payload(part: Message) -> str | None:
     payload: Any = part.get_payload(decode=True)
     if payload is None:
         return None
-    charset = part.get_content_charset() or "utf-8"
+    if not isinstance(payload, bytes):
+        return str(payload)
     try:
-        return payload.decode(charset, errors="replace")
-    except (LookupError, AttributeError):
+        return payload.decode(part.get_content_charset() or "utf-8", errors="replace")
+    except LookupError:  # a charset Python does not know
         return payload.decode("utf-8", errors="replace")
 
 

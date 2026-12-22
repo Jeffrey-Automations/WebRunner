@@ -56,9 +56,6 @@ _RRWEB_SRC_INPUT = 5
 _RRWEB_MI_CLICK = 2
 _RRWEB_MI_DOUBLE_CLICK = 4
 
-# pragmatic threshold: drop micro-mouse-moves rarer than this many ms apart
-_MIN_INTER_EVENT_MS = 50
-
 
 # ---------- public model ------------------------------------------------
 

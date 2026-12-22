@@ -21,6 +21,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Sequence
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import float_field
 
 
 class ViewTransitionsError(WebRunnerException):
@@ -144,12 +145,12 @@ def parse_log(log: Sequence[dict[str, Any]]) -> list[TransitionRun]:
         try:
             runs.append(TransitionRun(
                 id=str(entry.get("id") or ""),
-                started_at=float(entry.get("startedAt") or 0.0),
+                started_at=float_field(entry, "startedAt", ViewTransitionsError),
                 finished_at=_coerce_optional_float(entry.get("finishedAt")),
                 duration_ms=_coerce_optional_float(entry.get("durationMs")),
                 error=entry.get("error") if entry.get("error") else None,
-                layout_shifts=float(entry.get("layoutShifts") or 0.0),
-                max_shift_value=float(entry.get("maxShiftValue") or 0.0),
+                layout_shifts=float_field(entry, "layoutShifts", ViewTransitionsError),
+                max_shift_value=float_field(entry, "maxShiftValue", ViewTransitionsError),
                 groups=[str(g) for g in (entry.get("groups") or [])],
             ))
         except (TypeError, ValueError) as error:

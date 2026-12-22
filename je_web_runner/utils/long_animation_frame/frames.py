@@ -17,6 +17,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import float_field
 
 
 class LongAnimationFrameError(WebRunnerException):
@@ -120,18 +121,18 @@ def parse_log(payload: Any) -> list[LongFrame]:  # NOSONAR S3776 — cohesive lo
                     invoker=str(sraw.get("invoker") or ""),
                     invoker_type=str(sraw.get("invoker_type") or ""),
                     source_url=str(sraw.get("source_url") or ""),
-                    duration_ms=float(sraw.get("duration_ms") or 0.0),
+                    duration_ms=float_field(sraw, "duration_ms", LongAnimationFrameError),
                     forced_style_layout_duration_ms=float(
                         sraw.get("forced_style_layout_duration_ms") or 0.0,
                     ),
-                    pause_duration_ms=float(sraw.get("pause_duration_ms") or 0.0),
+                    pause_duration_ms=float_field(sraw, "pause_duration_ms", LongAnimationFrameError),
                 ))
             out.append(LongFrame(
-                start_time_ms=float(raw.get("start_time_ms") or 0.0),
-                duration_ms=float(raw.get("duration_ms") or 0.0),
-                render_start_ms=float(raw.get("render_start_ms") or 0.0),
-                style_layout_start_ms=float(raw.get("style_layout_start_ms") or 0.0),
-                blocking_duration_ms=float(raw.get("blocking_duration_ms") or 0.0),
+                start_time_ms=float_field(raw, "start_time_ms", LongAnimationFrameError),
+                duration_ms=float_field(raw, "duration_ms", LongAnimationFrameError),
+                render_start_ms=float_field(raw, "render_start_ms", LongAnimationFrameError),
+                style_layout_start_ms=float_field(raw, "style_layout_start_ms", LongAnimationFrameError),
+                blocking_duration_ms=float_field(raw, "blocking_duration_ms", LongAnimationFrameError),
                 scripts=scripts,
             ))
         except (TypeError, ValueError) as error:

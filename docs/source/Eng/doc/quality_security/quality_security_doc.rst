@@ -67,7 +67,10 @@ PII scanner & visual review
   the CI gate / sanitiser.
 * ``visual_review.VisualReviewServer(baseline_dir, current_dir).start()``
   serves a local web UI with side-by-side images and an *Accept current
-  as baseline* button (path-traversal guarded).
+  as baseline* button (path-traversal guarded). It answers only requests
+  addressed to an IP address, ``localhost``, this machine's name or the
+  ``host`` it was started with; any other ``Host`` gets 403, which stops
+  DNS rebinding.
 
 Form auto-fill / A11y diff
 ==========================

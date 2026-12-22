@@ -18,6 +18,7 @@ contract bugs without dragging ``jsonschema`` in.
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping, Sequence
 
@@ -48,9 +49,24 @@ JSON_TYPE_MAP: dict[str, type | tuple[type, ...]] = {
 }
 
 
+def _parse_arguments(name: str, arguments: Any) -> dict[str, Any]:
+    """The arguments of a call to ``name``: an object, or the JSON text of one as some providers send it."""
+    if isinstance(arguments, str) and arguments.strip():
+        try:
+            arguments = json.loads(arguments)
+        except ValueError as error:
+            raise ToolCallAssertError(f"tool {name!r}: arguments are not JSON: {error}") from error
+    if not arguments:
+        return {}
+    if not isinstance(arguments, dict):
+        raise ToolCallAssertError(f"tool {name!r}: arguments must be an object, got {type(arguments).__name__}")
+    return dict(arguments)
+
+
 def parse_calls(payload: Any) -> list[ToolCall]:
     """Turn a list of tool-call dicts into ``ToolCall`` records, skipping entries that
-    are not dicts. Raises ``ToolCallAssertError`` when the payload is not a list.
+    are not dicts. ``arguments`` is an object or the JSON text of one. Raises ``ToolCallAssertError``
+    when the payload is not a list or the arguments of a call are not an object.
     """
     if not isinstance(payload, list):
         raise ToolCallAssertError("payload must be a list of tool-call dicts")
@@ -58,9 +74,10 @@ def parse_calls(payload: Any) -> list[ToolCall]:
     for raw in payload:
         if not isinstance(raw, dict):
             continue
+        name = str(raw.get("name") or "")
         out.append(ToolCall(
-            name=str(raw.get("name") or ""),
-            arguments=dict(raw.get("arguments") or {}),
+            name=name,
+            arguments=_parse_arguments(name, raw.get("arguments")),
             call_id=str(raw.get("call_id") or ""),
         ))
     return out

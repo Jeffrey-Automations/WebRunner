@@ -22,7 +22,9 @@ from pathlib import Path
 from typing import Any, Callable, Sequence
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
-from je_web_runner.utils.flow.structure import nested_actions
+from je_web_runner.utils.flow.structure import action_list, nested_actions
+from je_web_runner.utils.linter.action_linter import known_commands
+from je_web_runner.utils.linter.argument_rules import positional_names
 
 
 class TestDedupError(WebRunnerException):
@@ -32,6 +34,12 @@ class TestDedupError(WebRunnerException):
 
 
 # ---------- canonicalisation -------------------------------------------
+
+# The parameters that hold a locator strategy, and its values for a positional argument nobody can name.
+_STRATEGY_PARAMETERS = frozenset({"by", "object_type"})
+_STRATEGIES = frozenset({"id", "name", "xpath", "link text", "partial link text",
+                         "tag name", "class name", "css selector"})
+
 
 def _split_action(action: Any, label: str) -> tuple[str, list[Any], dict[str, Any]]:
     """
@@ -70,27 +78,32 @@ def _canonicalise(actions: Sequence[Any]) -> str:
     """
     if not isinstance(actions, list):
         raise TestDedupError("actions must be a list")
-    return " > ".join(_action_signature(action, f"action #{index}") for index, action in enumerate(actions))
+    commands = known_commands() or {}
+    return " > ".join(
+        _action_signature(action, f"action #{index}", commands) for index, action in enumerate(actions))
 
 
-def _action_signature(action: Any, label: str) -> str:
+def _action_signature(action: Any, label: str, commands: dict[str, Any]) -> str:
     """``command(argument kinds)`` for one action, followed by the signatures of the actions it holds."""
     name, positional, kwargs = _split_action(action, label)
-    kinds = [_arg_kind(arg) for arg in positional]
-    kinds.extend(f"{key}={_arg_kind(kwargs[key])}" for key in sorted(kwargs))
+    names = positional_names(commands.get(name))
+    kinds = [_arg_kind(arg, names[position] if position < len(names) else None)
+             for position, arg in enumerate(positional)]
+    kinds.extend(f"{key}={_arg_kind(kwargs[key], key)}" for key in sorted(kwargs))
     signature = f"{name}({','.join(kinds)})"
-    nested = [_action_signature(inner, f"{label} {where}") for where, inner in nested_actions(action, "")]
+    nested = [_action_signature(inner, f"{label} {where}", commands) for where, inner in nested_actions(action, "")]
     return f"{signature}{{{' > '.join(nested)}}}" if nested else signature
 
 
-def _arg_kind(arg: Any) -> str:
-    """The kind of one argument value, without its data."""
+def _arg_kind(arg: Any, parameter: str | None) -> str:
+    """The kind of one argument value, without its data; ``parameter`` is its name when that is known."""
     if isinstance(arg, bool):
         return "bool"
     if isinstance(arg, (int, float)):
         return "number"
     if isinstance(arg, str):
-        return f"str[{_string_kind(arg)}]"
+        is_strategy = arg in _STRATEGIES if parameter is None else parameter in _STRATEGY_PARAMETERS
+        return f"str[{'by' if is_strategy else _string_kind(arg)}]"
     if isinstance(arg, list):
         return "list"
     if isinstance(arg, dict):
@@ -99,13 +112,10 @@ def _arg_kind(arg: Any) -> str:
 
 
 def _string_kind(value: str) -> str:
-    """Crude bucket: 'locator' / 'url' / 'short' / 'long' so canonical."""
+    """Crude bucket: 'url' / 'short' / 'long' so canonical."""
     # S5332 ok: we are *classifying* a string, not making an HTTP request.
     if value.startswith(("http://", "https://")):  # NOSONAR S5332 — intentional plain HTTP
         return "url"
-    if value in {"id", "name", "xpath", "link text", "partial link text",
-                 "tag name", "class name", "css selector"}:
-        return "by"
     if len(value) <= 12:
         return "short"
     return "long"
@@ -133,12 +143,10 @@ class ActionFile:
         if not p.exists():
             raise TestDedupError(f"action file not found: {p}")
         try:
-            data = json.loads(p.read_text(encoding="utf-8"))
+            data = action_list(json.loads(p.read_text(encoding="utf-8")))
         except ValueError as error:
             raise TestDedupError(f"action file {p} is not JSON: {error}") from error
-        if isinstance(data, dict):
-            data = data.get("webdriver_wrapper")
-        if not isinstance(data, list):
+        if data is None:
             raise TestDedupError(
                 f"action file {p} must contain a JSON list, or an object with a 'webdriver_wrapper' list"
             )

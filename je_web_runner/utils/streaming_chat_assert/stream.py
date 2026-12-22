@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from typing import Any, Sequence
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import float_field
 
 
 class StreamingChatAssertError(WebRunnerException):
@@ -50,7 +51,7 @@ def parse_deltas(payload: Any) -> list[TokenDelta]:
             continue
         out.append(TokenDelta(
             text=str(raw.get("text") or ""),
-            ts_ms=float(raw.get("ts_ms") or 0),
+            ts_ms=float_field(raw, "ts_ms", StreamingChatAssertError),
             seq=raw.get("seq"),
         ))
     return out

@@ -448,7 +448,7 @@ pass-rate 差距等資訊。
 
 掃描測試樹找 ``@pytest.mark.skip`` / ``skipif`` / ``xfail`` 標記、
 測試 body 內的 ``# TODO`` / ``# FIXME``、以及 JSON 內
-``"_skip": true`` 標記。同時帶入 age(mtime)與 owner(CODEOWNERS)。
+``"_skip": true`` 標記與 ``meta.skip`` 原因。同時帶入 age(mtime)與 owner(CODEOWNERS)。
 
 ``sla_tracker``
 ---------------

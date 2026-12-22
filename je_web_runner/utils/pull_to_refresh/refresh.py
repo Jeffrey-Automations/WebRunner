@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import float_field
 
 
 class PullToRefreshError(WebRunnerException):
@@ -66,7 +67,7 @@ def parse_snapshot(payload: Any) -> PullToRefreshSnapshot:
         ) from exc
     return PullToRefreshSnapshot(
         overscroll_y=str(payload.get("overscroll_y") or "auto"),
-        scroller_height=float(payload.get("scroller_height") or 0),
+        scroller_height=float_field(payload, "scroller_height", PullToRefreshError),
         pull_threshold_px=threshold,
     )
 

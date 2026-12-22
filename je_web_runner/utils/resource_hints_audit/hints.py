@@ -46,33 +46,39 @@ class Hint:
         return {**asdict(self), "kind": self.kind.value}
 
 
-class _LinkCollector(HTMLParser):
-    """Collects the attributes of every ``<link>`` start tag."""
+class _TagCollector(HTMLParser):
+    """Collects the attributes of every start tag called ``tag``."""
 
-    def __init__(self) -> None:
+    def __init__(self, tag: str) -> None:
         super().__init__()
-        self.links: list[dict[str, str]] = []
+        self._tag = tag
+        self.found: list[dict[str, str]] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        """Record a ``<link>``; as in a browser, the first of a repeated attribute wins."""
-        if tag != "link":
+        """Record a matching tag; as in a browser, the first of a repeated attribute wins."""
+        if tag != self._tag:
             return
         found: dict[str, str] = {}
         for name, value in attrs:
             found.setdefault(name, value or "")
-        self.links.append(found)
+        self.found.append(found)
 
 
-def link_tags(html: str) -> list[dict[str, str]]:
-    """Return the attributes of each ``<link>`` tag of ``html``, by lower-case attribute name.
+def tag_attributes(html: str, tag: str) -> list[dict[str, str]]:
+    """Return the attributes of each ``tag`` (lower case) in ``html``, by lower-case attribute name.
 
     An attribute without a value (``crossorigin``, ``disabled``) is present with the value ``""``;
     ``data-href`` is its own attribute, not ``href``.
     """
-    collector = _LinkCollector()
+    collector = _TagCollector(tag)
     collector.feed(html)
     collector.close()
-    return collector.links
+    return collector.found
+
+
+def link_tags(html: str) -> list[dict[str, str]]:
+    """Return the attributes of each ``<link>`` tag of ``html`` (see ``tag_attributes``)."""
+    return tag_attributes(html, "link")
 
 
 def same_resource(first: str, second: str) -> bool:

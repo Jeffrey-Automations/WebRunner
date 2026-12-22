@@ -26,6 +26,7 @@ from enum import Enum
 from typing import Any, Iterable
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import float_field
 
 
 class Wcag22TouchTargetError(WebRunnerException):
@@ -127,10 +128,10 @@ def parse_targets(payload: Any) -> list[Target]:
         out.append(Target(
             tag=str(raw.get("tag") or ""),
             role=str(raw.get("role") or ""),
-            width=float(raw.get("width") or 0),
-            height=float(raw.get("height") or 0),
-            x=float(raw.get("x") or 0),
-            y=float(raw.get("y") or 0),
+            width=float_field(raw, "width", Wcag22TouchTargetError),
+            height=float_field(raw, "height", Wcag22TouchTargetError),
+            x=float_field(raw, "x", Wcag22TouchTargetError),
+            y=float_field(raw, "y", Wcag22TouchTargetError),
             label=str(raw.get("label") or ""),
             is_inline_in_text=bool(raw.get("isInlineInText")),
             is_user_agent_control=bool(raw.get("isUserAgentControl")),

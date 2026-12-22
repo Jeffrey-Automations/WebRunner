@@ -16,6 +16,7 @@ This module:
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Callable, Sequence
@@ -157,15 +158,29 @@ def classify_response(
     )
 
 
-def _parse_target(location: str) -> tuple:
-    if location.startswith("//"):
-        parsed = urlparse(f"http:{location}")
-        return "http", (parsed.hostname or "").lower()
+# What a browser drops before it reads a URL: tabs and line breaks anywhere, controls and spaces at the ends.
+_IGNORED_ANYWHERE = str.maketrans("", "", "\t\r\n")
+_IGNORED_AT_THE_ENDS = "".join(map(chr, range(0x21)))
+# A host follows two or more slashes, or an http(s) scheme with any number of them (``https:/evil.example``).
+_AUTHORITY_RE = re.compile(r"(?:(https?):/*|/{2,})", re.IGNORECASE)
+
+
+def _parse_target(location: str) -> tuple[str, str]:
+    """
+    The scheme and host a browser goes to for ``location``, as the WHATWG URL rules read it: a backslash
+    before the query is a slash, so ``/\\evil.example`` names a host. Both are empty for a relative URL.
+    """
+    cleaned = location.translate(_IGNORED_ANYWHERE).strip(_IGNORED_AT_THE_ENDS)
+    before_query = re.split(r"[?#]", cleaned, maxsplit=1)[0]
+    cleaned = before_query.replace("\\", "/") + cleaned[len(before_query):]
+    authority = _AUTHORITY_RE.match(cleaned)
     try:
-        parsed = urlparse(location)
+        if authority is None:
+            return urlparse(cleaned).scheme.lower(), ""
+        scheme = (authority.group(1) or "http").lower()
+        return scheme, (urlparse(f"{scheme}://{cleaned[authority.end():]}").hostname or "").lower()
     except ValueError:
         return "", ""
-    return parsed.scheme.lower(), (parsed.hostname or "").lower()
 
 
 def _is_same_host(actual: str, legitimate: str) -> bool:

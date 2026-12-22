@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import int_field
 
 
 class BackgroundSyncAssertError(WebRunnerException):
@@ -106,7 +107,7 @@ def parse_log(payload: Any) -> SyncLog:
         fired.append(SyncFire(
             tag=str(raw.get("tag") or ""),
             last_chance=bool(raw.get("lastChance")),
-            ts_ms=int(raw.get("ts") or 0),
+            ts_ms=int_field(raw, "ts", BackgroundSyncAssertError),
         ))
     return SyncLog(registered=registered, fired=fired)
 

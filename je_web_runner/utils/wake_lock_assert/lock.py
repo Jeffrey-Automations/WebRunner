@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import int_field
 
 
 class WakeLockAssertError(WebRunnerException):
@@ -100,7 +101,7 @@ def parse_log(payload: Any) -> WakeLockLog:
         events.append(WakeLockEvent(
             kind=kind,
             type=str(raw.get("type") or "screen"),
-            ts_ms=int(raw.get("ts") or 0),
+            ts_ms=int_field(raw, "ts", WakeLockAssertError),
             by=str(raw.get("by") or ""),
         ))
     return WakeLockLog(events=events)

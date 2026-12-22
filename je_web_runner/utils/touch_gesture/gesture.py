@@ -17,6 +17,7 @@ from enum import Enum
 from typing import Any, Iterable, Sequence
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import int_field
 
 
 class TouchGestureError(WebRunnerException):
@@ -167,7 +168,7 @@ def parse_touch_events(payload: Any) -> list[RecordedTouch]:
             continue
         out.append(RecordedTouch(
             type=str(raw.get("type") or ""),
-            touch_count=int(raw.get("touchCount") or 0),
+            touch_count=int_field(raw, "touchCount", TouchGestureError),
             target=str(raw.get("target") or ""),
         ))
     return out

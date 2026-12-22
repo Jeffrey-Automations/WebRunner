@@ -23,6 +23,7 @@ from enum import Enum
 from typing import Any, Iterable, Sequence
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import int_field
 
 
 class WebRtcAssertError(WebRunnerException):
@@ -140,6 +141,13 @@ class RtpStats:
     jitter: float = 0.0
 
 
+# The getStats() names of the packet and the byte counter, per direction.
+_COUNTERS = {
+    "inbound": ("packetsReceived", "bytesReceived"),
+    "outbound": ("packetsSent", "bytesSent"),
+}
+
+
 def aggregate_stats(stats_report: Sequence[dict[str, Any]]) -> list[RtpStats]:  # NOSONAR S3776 — cohesive logic
     """Reduce a raw ``getStats()`` list into one :class:`RtpStats` per direction+kind."""
     if not isinstance(stats_report, list):
@@ -159,9 +167,10 @@ def aggregate_stats(stats_report: Sequence[dict[str, Any]]) -> list[RtpStats]:  
         direction = "inbound" if rec_type == "inbound-rtp" else "outbound"
         key = (direction, kind)
         agg = bucket.setdefault(key, RtpStats(direction=direction, kind=kind))
-        agg.packets += int(record.get("packetsReceived" if direction == "inbound" else "packetsSent") or 0)
-        agg.packets_lost += int(record.get("packetsLost") or 0)
-        agg.bytes += int(record.get("bytesReceived" if direction == "inbound" else "bytesSent") or 0)
+        packets, size = _COUNTERS[direction]
+        agg.packets += int_field(record, packets, WebRtcAssertError)
+        agg.packets_lost += int_field(record, "packetsLost", WebRtcAssertError)
+        agg.bytes += int_field(record, size, WebRtcAssertError)
         jitter_val = record.get("jitter")
         if isinstance(jitter_val, (int, float)):
             agg.jitter = max(agg.jitter, float(jitter_val))

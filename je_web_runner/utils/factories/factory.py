@@ -59,6 +59,17 @@ def _counter():
     return _next
 
 
+# The faker providers whose failure was logged: a batch asks for each one per row.
+_REPORTED_PROVIDERS: set[str] = set()
+
+
+def _report_unavailable(method: str, error: Exception) -> None:
+    """Log that faker's ``method`` failed, once per process."""
+    if method not in _REPORTED_PROVIDERS:
+        _REPORTED_PROVIDERS.add(method)
+        web_runner_logger.warning(f"faker {method!r} unavailable, using fallback: {error!r}")
+
+
 def _faker_safe(method: str, fallback: Callable[[], Any]) -> Callable[[], Any]:
     """Return a callable that uses faker if available, otherwise ``fallback``."""
     def _value():
@@ -66,7 +77,7 @@ def _faker_safe(method: str, fallback: Callable[[], Any]) -> Callable[[], Any]:
             from je_web_runner.utils.test_data.faker_integration import fake_value
             return fake_value(method)
         except Exception as error:  # pylint: disable=broad-exception-caught  # faker missing or failing: fall back
-            web_runner_logger.warning(f"faker {method!r} unavailable, using fallback: {error!r}")
+            _report_unavailable(method, error)
             return fallback()
     return _value
 

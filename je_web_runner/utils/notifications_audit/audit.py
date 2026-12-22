@@ -13,6 +13,7 @@ from enum import Enum
 from typing import Any
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import float_field
 
 
 class NotificationsAuditError(WebRunnerException):
@@ -138,10 +139,10 @@ def _permission_request(raw: dict[str, Any]) -> PermissionRequest:
         result = PermissionResult.DEFAULT
     try:
         return PermissionRequest(
-            timestamp_ms=float(raw.get("timestamp_ms") or 0),
+            timestamp_ms=float_field(raw, "timestamp_ms", NotificationsAuditError),
             user_gesture=bool(raw.get("user_gesture", False)),
             result=result,
-            page_age_ms=float(raw.get("page_age_ms") or 0),
+            page_age_ms=float_field(raw, "page_age_ms", NotificationsAuditError),
         )
     except (TypeError, ValueError) as error:
         raise NotificationsAuditError(
@@ -153,7 +154,7 @@ def _notification_shown(raw: dict[str, Any]) -> NotificationShown:
     """One harvested ``notifications`` entry as a typed record."""
     try:
         return NotificationShown(
-            timestamp_ms=float(raw.get("timestamp_ms") or 0),
+            timestamp_ms=float_field(raw, "timestamp_ms", NotificationsAuditError),
             title=str(raw.get("title") or ""),
             body=str(raw.get("body") or ""),
             tag=raw.get("tag"),

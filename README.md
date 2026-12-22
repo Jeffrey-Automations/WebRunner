@@ -1220,7 +1220,7 @@ Smaller modules, grouped by what they help with. The larger areas have their own
 ### Quality / privacy
 
 - **PII scanner** — `pii_scanner.scan_text(text)` finds emails, E.164 phones, Luhn-validated credit cards, US SSN, ROC ID, and IPv4. `assert_no_pii(text, allow_categories=...)` for CI gates; `redact_text(text)` returns a sanitised copy.
-- **Visual diff review UI** — `visual_review.VisualReviewServer(baseline_dir, current_dir).start()` opens a local web UI showing each baseline / current pair side-by-side with an *Accept current as baseline* button (idempotent file copy with path-traversal guard).
+- **Visual diff review UI** — `visual_review.VisualReviewServer(baseline_dir, current_dir).start()` opens a local web UI showing each baseline / current pair side-by-side with an *Accept current as baseline* button (idempotent file copy with path-traversal guard). It answers only requests addressed to an IP address, `localhost`, this machine's name or the `host` it was started with; any other `Host` gets 403 (DNS rebinding).
 
 ### Test orchestration
 
@@ -1404,7 +1404,7 @@ only what you use).
 - **`quarantine_age_report`** — Add fresh / lingering / stale /
   abandoned tier per quarantined test + escalation alerts.
 - **`test_debt_dashboard`** — Scan pytest skip / xfail / TODO + JSON
-  `_skip` markers + age + CODEOWNERS-derived owner mapping.
+  `_skip` markers and `meta.skip` reasons + age + CODEOWNERS-derived owner mapping.
 - **`sla_tracker`** — Weekly / daily bucketed % of suites finishing
   under an SLA duration threshold + trend.
 - **`bug_repro_stability`** — Repeat a failing probe N times → classify

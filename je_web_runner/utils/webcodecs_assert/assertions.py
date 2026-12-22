@@ -15,6 +15,7 @@ from enum import Enum
 from typing import Any, Sequence
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import int_field
 
 
 class WebcodecsAssertError(WebRunnerException):
@@ -93,12 +94,12 @@ def parse_chunks(payload: Any) -> list[EncodedChunk]:
             ) from exc
         out.append(EncodedChunk(
             type=chunk_type,
-            timestamp_us=int(raw.get("timestamp") or 0),
-            duration_us=int(raw.get("duration") or 0),
-            bytes=int(raw.get("byteLength") or 0),
+            timestamp_us=int_field(raw, "timestamp", WebcodecsAssertError),
+            duration_us=int_field(raw, "duration", WebcodecsAssertError),
+            bytes=int_field(raw, "byteLength", WebcodecsAssertError),
             codec=str(raw.get("codec") or ""),
-            width=int(raw.get("width") or 0),
-            height=int(raw.get("height") or 0),
+            width=int_field(raw, "width", WebcodecsAssertError),
+            height=int_field(raw, "height", WebcodecsAssertError),
         ))
     return out
 

@@ -17,6 +17,7 @@ from enum import Enum
 from typing import Any
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import int_field
 
 
 class PipAssertError(WebRunnerException):
@@ -115,7 +116,7 @@ def parse_log(payload: Any) -> PipLog:
             ) from exc
         out.append(PipEvent(
             kind=kind, mode=mode,
-            ts_ms=int(raw.get("ts") or 0),
+            ts_ms=int_field(raw, "ts", PipAssertError),
             width=raw.get("width"),
             height=raw.get("height"),
         ))
