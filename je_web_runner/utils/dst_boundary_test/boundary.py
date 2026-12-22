@@ -10,12 +10,13 @@ Catches the classic bugs that only surface on a "spring forward" /
   actually 2 hours away.
 * Cron expression assumed UTC but executed in local zone.
 
-The module is pure-stdlib (``zoneinfo``) — no ``pytz`` dependency.
+The module is pure-stdlib (``zoneinfo``) — no ``pytz`` dependency. Windows has no
+time zone database of its own, so named zones need the ``tzdata`` package there.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from enum import Enum
 from typing import Sequence
 
@@ -59,12 +60,14 @@ def _zone(tz_name: str) -> ZoneInfo:
     try:
         return ZoneInfo(tz_name)
     except Exception as error:
-        raise DstBoundaryError(f"unknown timezone: {tz_name!r}") from error
+        raise DstBoundaryError(
+            f"unknown timezone: {tz_name!r} (on Windows, install tzdata)") from error
 
 
 # Offsets are compared this far apart; no zone changes its offset twice within it.
 _SCAN_STEP = timedelta(days=1)
-_UTC = ZoneInfo("UTC")
+# Not ZoneInfo("UTC"): that needs a time zone database, which Windows does not have without tzdata.
+_UTC = timezone.utc
 
 
 def _offset_at(tz: ZoneInfo, moment_utc: datetime) -> timedelta:
