@@ -73,21 +73,21 @@ def handshake(
     ctx.check_hostname = True
     ctx.verify_mode = ssl.CERT_REQUIRED
     try:
-        with socket.create_connection((host, port), timeout=timeout) as raw:
-            with ctx.wrap_socket(raw, server_hostname=host) as tls:
-                cert = tls.getpeercert() or {}
-                subject_parts = []
-                subject = cast("tuple[tuple[tuple[str, str], ...], ...]", cert.get("subject", ()))
-                for rdn in subject:
-                    for k, v in rdn:
-                        subject_parts.append(f"{k}={v}")
-                return TlsHandshakeReport(
-                    host=host, port=port,
-                    version=tls.version(),
-                    cipher_suite=(tls.cipher() or (None,))[0],
-                    ocsp_stapled=False,   # stdlib ssl exposes no API for this
-                    cert_subject="/".join(subject_parts),
-                )
+        with (socket.create_connection((host, port), timeout=timeout) as raw,
+              ctx.wrap_socket(raw, server_hostname=host) as tls):
+            cert = tls.getpeercert() or {}
+            subject_parts = []
+            subject = cast("tuple[tuple[tuple[str, str], ...], ...]", cert.get("subject", ()))
+            for rdn in subject:
+                for k, v in rdn:
+                    subject_parts.append(f"{k}={v}")
+            return TlsHandshakeReport(
+                host=host, port=port,
+                version=tls.version(),
+                cipher_suite=(tls.cipher() or (None,))[0],
+                ocsp_stapled=False,   # stdlib ssl exposes no API for this
+                cert_subject="/".join(subject_parts),
+            )
     except ssl.SSLError as exc:
         raise TlsCipherAuditError(f"TLS handshake failed: {exc!r}") from exc
     except OSError as exc:

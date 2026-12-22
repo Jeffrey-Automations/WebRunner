@@ -183,8 +183,9 @@ These run no actions.
    * - ``--agent-task FILE``
      - Run a local browser agent task (:doc:`../integrations/local_agent_doc`)
 
-Paths given to ``--lint``, ``--format``, ``--init``, ``--export-schema``, ``--report``, ``--merge-reports`` and
-``--config`` must lie inside the working directory. Any other path is refused and nothing is written.
+Paths given to ``--lint``, ``--format``, ``--init``, ``--export-schema``, ``--export-command-reference``, ``--report``,
+``--merge-reports`` and ``--config`` must lie inside the working directory. Any other path is refused and nothing is
+written.
 
 Project configuration
 ---------------------

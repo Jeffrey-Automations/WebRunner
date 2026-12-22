@@ -80,7 +80,7 @@ jobs:
       run: |
         mkdir -p work/actions work/reports
         cp examples/ci/image/smoke.json work/actions/
-        chmod -R a+rwX work
+        sudo chown -R 65532:65532 work  # the user of the image
         docker run --rm --shm-size=1g -v "$PWD/work:/work" webrunner-runner:ci \
           -d actions --report reports/smoke --report-format json,junit --fail-fast
         test -s work/reports/smoke_success.json
@@ -92,7 +92,7 @@ jobs:
         # A directory of its own: the files the previous run wrote belong to the container's user.
         mkdir -p failing-work/failing
         printf '[["WR_fail", {"message": "meant to fail"}]]\n' > failing-work/failing/fail.json
-        chmod -R a+rwX failing-work
+        sudo chown -R 65532:65532 failing-work
         if docker run --rm -v "$PWD/failing-work:/work" webrunner-runner:ci -d failing; then
           echo "::error::a failing action file did not fail the container"; exit 1
         fi

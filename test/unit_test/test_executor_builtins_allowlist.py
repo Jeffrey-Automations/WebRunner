@@ -10,7 +10,7 @@ from je_web_runner.utils.exception.exceptions import WebRunnerExecuteException
 from je_web_runner.utils.executor.action_executor import SAFE_BUILTINS, Executor
 
 
-@pytest.fixture()
+@pytest.fixture
 def executor():
     return Executor()
 

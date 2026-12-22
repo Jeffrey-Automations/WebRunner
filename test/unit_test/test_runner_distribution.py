@@ -30,7 +30,7 @@ _PINNED = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
 _VERSION_COMMENT = re.compile(r"^\s+#\s*v\d+(\.\d+)*\s*$")
 _KEY = re.compile(r"^(\s*)(?:-\s+)?([\w-]+):(.*)$")
 _FLAG = re.compile(r"(?<![\w-])(--[a-z][\w-]*|-[a-z])(?![\w-])")
-_OWN_ACTION = re.compile(r"^(\./|Integration-Automation/WebRunner@)")
+_OWN_ACTION = re.compile(r"^(\./|Jeffrey-Automations/WebRunner@)")
 _EXPRESSION_IN_SCRIPT = re.compile(r"\$\{\{\s*(inputs\.|github\.event)")
 
 
@@ -250,7 +250,8 @@ def test_containerfile_names_only_cli_flags_that_exist():
 def test_runner_image_constant_is_the_image_the_containerfile_documents():
     repository = RUNNER_IMAGE.rsplit(":", 1)[0]
     assert repository.rsplit("/", 1)[-1] in _CONTAINERFILE.read_text(encoding="utf-8")
-    assert repository == repository.lower() and repository.startswith("ghcr.io/")
+    assert repository == repository.lower()
+    assert repository.startswith("ghcr.io/")
 
 
 # ---------- examples/ci --------------------------------------------------
@@ -268,7 +269,8 @@ def test_example_pins_the_other_actions_and_passes_known_inputs(path):
     lines = _lines(path)
     start = next(i for i, line in enumerate(lines) if _USES.match(line) and _OWN_ACTION.match(_USES.match(line)[1]))
     given = _children(_block(lines, start + 1))
-    assert given and set(given) <= set(_action_inputs())
+    assert given
+    assert set(given) <= set(_action_inputs())
 
 
 @pytest.mark.parametrize("path", _EXAMPLES, ids=lambda p: p.name)

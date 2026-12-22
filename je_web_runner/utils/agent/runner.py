@@ -17,10 +17,11 @@ from je_web_runner.utils.agent.browser import BrowserSession
 from je_web_runner.utils.agent.planners import OllamaPlanner, StepsPlanner
 from je_web_runner.utils.agent.types import AgentAction, AgentError, AgentReport, TaskSpec
 from je_web_runner.utils.logging.loggin_instance import web_runner_logger
+from je_web_runner.utils.logging.redaction import mask_text
 from je_web_runner.utils.smart_wait.smart_wait import SmartWaitError, wait_until
 
 _SESSION_LOCK = threading.Lock()
-_ENV = re.compile(r"\$\{ENV\.([A-Za-z_][A-Za-z0-9_]*)\}")
+_ENV = re.compile(r"\$\{ENV\.([A-Za-z_]\w*)\}", re.ASCII)
 
 
 @contextmanager
@@ -71,7 +72,8 @@ class Redactor:
             if secret:
                 value = value.replace(secret, "<hidden>")
         value = re.sub(r"(?i)(bearer\s+)[\w.-]+", r"\1<hidden>", value)
-        return re.sub(r"(?i)([?&](?:token|api_key|password|secret|access_key)=)[^&\s]*", r"\1<hidden>", value)
+        value = re.sub(r"(?i)([?&](?:token|api_key|password|secret|access_key)=)[^&\s]*", r"\1<hidden>", value)
+        return mask_text(value)
 
     def resolve(self, action: AgentAction, allowed_env: list[str]) -> AgentAction:
         """Resolve only explicitly allowed environment placeholders, immediately before execution."""

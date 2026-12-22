@@ -100,20 +100,24 @@ def test_frozen_timeout_only_bounds_reads_without_input(readable):
     assert readable.effects == []
 
 
+def _mutate(instance, operation):
+    if operation == "perform":
+        instance.perform(AgentAction("click", selector="#submit"))
+    elif operation == "upload":
+        instance.upload("#file", b"owned bytes", "report.bin")
+    elif operation == "open_download":
+        with instance.open_download("https://allowed.test/report"):
+            pytest.fail("No transfer context may be issued after input retirement")
+    else:
+        instance.set_timeout(60)
+
+
 @pytest.mark.parametrize("operation", ["perform", "upload", "open_download", "set_timeout"])
 def test_original_reference_cannot_mutate_after_readonly_retirement(readable, operation):
     instance = readable.instance
     view = instance.freeze_readonly()
     with pytest.raises(ManagedBrowserError, match="readonly") as failure:
-        if operation == "perform":
-            instance.perform(AgentAction("click", selector="#submit"))
-        elif operation == "upload":
-            instance.upload("#file", b"owned bytes", "report.bin")
-        elif operation == "open_download":
-            with instance.open_download("https://allowed.test/report"):
-                pytest.fail("No transfer context may be issued after input retirement")
-        else:
-            instance.set_timeout(60)
+        _mutate(instance, operation)
     assert failure.value.uncertain is False
     assert readable.effects == []
     assert view.text("#status") == "first result"
@@ -125,7 +129,8 @@ def test_repeat_freeze_keeps_one_context_until_explicit_close(readable):
     assert instance.freeze_readonly() is view
     context_id = view.context_id
     view.close()
-    assert instance.closed and instance._proxy.closed
+    assert instance.closed
+    assert instance._proxy.closed
     assert view.context_id == context_id
     instance.close()
     view.close()

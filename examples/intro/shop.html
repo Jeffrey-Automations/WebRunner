@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leaf &amp; Kettle</title>
+<style>
+  :root { --ink: #22302b; --leaf: #2f6b4f; --mist: #eef3ef; --line: #cfdad3; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--mist); color: var(--ink); font: 17px/1.5 system-ui, "Segoe UI", sans-serif; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 18px 32px;
+           background: var(--leaf); color: #fff; }
+  header strong { font-size: 24px; }
+  main { max-width: 860px; margin: 0 auto; padding: 28px 32px; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  input { width: 100%; font: inherit; padding: 11px 14px; border: 1px solid var(--line); border-radius: 6px; }
+  ul { list-style: none; margin: 22px 0; padding: 0; display: grid; gap: 12px; }
+  li { display: flex; align-items: center; gap: 18px; background: #fff; border: 1px solid var(--line);
+       border-radius: 8px; padding: 14px 18px; }
+  li span:first-child { flex: 1; font-weight: 600; }
+  button { font: inherit; font-weight: 600; padding: 9px 18px; border: 0; border-radius: 6px;
+           background: var(--leaf); color: #fff; cursor: pointer; }
+  #receipt { background: #fff; border: 1px solid var(--line); border-left: 6px solid var(--leaf);
+             border-radius: 8px; padding: 20px 24px; }
+  #receipt h2 { margin: 0 0 6px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header><strong>Leaf &amp; Kettle</strong><span id="basket">Basket: 0</span></header>
+<main>
+  <section id="shelf">
+    <label for="search">Search the shelf</label>
+    <input id="search" autocomplete="off" placeholder="Tea, cup, kettle">
+    <ul>
+      <li data-price="12.5"><span>Green tea, 100 g</span><span>12.50</span><button id="add-green-tea">Add</button></li>
+      <li data-price="9"><span>Oolong tea, 50 g</span><span>9.00</span><button id="add-oolong-tea">Add</button></li>
+      <li data-price="18"><span>Stoneware cup</span><span>18.00</span><button id="add-cup">Add</button></li>
+      <li data-price="42"><span>Copper kettle</span><span>42.00</span><button id="add-kettle">Add</button></li>
+    </ul>
+    <button id="checkout">Place order</button>
+  </section>
+  <section id="receipt" hidden><h2>Thank you</h2><div id="total"></div></section>
+</main>
+<script>
+  // ?fee=2 adds a delivery fee, so that a check of the total fails.
+  const fee = Number(new URLSearchParams(location.search).get("fee") || 0);
+  const basket = [];
+  document.querySelector("#search").addEventListener("input", (event) => {
+    const words = event.target.value.toLowerCase();
+    for (const item of document.querySelectorAll("li")) {
+      item.hidden = !item.textContent.toLowerCase().includes(words);
+    }
+  });
+  for (const button of document.querySelectorAll("li button")) {
+    button.addEventListener("click", () => {
+      basket.push(Number(button.closest("li").dataset.price));
+      document.querySelector("#basket").textContent = `Basket: ${basket.length}`;
+    });
+  }
+  document.querySelector("#checkout").addEventListener("click", () => {
+    const total = basket.reduce((sum, price) => sum + price, fee);
+    document.querySelector("#total").textContent = `Total ${total.toFixed(2)}`;
+    document.querySelector("#shelf").hidden = true;
+    document.querySelector("#receipt").hidden = false;
+  });
+</script>
+</body>
+</html>

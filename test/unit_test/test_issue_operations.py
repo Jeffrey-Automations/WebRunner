@@ -3,6 +3,7 @@ import json
 import sqlite3
 import threading
 import time
+from contextlib import ExitStack
 from unittest.mock import Mock, patch
 
 import pytest
@@ -34,8 +35,9 @@ def test_doctor_checks_existing_database_without_changing_jobs(settings):
     IssueDoctor(settings)._state()
     assert store.status() == []
     store.path.write_bytes(b"corrupt database")
+    doctor = IssueDoctor(settings)
     with pytest.raises(sqlite3.DatabaseError):
-        IssueDoctor(settings)._state()
+        doctor._state()
 
 
 @pytest.mark.parametrize("error", [OSError("host-secret"), sqlite3.OperationalError("host-secret")])
@@ -88,8 +90,9 @@ def test_daemon_ownership_is_exclusive_and_stop_is_instance_bound(settings):
     assert second.request_stop() is False
     with first.own():
         token = first.token
+        ownership = second.own()
         with pytest.raises(IssueWorkerError, match="another watch"):
-            with second.own():
+            with ownership:
                 pytest.fail("a second watch must not start")
         assert second.request_stop() is True
         assert first.stopping() is True
@@ -103,15 +106,17 @@ def test_daemon_ownership_is_exclusive_and_stop_is_instance_bound(settings):
 
 def test_watch_refuses_to_start_while_manual_job_is_running(settings):
     store = IssueStore(settings.state_dir)
+    ownership = WorkerRuntime(store).own()
     with store.lease(), pytest.raises(IssueWorkerError, match="job is active"):
-        with WorkerRuntime(store).own():
+        with ownership:
             pytest.fail("manual job lease must block watch acquisition")
 
 
 def test_stale_owner_cannot_write_after_a_successor_takes_over(settings):
     store = IssueStore(settings.state_dir)
     first, second = WorkerRuntime(store), WorkerRuntime(store)
-    with pytest.raises(IssueWorkerError, match="ownership was lost"), first.own():
+    with ExitStack() as owned:
+        owned.enter_context(first.own())
         with store.connection() as connection:
             connection.execute("UPDATE worker_runtime SET heartbeat=?", (time.time() - 46,))
         assert second.health()["status"] == "stale"
@@ -119,6 +124,8 @@ def test_stale_owner_cannot_write_after_a_successor_takes_over(settings):
         with second.own():
             with pytest.raises(IssueWorkerError, match="ownership was lost"):
                 first.update("publishing")
+        with pytest.raises(IssueWorkerError, match="ownership was lost"):
+            owned.close()
 
 
 def test_heartbeat_continues_during_long_work(settings, monkeypatch):
@@ -260,12 +267,15 @@ def test_interrupt_during_discovery_does_not_claim_a_new_job(issue_workspace):
 
 def test_lost_heartbeat_blocks_further_work(settings):
     runtime = WorkerRuntime(IssueStore(settings.state_dir))
-    with pytest.raises(IssueWorkerError, match="ownership was lost"), runtime.own():
+    with ExitStack() as owned:
+        owned.enter_context(runtime.own())
         with patch.object(runtime.store, "connection", side_effect=sqlite3.OperationalError("disk unavailable")):
             runtime._renew(Mock(wait=Mock(return_value=False)), runtime.token, runtime.lost)
         assert runtime.lost.is_set()
         with pytest.raises(IssueWorkerError, match="ownership was lost"):
             runtime.begin_job("github:12")
+        with pytest.raises(IssueWorkerError, match="ownership was lost"):
+            owned.close()
 
 
 def test_doctor_cli_returns_failed_json_without_constructing_worker(settings, tmp_path, capsys):

@@ -63,8 +63,10 @@ def test_untrusted_certificate_rejected_before_sending_cookies(tls_origin):
     port, _cert, records = tls_origin
     url = f"https://127.0.0.1:{port}"
     with ScopedBrowserProxy(BrowserOriginPolicy((url,))) as proxy:
+        cookies = Mock(return_value=[{"name": "x", "value": "private"}])
+        transfer = _browser_download.download_response(proxy, url, cookies, 2)
         with pytest.raises(ssl.SSLCertVerificationError):
-            with _browser_download.download_response(proxy, url, Mock(return_value=[{"name": "x", "value": "private"}]), 2):
+            with transfer:
                 pytest.fail("untrusted TLS yielded")
         assert not proxy._sockets
     assert records == []
@@ -79,8 +81,9 @@ def test_trusted_tls_checks_hostname_and_retains_only_owned_socket(tls_origin, m
         # Resolve the test hostname to the owned IPv4 listener; avoid Windows IPv6 fallback delays.
         connect = proxy.open_upstream
         monkeypatch.setattr(proxy, "open_upstream", lambda target: connect(target.replace("localhost", "127.0.0.1")))
+        transfer = _browser_download.download_response(proxy, wrong_host, lambda _url: [], 2)
         with pytest.raises(ssl.SSLCertVerificationError):
-            with _browser_download.download_response(proxy, wrong_host, lambda _url: [], 2):
+            with transfer:
                 pytest.fail("wrong hostname yielded")
         assert not proxy._sockets
         with _browser_download.download_response(proxy, url, lambda _url: [], 2) as response:

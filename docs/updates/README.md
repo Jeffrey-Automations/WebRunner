@@ -58,6 +58,14 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261222-13 | 2026-12-22 | Make the network settings work on Selenium; same cookie and header scope on both backends | #fix #backends #selenium #playwright #cdp #done | [2026-12](2026-12.md) |
+| U-20261222-12 | 2026-12-22 | Settle the remaining SonarCloud findings of the tests and a test that expired | #fix #test #quality #done | [2026-12](2026-12.md) |
+| U-20261222-11 | 2026-12-22 | Stop the watch-process test from losing its worker to a half-second lease | #done #tests #ci | [2026-12](2026-12.md) |
+| U-20261222-10 | 2026-12-22 | Add an introduction video and pictures to the READMEs and the manual | #docs #media #done | [2026-12](2026-12.md) |
+| U-20261222-09 | 2026-12-22 | Put the failure picture and the compared values at the failed step | #fix #report #done | [2026-12](2026-12.md) |
+| U-20261222-08 | 2026-12-22 | Fix the issue worker after the rename, a flaky browser test and the SonarCloud findings | #fix #quality #test #done | [2026-12](2026-12.md) |
+| U-20261222-07 | 2026-12-22 | Close the open findings of the code review | #security #fix #test #done | [2026-12](2026-12.md) |
+| U-20261222-06 | 2026-12-22 | Put every step in the reports | #fix #test #done | [2026-12](2026-12.md) |
 | U-20261222-05 | 2026-12-22 | Rewrite the manual and the three READMEs | #docs #done | [2026-12](2026-12.md) |
 | U-20261222-04 | 2026-12-22 | Make every locator spelling work on Selenium | #fix #test #done | [2026-12](2026-12.md) |
 | U-20261222-03 | 2026-12-22 | Move the Playwright lifecycle into a mixin and clear the type errors | #refactor #quality #test #done | [2026-12](2026-12.md) |

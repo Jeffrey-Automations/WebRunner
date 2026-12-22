@@ -134,17 +134,19 @@ class StoryClient(Protocol):
 def build_prompt_text(prompt: StoryPrompt) -> str:
     """Render a deterministic prompt the LLM client will see verbatim."""
     parts: list[str] = []
-    parts.append("# Task")
-    parts.append(
-        "Translate the user story below into a WebRunner action JSON list. "
-        'Each action is ["WR_command", {"argument": value}], or ["WR_command"] for a command '
-        "without arguments. Allowed commands (a ? marks an optional argument): "
-        f"{_command_signatures()}. "
-        "WR_find_element_by makes an element the current one; the WR_element_* commands act on it. "
-        f"Locator strategies for 'by': {sorted(_LOCATOR_BY)}. "
-        "Return ONLY the JSON array of actions, no commentary."
-    )
-    parts.append("\n# Story\n" + prompt.story.strip())
+    parts.extend([
+        "# Task",
+        (
+            "Translate the user story below into a WebRunner action JSON list. "
+            'Each action is ["WR_command", {"argument": value}], or ["WR_command"] for a command '
+            "without arguments. Allowed commands (a ? marks an optional argument): "
+            f"{_command_signatures()}. "
+            "WR_find_element_by makes an element the current one; the WR_element_* commands act on it. "
+            f"Locator strategies for 'by': {sorted(_LOCATOR_BY)}. "
+            "Return ONLY the JSON array of actions, no commentary."
+        ),
+        "\n# Story\n" + prompt.story.strip(),
+    ])
     if prompt.start_url:
         parts.append("\n# Start URL\n" + prompt.start_url)
     if prompt.figma_hints:

@@ -26,6 +26,10 @@ This page covers what you need to start. The full manual is in
 [English](docs/source/Eng/eng_index.rst) and [Traditional Chinese](docs/source/Zh/zh_index.rst), and is published
 on [Read the Docs](https://webrunner.readthedocs.io/en/latest/).
 
+<p align="center">
+  <a href="https://cdn.jsdelivr.net/gh/Jeffrey-Automations/WebRunner@dev/docs/source/_static/intro/intro_en.mp4"><img src="https://raw.githubusercontent.com/Jeffrey-Automations/WebRunner/dev/docs/source/_static/intro/poster_en.png" alt="Introduction video, 70 seconds, no sound: an action file runs in a browser, a check fails, and the report shows why" width="860"></a>
+</p>
+
 ## Table of Contents
 
 - [What it does](#what-it-does)
@@ -261,14 +265,23 @@ in `webrunner --help`.
 | `allure` | `BASE_allure/` |
 | `interactive` | `BASE_interactive.html`: a step timeline with screenshots, assertion diffs, network waterfall and accessibility findings |
 
-The reports list the calls that drove the browser. A failed `WR_assert_var`, HTTP or database check still makes the
-run exit with status 1, but does not appear in them.
+The reports list every step: the calls that drove the browser, and each command that made none, such as `WR_assert_var`
+or an HTTP check. The interactive report also holds the failure screenshots when `failure_screenshot_dir` is set in
+`webrunner.toml`:
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Jeffrey-Automations/WebRunner/dev/docs/source/_static/intro/report.png" alt="Interactive report: a failed WR_assert_var step with the expected and actual value and a screenshot of the page" width="720">
+</p>
 
 `--merge-reports OUT BASE...` joins the reports of several shards. For each failed action, `--failure-bundle DIR`
 writes a zip with the action, the error, a screenshot and the page's HTML.
 
 Retries, failure screenshots, OpenTelemetry, the live and history dashboards and the replay studio are on the
 [observability page](docs/source/Eng/doc/observability/observability_doc.rst).
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Jeffrey-Automations/WebRunner/dev/docs/source/_static/intro/dashboard.png" alt="History dashboard: 36 runs, pass rate 88.9%, passed, failed and flaky tests, and the pass rate by day" width="720">
+</p>
 
 WebRunner logs warnings and errors to `~/.je_web_runner/logs/WEBRunner.log`. `WEBRUNNER_LOG_PATH` names another file
 and `WEBRUNNER_LOG_DIR` another directory.
@@ -372,6 +385,7 @@ Report a vulnerability as described in [SECURITY.md](SECURITY.md).
 | File | Shows |
 |---|---|
 | `examples/quick_smoke.json` | The smallest useful action file |
+| `examples/intro/checkout.json` | The shop test of the introduction video, with its page |
 | `examples/flow/suite.json` | Variables, loops, conditions, setup and teardown, called files; local pages, no network |
 | `examples/google_search.py` | Consent dialog, typing, reading results |
 | `examples/form_submit.py` | Filling a form from a fixture, comparing browser state |

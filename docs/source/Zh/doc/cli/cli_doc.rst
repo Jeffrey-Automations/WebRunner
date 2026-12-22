@@ -172,8 +172,8 @@
    * - ``--agent-task FILE``
      - 執行本地瀏覽器代理的任務（:doc:`../integrations/local_agent_doc`）
 
-``--lint``、``--format``、``--init``、``--export-schema``、``--report``、``--merge-reports`` 與 ``--config`` 的路徑必須在工作目錄之內。其他路徑會被拒絕，
-也不會寫入任何東西。
+``--lint``、``--format``、``--init``、``--export-schema``、``--export-command-reference``、``--report``、``--merge-reports`` 與
+``--config`` 的路徑必須在工作目錄之內。其他路徑會被拒絕，也不會寫入任何東西。
 
 專案設定
 --------

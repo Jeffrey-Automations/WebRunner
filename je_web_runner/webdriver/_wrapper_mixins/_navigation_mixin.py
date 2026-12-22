@@ -184,8 +184,9 @@ class _NavigationMixin(_WrapperBase):  # pylint: disable=too-many-public-methods
         """
         web_runner_logger.info("WebDriverWrapper get_current_url")
         try:
+            value = self.current_webdriver.current_url
             record_action_to_list("webdriver wrapper get_current_url", None, None)
-            return self.current_webdriver.current_url
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper get_current_url failed: {error!r}")
             record_action_to_list("webdriver wrapper get_current_url", None, error)
@@ -199,8 +200,9 @@ class _NavigationMixin(_WrapperBase):  # pylint: disable=too-many-public-methods
         """
         web_runner_logger.info("WebDriverWrapper get_title")
         try:
+            value = self.current_webdriver.title
             record_action_to_list("webdriver wrapper get_title", None, None)
-            return self.current_webdriver.title
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper get_title failed: {error!r}")
             record_action_to_list("webdriver wrapper get_title", None, error)
@@ -214,8 +216,9 @@ class _NavigationMixin(_WrapperBase):  # pylint: disable=too-many-public-methods
         """
         web_runner_logger.info("WebDriverWrapper get_page_source")
         try:
+            value = self.current_webdriver.page_source
             record_action_to_list("webdriver wrapper get_page_source", None, None)
-            return self.current_webdriver.page_source
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper get_page_source failed: {error!r}")
             record_action_to_list("webdriver wrapper get_page_source", None, error)
@@ -229,8 +232,9 @@ class _NavigationMixin(_WrapperBase):  # pylint: disable=too-many-public-methods
         """
         web_runner_logger.info("WebDriverWrapper get_window_handles")
         try:
+            value = self.current_webdriver.window_handles
             record_action_to_list("webdriver wrapper get_window_handles", None, None)
-            return self.current_webdriver.window_handles
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper get_window_handles failed: {error!r}")
             record_action_to_list("webdriver wrapper get_window_handles", None, error)
@@ -244,8 +248,9 @@ class _NavigationMixin(_WrapperBase):  # pylint: disable=too-many-public-methods
         """
         web_runner_logger.info("WebDriverWrapper get_current_window_handle")
         try:
+            value = self.current_webdriver.current_window_handle
             record_action_to_list("webdriver wrapper get_current_window_handle", None, None)
-            return self.current_webdriver.current_window_handle
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper get_current_window_handle failed: {error!r}")
             record_action_to_list("webdriver wrapper get_current_window_handle", None, error)
@@ -284,6 +289,25 @@ class _NavigationMixin(_WrapperBase):  # pylint: disable=too-many-public-methods
             settle_wrapper_failure(error)
 
     # webdriver new page
+    def _switch_to(self, switch_type: str, switch_target_name: str | None) -> Any:
+        """Switch to one target. Only that one is read: asking for the alert fails when none is open."""
+        switch_to = self.current_webdriver.switch_to
+        if switch_type == "active_element":
+            return switch_to.active_element
+        if switch_type == "alert":
+            try:
+                return switch_to.alert
+            except NoAlertPresentException as error:
+                web_runner_logger.error(f"WebDriverWrapper switch alert failed: {error!r}")
+                return None
+        if switch_type == "default_content":
+            return switch_to.default_content()
+        if switch_type == "parent_frame":
+            return switch_to.parent_frame()
+        if switch_type in ("frame", "window"):
+            return getattr(switch_to, switch_type)(switch_target_name)
+        raise TypeError(f"unknown switch_type {switch_type!r}")
+
     def switch(self, switch_type: str, switch_target_name: str | None = None):
         """
         切換 WebDriver 的上下文 (frame, window, alert...)
@@ -298,29 +322,9 @@ class _NavigationMixin(_WrapperBase):  # pylint: disable=too-many-public-methods
         )
         param = locals()
         try:
-            switch_type = switch_type.lower()
-            # Values are an element, an Alert (or None) and bound methods; an unknown
-            # switch_type gives None, and calling it is the TypeError recorded below.
-            switch_type_dict: dict[str, Any] = {
-                "active_element": self.current_webdriver.switch_to.active_element,
-                "default_content": self.current_webdriver.switch_to.default_content,
-                "frame": self.current_webdriver.switch_to.frame,
-                "parent_frame": self.current_webdriver.switch_to.parent_frame,
-                "window": self.current_webdriver.switch_to.window,
-            }
-            try:
-                switch_type_dict.update({"alert": self.current_webdriver.switch_to.alert})
-            except NoAlertPresentException as error:
-                switch_type_dict.update({"alert": None})
-                web_runner_logger.error(f"WebDriverWrapper switch alert failed: {error!r}")
-
+            value = self._switch_to(switch_type.lower(), switch_target_name)
             record_action_to_list("webdriver wrapper switch", param, None)
-            target: Any = switch_type_dict.get(switch_type)
-            if switch_type in ["active_element", "alert"]:
-                return target
-            if switch_type in ["default_content", "parent_frame"]:
-                return target()
-            return target(switch_target_name)
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper switch failed: {error!r}")
             record_action_to_list("webdriver wrapper switch", param, error)
@@ -386,8 +390,8 @@ class _NavigationMixin(_WrapperBase):  # pylint: disable=too-many-public-methods
         )
         param = locals()
         try:
-            record_action_to_list("webdriver wrapper set_window_size", param, None)
             self.current_webdriver.set_window_size(width, height, window_handle)
+            record_action_to_list("webdriver wrapper set_window_size", param, None)
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebDriverWrapper set_window_size failed: {error!r}"
@@ -411,8 +415,9 @@ class _NavigationMixin(_WrapperBase):  # pylint: disable=too-many-public-methods
         )
         param = locals()
         try:
+            value = self.current_webdriver.set_window_position(x, y, window_handle)
             record_action_to_list("webdriver wrapper set_window_position", param, None)
-            return self.current_webdriver.set_window_position(x, y, window_handle)
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebDriverWrapper set_window_position failed: {error!r}"
@@ -432,8 +437,9 @@ class _NavigationMixin(_WrapperBase):  # pylint: disable=too-many-public-methods
         web_runner_logger.info(f"WebDriverWrapper get_window_position, window_handle: {window_handle}")
         param = locals()
         try:
+            value = self.current_webdriver.get_window_position(window_handle)
             record_action_to_list("webdriver wrapper get_window_position", param, None)
-            return self.current_webdriver.get_window_position(window_handle)
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper get_window_position failed: {error!r}")
             record_action_to_list("webdriver wrapper get_window_position", param, error)
@@ -449,8 +455,9 @@ class _NavigationMixin(_WrapperBase):  # pylint: disable=too-many-public-methods
         """
         web_runner_logger.info("WebDriverWrapper get_window_rect")
         try:
+            value = self.current_webdriver.get_window_rect()
             record_action_to_list("webdriver wrapper get_window_rect", None, None)
-            return self.current_webdriver.get_window_rect()
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper get_window_rect failed: {error!r}")
             record_action_to_list("webdriver wrapper get_window_rect", None, error)
@@ -473,8 +480,9 @@ class _NavigationMixin(_WrapperBase):  # pylint: disable=too-many-public-methods
             f"WebDriverWrapper set_window_rect, x: {x}, y: {y}, width: {width}, height: {height}")
         param = locals()
         try:
+            value = self.current_webdriver.set_window_rect(x, y, width, height)
             record_action_to_list("webdriver wrapper set_window_rect", param, None)
-            return self.current_webdriver.set_window_rect(x, y, width, height)
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper set_window_rect failed: {error!r}")
             record_action_to_list("webdriver wrapper set_window_rect", param, error)

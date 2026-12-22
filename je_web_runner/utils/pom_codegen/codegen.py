@@ -131,11 +131,11 @@ def render_pom_module(
     for element in elements:
         value_literal = element.value.replace("\\", "\\\\").replace('"', '\\"')
         comment = f"<{element.tag}> via {element.source}"
-        lines.append("    @property")
-        lines.append(f"    def {element.name}(self) -> TestObject:")
-        lines.append(f'        """{comment}."""')
-        lines.append(
-            f'        return TestObject("{value_literal}", "{element.strategy}")'
-        )
-        lines.append("")
+        lines.extend([
+            "    @property",
+            f"    def {element.name}(self) -> TestObject:",
+            f'        """{comment}."""',
+            f'        return TestObject("{value_literal}", "{element.strategy}")',
+            "",
+        ])
     return "\n".join(lines)

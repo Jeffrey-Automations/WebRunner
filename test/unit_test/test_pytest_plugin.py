@@ -16,7 +16,8 @@ import pytest
 import je_web_runner
 from je_web_runner.pytest_plugin.nodes import document_problem, marker_name, tag_markers
 
-pytest_plugins = ["pytester"]
+# Only the conftest.py at the root of the repository could name it instead, for every test there is.
+pytest_plugins = ["pytester"]  # NOSONAR S8999
 
 PLUGIN = "je_web_runner.pytest_plugin"
 PACKAGE_ROOT = Path(je_web_runner.__file__).resolve().parent.parent
@@ -272,4 +273,5 @@ def test_document_problem_tells_action_documents_from_other_json():
     assert document_problem({"login": {"by": "id"}})[0] is False
     assert document_problem("text")[0] is False
     claimed, problem = document_problem({"webdriver_wrapper": []})
-    assert claimed is True and problem
+    assert claimed is True
+    assert problem

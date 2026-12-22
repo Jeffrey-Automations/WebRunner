@@ -8,7 +8,13 @@ import pytest
 from je_web_runner.utils.issue_worker.inbox import IssueInbox
 from je_web_runner.utils.issue_worker.providers import GitHubIssues, JiraIssues, adf_document, adf_text
 from je_web_runner.utils.issue_worker.store import IssueStore
-from je_web_runner.utils.issue_worker.types import IssueSnapshot, IssueWorkerConfig, IssueWorkerError, ProviderError
+from je_web_runner.utils.issue_worker.types import (
+    REPOSITORY,
+    IssueSnapshot,
+    IssueWorkerConfig,
+    IssueWorkerError,
+    ProviderError,
+)
 from je_web_runner.utils.issue_worker.http import PlatformClient
 
 
@@ -18,7 +24,7 @@ def config(tmp_path, **kwargs):
 
 def snapshot(**kwargs):
     values = dict(source="github", external_id="12", title="Fix behavior", body="Expected behavior and reproduction",
-                  url="https://github.com/Integration-Automation/WebRunner/issues/12", labels=("automation-ready",))
+                  url="https://github.com/Jeffrey-Automations/WebRunner/issues/12", labels=("automation-ready",))
     values.update(kwargs)
     return IssueSnapshot(**values)
 
@@ -27,6 +33,9 @@ def test_config_is_closed_and_relative_state_is_resolved(tmp_path):
     path = tmp_path / "config.json"
     path.write_text(json.dumps({"state_dir": "state", "model": "local-model", "github_bot": "worker-bot"}))
     assert IssueWorkerConfig.load(path).state_dir == str(tmp_path / "state")
+    path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")),
+                                "repository": "Integration-Automation/WebRunner"}), encoding="utf-8")
+    assert IssueWorkerConfig.load(path).repository == REPOSITORY  # the organization was renamed
     with pytest.raises(IssueWorkerError):
         config(tmp_path, repository="other/repository")
     with pytest.raises(IssueWorkerError):
@@ -62,8 +71,9 @@ def test_lease_excludes_other_worker_and_cannot_be_borrowed(tmp_path):
     first, second = IssueStore(tmp_path), IssueStore(tmp_path)
     with first.lease():
         first.assert_lease()
+        lease = second.lease()
         with pytest.raises(IssueWorkerError, match="active"):
-            with second.lease():
+            with lease:
                 pytest.fail("second worker entered a held lease")
         with pytest.raises(IssueWorkerError, match="expired"):
             second.assert_lease()
@@ -88,8 +98,9 @@ def test_explicit_retry_preserves_history_identity_and_refreshes_requirements(tm
     assert job["run"] == 2
     assert job["snapshot"]["body"] == "clarified requirements"
     assert job["data"] == {}
+    issue = snapshot()
     with pytest.raises(IssueWorkerError):
-        store.retry(snapshot())
+        store.retry(issue)
 
 
 def test_intake_dry_run_and_manual_enqueue_are_side_effect_free_on_platform(tmp_path):
@@ -166,8 +177,9 @@ def test_github_pagination_detects_repeated_pages_instead_of_looping(tmp_path):
     client.session.headers = {}
     client.request.return_value = [{"id": index} for index in range(100)]
     provider = GitHubIssues(config(tmp_path), client)
+    pages = provider._pages(provider.prefix + "/issues")
     with pytest.raises(IssueWorkerError, match="repeated"):
-        list(provider._pages(provider.prefix + "/issues"))
+        list(pages)
     assert client.request.call_count == 2
 
 

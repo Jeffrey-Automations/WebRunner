@@ -11,6 +11,8 @@ The ``examples/`` directory of the repository has scripts and action files you c
      - Shows
    * - ``quick_smoke.json``
      - A short action file
+   * - ``intro/checkout.json``
+     - The shop test of the introduction video, with its page ``intro/shop.html``
    * - ``flow/suite.json``
      - Variables, blocks, ``setup`` and ``teardown``, and calls to the files in ``flow/steps/``
    * - ``google_search.py``
@@ -35,6 +37,19 @@ The ``examples/`` directory of the repository has scripts and action files you c
      - Settings of the issue worker (:doc:`../integrations/issue_worker_doc`)
 
 Scripts that open public sites can stop working when the site changes.
+
+To run the test of the introduction video, serve its page in one terminal:
+
+.. code-block:: bash
+
+    python -m http.server 8000 --bind 127.0.0.1 --directory examples/intro
+
+Run the file in another one. The second command adds a delivery fee, so the check of the total fails:
+
+.. code-block:: bash
+
+    webrunner -e examples/intro/checkout.json --report checkout
+    webrunner -e examples/intro/checkout.json --report checkout --var "shop=http://127.0.0.1:8000/shop.html?fee=2"
 
 The libraries by theme
 ----------------------

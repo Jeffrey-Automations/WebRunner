@@ -185,7 +185,8 @@ def _attach(args: dict[str, Any]) -> list[Action]:
     if str(args.get("webdriver_name", "chrome")).lower() not in ("chrome", "chromium", "edge"):
         raise Untranslatable("Playwright attaches over the DevTools protocol, to Chromium browsers only")
     address = _text(args.get("debugger_address"), "debugger_address")
-    endpoint = address if "://" in address else f"http://{address}"
+    # Chrome's DevTools endpoint speaks plain HTTP only.
+    endpoint = address if "://" in address else f"http://{address}"  # NOSONAR python:S5332
     return [["WR_pw_connect_over_cdp", {"endpoint_url": endpoint}]]
 
 
@@ -372,6 +373,11 @@ def _same(*names: str) -> dict[str, Rule]:
     return {f"WR_{name}": Rule(f"WR_pw_{name}") for name in names}
 
 
+def _page_cookies(target: str) -> Rule:
+    """Selenium's cookie commands act on the current page's cookies, Playwright's on the whole context."""
+    return Rule(target, add={"current_page_only": True}, inverse_needs_add=False)
+
+
 SELENIUM_TO_PLAYWRIGHT: dict[str, Rule | Builder] = {
     # start / stop, several browsers, attach
     "WR_new_driver": _start("WR_pw_new_browser"),
@@ -428,9 +434,11 @@ SELENIUM_TO_PLAYWRIGHT: dict[str, Rule | Builder] = {
     "WR_get_screenshot_as_base64": Rule("WR_pw_screenshot_base64"),
     "WR_print_page": Rule("WR_pw_print_page"),
     # cookies
-    **_same("get_cookies", "get_cookie", "delete_cookie"),
+    "WR_get_cookies": _page_cookies("WR_pw_get_cookies"),
+    "WR_get_cookie": _page_cookies("WR_pw_get_cookie"),
     "WR_add_cookie": _add_cookie,
-    "WR_delete_all_cookies": Rule("WR_pw_clear_cookies"),
+    "WR_delete_cookie": _page_cookies("WR_pw_delete_cookie"),
+    "WR_delete_all_cookies": _page_cookies("WR_pw_clear_cookies"),
     # assertions
     "WR_check_current_webdriver": Rule("WR_pw_check_current_page", convert={"check_dict": _PAGE_FIELDS}),
     "WR_assert_title": _assert_title,
@@ -454,7 +462,10 @@ SELENIUM_TO_PLAYWRIGHT: dict[str, Rule | Builder] = {
     "WR_set_device_metrics": Rule("WR_pw_set_viewport_size"),
     # The nearest Playwright has to a window size; a viewport is not turned back into a window.
     "WR_set_window_size": Rule("WR_pw_set_viewport_size", inverse=False),
-    **_same("set_user_agent", "set_timezone", "set_locale", "set_extra_http_headers", "set_cache_disabled"),
+    **_same("set_user_agent", "set_timezone", "set_locale", "set_cache_disabled"),
+    # Chrome keeps only the last headers; Playwright's command adds to those before.
+    "WR_set_extra_http_headers": Rule("WR_pw_set_extra_http_headers", add={"replace": True},
+                                      inverse_needs_add=False),
     "WR_set_geolocation": Rule("WR_pw_set_geolocation", defaults={"accuracy": 100},
                                inverse_defaults={"accuracy": 0}),
     "WR_clear_geolocation_override": Rule("WR_pw_clear_geolocation"),

@@ -195,8 +195,9 @@ def test_both_open_follow_the_executor_backend_else_selenium(browsers):
 
 
 def test_no_browser_is_the_same_error_as_before(browsers):
+    none_open = browsers()
     with pytest.raises(WebRunnerWebDriverIsNoneException, match="WR_demo needs a browser; start one first"):
-        _chosen(browsers())
+        _chosen(none_open)
 
 
 def test_the_first_name_of_the_helper_is_still_importable():

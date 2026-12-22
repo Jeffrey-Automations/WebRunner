@@ -15,6 +15,8 @@ from je_web_runner.utils.issue_worker.requirements import (
 from je_web_runner.utils.issue_worker.types import IssueWorkerError, ProviderError
 from je_web_runner.utils.issue_worker.workspace import IssueWorkspace, git_run
 
+_BRANCH_REF = "/git/ref/heads/"
+
 
 class GitHubPublisher:
     """Publish only an independently validated tree; credentials never enter the worktree."""
@@ -40,7 +42,7 @@ class GitHubPublisher:
         if existing:
             return existing
         self.preflight()
-        current_base = self.client.request("GET", self.prefix + "/git/ref/heads/" + self.config.base_branch)
+        current_base = self.client.request("GET", self.prefix + _BRANCH_REF + self.config.base_branch)
         if current_base["object"]["sha"] != workspace.base_sha:
             raise IssueWorkerError("dev advanced since validation; retry against the new baseline")
         self._commit(workspace, job, checkpoint)
@@ -64,7 +66,7 @@ class GitHubPublisher:
             raise IssueWorkerError("revision workspace does not match its saved PR parent")
         self._validate_workspace(workspace, job)
         self.preflight()
-        base = self.client.request("GET", self.prefix + "/git/ref/heads/" + self.config.base_branch)
+        base = self.client.request("GET", self.prefix + _BRANCH_REF + self.config.base_branch)
         if base["object"]["sha"] != data["original_base_sha"]:
             raise IssueWorkerError("dev advanced during review validation")
         self._commit(workspace, job, checkpoint)
@@ -116,7 +118,7 @@ class GitHubPublisher:
 
     def _advance(self, job: dict[str, Any], checkpoint: Callable[[str, dict[str, Any]], None]) -> None:
         data = job["data"]
-        path = self.prefix + "/git/ref/heads/" + quote(data["branch"], safe="/")
+        path = self.prefix + _BRANCH_REF + quote(data["branch"], safe="/")
         current = self.client.request("GET", path)
         head = current["object"]["sha"]
         if head == data["remote_commit"]:
@@ -182,7 +184,7 @@ class GitHubPublisher:
 
     def _reference(self, job: dict[str, Any], checkpoint: Callable[[str, dict[str, Any]], None]) -> None:
         data = job["data"]
-        reference = self.prefix + "/git/ref/heads/" + quote(data["branch"], safe="/")
+        reference = self.prefix + _BRANCH_REF + quote(data["branch"], safe="/")
         current = self.client.request("GET", reference, missing_ok=True)
         if current:
             sha = current["object"]["sha"]
@@ -223,7 +225,8 @@ class GitHubPublisher:
 
     def _body(self, job: dict[str, Any]) -> str:
         data = job["data"]
-        checks = "\n".join(f"- {name}: passed ({item['tree']})" for name, item in data["checks"].items())
+        checks = "\n".join(f"- {name}: {'not run' if item.get('not_run') else 'passed'} ({item['tree']})"
+                           for name, item in data["checks"].items())
         evidence = "\n\n".join(
             f"{name} output:\n```text\n" + str(item.get("output", ""))[-3000:].replace("```", "'''") + "\n```"
             for name, item in data["checks"].items()

@@ -108,7 +108,10 @@ class TestNativeDesktop(unittest.TestCase):
 
     def test_basic_auth_typed_into_the_browser_dialog(self):
         user, password = "Al1ce", "S3cret,Pa55!"  # capitals and punctuation must arrive exactly
-        _BasicAuthHandler.expected = "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()
+        accepted = patch.object(_BasicAuthHandler, "expected",
+                                "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode())
+        accepted.start()
+        self.addCleanup(accepted.stop)
         server = ThreadingHTTPServer(("127.0.0.1", 0), _BasicAuthHandler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)

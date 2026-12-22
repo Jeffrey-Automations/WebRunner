@@ -33,6 +33,11 @@ _SPEECH_PUSH = "const hook = window.__wr_speech__; return hook ? (hook.pushTrans
 _SSE_STATE: dict[str, Any] = {}
 
 
+def _returning(script: str) -> str:
+    """``script``, an expression, as a script that returns its value."""
+    return "return " + script
+
+
 def _run_script(command: str, script: str, *args: Any) -> Any:
     """Run one of the libraries' fixed scripts on the current page and return its value."""
     return selenium_driver(command).execute_script(script, *args)
@@ -162,7 +167,7 @@ def compute_pressure_assert(
 def cookie_store_api_harvest() -> list[dict[str, Any]]:
     """Read the current page's cookies through ``cookieStore.getAll()`` (empty where the API is missing)."""
     from je_web_runner.utils.cookie_store_api.store import GET_ALL_SCRIPT, parse_cookies
-    return to_plain(parse_cookies(_run_script("WR_cookie_store_api_harvest", "return " + GET_ALL_SCRIPT) or []))
+    return to_plain(parse_cookies(_run_script("WR_cookie_store_api_harvest", _returning(GET_ALL_SCRIPT)) or []))
 
 
 def cookie_store_api_install_listener() -> bool:
@@ -294,7 +299,7 @@ def _has_fields(wanted: dict[str, Any], record: Any) -> bool:
 def indexed_db_explorer_harvest(db_name: str) -> dict[str, Any]:
     """Snapshot the IndexedDB database ``db_name`` of the current page: its stores, keys, indexes and records."""
     from je_web_runner.utils.indexed_db_explorer.explorer import build_harvest_script
-    source = _run_script("WR_indexed_db_explorer_harvest", "return " + build_harvest_script(db_name))
+    source = _run_script("WR_indexed_db_explorer_harvest", _returning(build_harvest_script(db_name)))
     return to_plain(_idb_snapshot(source))
 
 
@@ -451,7 +456,7 @@ def pip_assert_check(
 def popover_assert_harvest() -> list[dict[str, Any]]:
     """Describe every ``<dialog>`` and ``[popover]`` element of the current page: kind, id, open, modal, invoker."""
     from je_web_runner.utils.popover_assert.popover import HARVEST_SCRIPT, parse_snapshot
-    return to_plain(parse_snapshot(_run_script("WR_popover_assert_harvest", "return " + HARVEST_SCRIPT)))
+    return to_plain(parse_snapshot(_run_script("WR_popover_assert_harvest", _returning(HARVEST_SCRIPT))))
 
 
 def popover_assert_check(
@@ -637,7 +642,7 @@ def sse_assert_data(
 def storage_buckets_harvest() -> dict[str, Any]:
     """Snapshot the current page's storage buckets: ``{"supported": bool, "buckets": [{name, idb_databases, ...}]}``."""
     from je_web_runner.utils.storage_buckets.buckets import HARVEST_SCRIPT, parse_snapshot
-    return to_plain(parse_snapshot(_run_script("WR_storage_buckets_harvest", "return " + HARVEST_SCRIPT)))
+    return to_plain(parse_snapshot(_run_script("WR_storage_buckets_harvest", _returning(HARVEST_SCRIPT))))
 
 
 def storage_buckets_assert(

@@ -36,7 +36,7 @@ _TRACEPARENT_RE = re.compile(
 )
 _TRACE_ID_RE = re.compile(r"^[0-9a-f]{32}$", re.IGNORECASE)
 # A Loki label name. The label goes into the LogQL selector as it is, so nothing else may reach it.
-_LOKI_LABEL_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_LOKI_LABEL_RE = re.compile(r"^[A-Za-z_]\w*$", re.ASCII)
 
 
 # ---------- data ---------------------------------------------------------

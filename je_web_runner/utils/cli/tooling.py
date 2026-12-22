@@ -104,4 +104,5 @@ def run_tools(args: argparse.Namespace) -> None:
     if args.export_schema:
         print(f"schema: {export_schema(args.export_schema)}")
     if args.export_command_reference:
-        print(f"command reference: {export_command_reference(args.export_command_reference)}")
+        target = inside_working_dir(args.export_command_reference, "--export-command-reference", PermissionError)
+        print(f"command reference: {export_command_reference(str(target))}")

@@ -2,7 +2,7 @@ name: "Run WebRunner action files"
 description: >-
   Set up Python, install WebRunner (je_web_runner) and run a directory of action JSON files with the
   browser already on the runner; upload the reports as an artifact when a report base name is given.
-author: "Integration-Automation"
+author: "Jeffrey-Automations"
 branding:
   icon: "play-circle"
   color: "blue"
@@ -110,7 +110,7 @@ runs:
           fi
           package="${package}==${WR_PACKAGE_VERSION}"
         fi
-        python -m pip install --disable-pip-version-check "$package"
+        python -m pip install --disable-pip-version-check --only-binary :all: "$package"
 
     - name: Run WebRunner
       id: run

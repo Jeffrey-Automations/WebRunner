@@ -27,6 +27,9 @@ The columns are the time, the process, the logger, the level and the message.
 * Several processes can write to the same file.
 * When a process opens a file larger than 10 MB, the old one is renamed to ``WEBRunner.log.1``.
 * If the file cannot be opened, WebRunner warns once and continues without it.
+* A logged action has its passwords, tokens, cookies and ``Authorization`` headers replaced by ``***MASKED***``, and so
+  has what a run prints. The result that ``execute_action`` returns is not changed. Passing ``${ENV.NAME}`` keeps a
+  secret out of the action file as well.
 
 Your own messages
 -----------------

@@ -93,12 +93,8 @@ class CodeProcessor:
     def _loop(self, job: dict[str, Any], workspace: IssueWorkspace,
               checkpoint: Callable[[str, dict[str, Any]], None], redactor: Redactor) -> str:
         data = job["data"]
-        if data.get("phase") == "validating":
-            if self._validate(workspace, data, checkpoint, redactor):
-                return "ready"
-            if data["validation_rounds"] >= self.config.repair_rounds:
-                return "failed"
-        while data["tool_count"] < self.config.max_tools:
+        outcome = self._verdict(workspace, data, checkpoint, redactor) if data.get("phase") == "validating" else None
+        while outcome is None and data["tool_count"] < self.config.max_tools:
             self._remaining(data)
             context = self._context(job, workspace, redactor)
             action = self._plan(context, data)
@@ -107,23 +103,33 @@ class CodeProcessor:
                 raise IssueWorkerError("coding planner must return CodeAction")
             data["tool_count"] += 1
             checkpoint("fixing", data)
-            if action.kind == "needs_info":
-                data["reason"] = redactor.clean(action.summary)
-                data["reason_code"] = "requirements_clarification"
-                return "needs_info"
-            if action.kind == "finish":
-                data["summary"] = redactor.clean(action.summary[:2000])
-                data["phase"] = "validating"
-                checkpoint("validating", data)
-                if self._validate(workspace, data, checkpoint, redactor):
-                    return "ready"
-                if data["validation_rounds"] >= self.config.repair_rounds:
-                    return "failed"
-            else:
-                self._tool(action, workspace, data, checkpoint, redactor)
-        data["reason"] = "issue exceeded its tool operation limit"
-        data["reason_code"] = "tool_budget"
-        return "failed"
+            outcome = self._apply(action, workspace, data, checkpoint, redactor)
+        if outcome is None:
+            data["reason"] = "issue exceeded its tool operation limit"
+            data["reason_code"] = "tool_budget"
+        return outcome or "failed"
+
+    def _apply(self, action: CodeAction, workspace: IssueWorkspace, data: dict[str, Any],
+               checkpoint: Callable[[str, dict[str, Any]], None], redactor: Redactor) -> str | None:
+        """Carry out one planned action; the outcome of the issue when it settles one."""
+        if action.kind == "needs_info":
+            data["reason"] = redactor.clean(action.summary)
+            data["reason_code"] = "requirements_clarification"
+            return "needs_info"
+        if action.kind != "finish":
+            self._tool(action, workspace, data, checkpoint, redactor)
+            return None
+        data["summary"] = redactor.clean(action.summary[:2000])
+        data["phase"] = "validating"
+        checkpoint("validating", data)
+        return self._verdict(workspace, data, checkpoint, redactor)
+
+    def _verdict(self, workspace: IssueWorkspace, data: dict[str, Any],
+                 checkpoint: Callable[[str, dict[str, Any]], None], redactor: Redactor) -> str | None:
+        """``ready`` when the checks pass, ``failed`` when no repair round is left, else ``None``."""
+        if self._validate(workspace, data, checkpoint, redactor):
+            return "ready"
+        return "failed" if data["validation_rounds"] >= self.config.repair_rounds else None
 
     def _plan(self, context: dict[str, Any], data: dict[str, Any]) -> CodeAction:
         return self._infer(lambda: self.planner.plan(context, min(120, self._remaining(data))), data)

@@ -25,7 +25,7 @@ _RFC1123_RE = re.compile(r"^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")
 # The image ``docker/Runner.Containerfile`` builds: Python, the WebRunner package, Chromium and its
 # driver, run as a non-root user. It is the name to tag that build with and the default of
 # ``ShardJobConfig.image``; a cluster that pulls from its own registry passes its own reference.
-RUNNER_IMAGE: str = "ghcr.io/integration-automation/webrunner-runner:latest"
+RUNNER_IMAGE: str = "ghcr.io/jeffrey-automations/webrunner-runner:latest"
 
 # Marks ``total_shards`` / ``actions_dir`` as not given: they follow ``image`` (which has a default)
 # in the positional order, so they need a default too, and stay required through ``__post_init__``.

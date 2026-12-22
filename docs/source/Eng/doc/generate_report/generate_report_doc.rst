@@ -65,9 +65,8 @@ A report function raises when there are no records, usually because recording wa
 
 .. note::
 
-   The reports list calls to the browser. A failed command that does not go through the browser wrappers, such as
-   ``WR_assert_var`` or an HTTP assertion, is missing from them. It still makes the exit status 1. See
-   :doc:`../test_record/test_record_doc`.
+   The reports list calls to the browser, and each command of an action file that made none, such as ``WR_assert_var``
+   or an HTTP assertion. See :doc:`../test_record/test_record_doc`.
 
 All formats at once
 -------------------
@@ -99,7 +98,13 @@ It is a single HTML file that needs no network and no script:
 * A network waterfall from a HAR file
 * Accessibility violations from axe-core, by impact
 
-``screenshot_dir``, ``har_path`` and ``a11y_results`` are optional.
+``screenshot_dir``, ``har_path`` and ``a11y_results`` are optional. A report written by ``--report-format interactive``
+takes the screenshots from ``failure_screenshot_dir`` of the project configuration (:doc:`../cli/cli_doc`). Failure
+screenshots of earlier runs in the same directory are left out.
+
+.. image:: ../../../_static/intro/report.png
+   :alt: A failed WR_assert_var step with the expected and actual value and a screenshot of the page
+   :width: 100%
 
 JUnit details
 -------------

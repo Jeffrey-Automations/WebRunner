@@ -114,7 +114,8 @@ def test_clickjacking_headers():
     from je_web_runner.utils.clickjacking_audit.audit import ClickjackingAuditError
 
     strict = audit.clickjacking_audit_headers(PAGE, {"X-Frame-Options": "DENY"})
-    assert strict["verdict"] == "strict" and strict["passed"] is True
+    assert strict["verdict"] == "strict"
+    assert strict["passed"] is True
     json.dumps(strict)
     pairs = [["Content-Security-Policy", "default-src 'self'; frame-ancestors 'self'"]]
     assert audit.clickjacking_audit_headers(PAGE, pairs)["verdict"] == "sameorigin"
@@ -218,8 +219,9 @@ def test_cookie_chips_assert_no_errors():
         cookie_url=CHIPS_PAGE,
     )
     assert [item["severity"] for item in first_party] == ["warn"]
+    har = _chips_har("id=1")
     with pytest.raises(CookieChipsAuditError):
-        audit.cookie_chips_audit_assert_no_errors(CHIPS_PAGE, har=_chips_har("id=1"))
+        audit.cookie_chips_audit_assert_no_errors(CHIPS_PAGE, har=har)
     with pytest.raises(CookieChipsAuditError):
         audit.cookie_chips_audit_assert_no_errors(CHIPS_PAGE)
 
@@ -260,7 +262,8 @@ def test_cookie_scope_abuse_audit():
 def test_cookie_scope_abuse_audit_page(driver):
     driver.get_cookies.return_value = [LOOSE_COOKIE]
     rules = [item["rule"] for item in audit.cookie_scope_abuse_audit_page()]
-    assert "session-on-apex" in rules and "session-no-secure" in rules
+    assert "session-on-apex" in rules
+    assert "session-no-secure" in rules
 
 
 # ---------- coop_coep_audit ---------------------------------------------
@@ -275,7 +278,8 @@ def test_coop_coep_isolation():
     from je_web_runner.utils.coop_coep_audit.audit import CoopCoepAuditError
 
     report = audit.coop_coep_audit_isolation(PAGE, ISOLATED_HEADERS)
-    assert report["isolated"] is True and report["passed"] is True
+    assert report["isolated"] is True
+    assert report["passed"] is True
     json.dumps(report)
     har = {"log": {"entries": [{"request": {"url": "https://cdn.other.test/a.js"}, "response": {"headers": []}}]}}
     with_har = audit.coop_coep_audit_isolation(PAGE, ISOLATED_HEADERS, json.dumps(har))
@@ -344,7 +348,8 @@ def test_csp_violation_parser():
     from je_web_runner.utils.csp_violation_parser.parser import CspViolationParserError
 
     parsed = audit.csp_violation_parser_parse([ENFORCED, REPORT_ONLY])
-    assert parsed[0]["violated_directive"] == "script-src" and parsed[0]["line_number"] == 3
+    assert parsed[0]["violated_directive"] == "script-src"
+    assert parsed[0]["line_number"] == 3
     assert parsed[1]["disposition"] == "report"
     json.dumps(parsed)
     summary = audit.csp_violation_parser_summary([ENFORCED, ENFORCED, REPORT_ONLY], top_n=1)
@@ -370,7 +375,8 @@ def test_dom_xss_taint_canaries_and_install(driver):
     from je_web_runner.utils.dom_xss_taint.taint import INSTALL_SCRIPT, DomXssTaintError
 
     canaries = audit.dom_xss_taint_canaries("login")
-    assert len(canaries) == 2 and all(item.startswith("WRXSS-login-") for item in canaries)
+    assert len(canaries) == 2
+    assert all(item.startswith("WRXSS-login-") for item in canaries)
     assert audit.dom_xss_taint_install(canaries) == 2
     driver.execute_script.assert_called_once_with(INSTALL_SCRIPT, canaries)
     with pytest.raises(DomXssTaintError):
@@ -446,9 +452,10 @@ def test_mixed_content_audit_assert_clean():
     }
     with pytest.raises(MixedContentAuditError):
         audit.mixed_content_audit_assert_clean(passive, page_url=PAGE)
+    active = _mixed_har(("http://cdn.test/a.js", "script"))
     with pytest.raises(MixedContentAuditError):
         audit.mixed_content_audit_assert_clean(
-            _mixed_har(("http://cdn.test/a.js", "script")),
+            active,
             page_url=PAGE,
             allow_passive=True,
         )

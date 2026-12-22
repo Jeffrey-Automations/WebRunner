@@ -12,14 +12,17 @@ from urllib.parse import urlsplit
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
 
-REPOSITORY = "Integration-Automation/WebRunner"
+REPOSITORY = "Jeffrey-Automations/WebRunner"
+# The name before the organization was renamed. GitHub answers it with a redirect, which the worker refuses.
+_FORMER_REPOSITORY = "Integration-Automation/WebRunner"
 ACTIVE = {"claimed", "analyzing", "fixing", "validating", "publishing"}
 FINAL = {"awaiting_review", "needs_info", "failed", "cancelled"}
+CHANGED_PYTHON = "{changed_python}"  # stands for the Python files the patch changes
 CHECKS = {
     "unit": ["python", "-m", "pytest", "test/unit_test", "-q", "-p", "no:cacheprovider"],
-    "lint": ["python", "-m", "flake8", "{changed_python}", "--max-line-length=120", "--max-complexity=10"],
-    "security": ["python", "-m", "bandit", "{changed_python}", "-ll", "-q"],
-    "types": ["python", "-m", "mypy", "{changed_python}", "--follow-imports=silent", "--ignore-missing-imports",
+    "lint": ["python", "-m", "flake8", CHANGED_PYTHON, "--max-line-length=120", "--max-complexity=10"],
+    "security": ["python", "-m", "bandit", CHANGED_PYTHON, "-ll", "-q"],
+    "types": ["python", "-m", "mypy", CHANGED_PYTHON, "--follow-imports=silent", "--ignore-missing-imports",
               "--cache-dir=/tmp/mypy-cache"],
 }
 
@@ -156,7 +159,7 @@ class IssueWorkerConfig:  # pylint: disable=too-many-instance-attributes  # one 
             if not isinstance(value, str) or not value.strip():
                 raise IssueWorkerError("state_dir, model, github_bot and image are required")
         if self.repository != REPOSITORY or self.base_branch != "dev":
-            raise IssueWorkerError("this worker targets Integration-Automation/WebRunner and dev only")
+            raise IssueWorkerError(f"this worker targets {REPOSITORY} and dev only")
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/@:+-]*", self.image):
             raise IssueWorkerError("image must be a container image name, not command flags")
         api_url(self.github_api)
@@ -172,7 +175,7 @@ class IssueWorkerConfig:  # pylint: disable=too-many-instance-attributes  # one 
         if not all(isinstance(name, str) and re.fullmatch(r"[A-Z][A-Z0-9_]*", name) for name in self.jira_projects):
             raise IssueWorkerError("invalid Jira project key")
         for name in (self.github_token_env, self.jira_email_env, self.jira_token_env):
-            if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+            if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z_]\w*", name, re.ASCII):
                 raise IssueWorkerError("credentials must reference environment variable names")
 
     def _validate_limits(self) -> None:
@@ -201,7 +204,10 @@ class IssueWorkerConfig:  # pylint: disable=too-many-instance-attributes  # one 
         """Load a closed host config, resolving state relative to the config file."""
         source = Path(path).resolve()
         try:
-            config = cls(**json.loads(source.read_text(encoding="utf-8")))
+            values = json.loads(source.read_text(encoding="utf-8"))
+            if isinstance(values, dict) and values.get("repository") == _FORMER_REPOSITORY:
+                values["repository"] = REPOSITORY
+            config = cls(**values)
         except (TypeError, ValueError) as error:
             raise IssueWorkerError("invalid issue worker configuration") from error
         config.state_dir = str((source.parent / config.state_dir).resolve())

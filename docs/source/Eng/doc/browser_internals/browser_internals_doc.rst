@@ -13,7 +13,8 @@ Direct access to parts of the browser that normal commands do not reach. Functio
      - Notes
    * - DevTools (CDP)
      - ``WR_cdp``, ``WR_execute_cdp_cmd``, ``WR_pw_cdp``
-     - Chromium only. Refused when the script gate is closed.
+     - Chromium only. Refused when the script gate is closed. The ``Network`` domain is enabled for the
+       settings that need it, such as ``Network.setExtraHTTPHeaders``.
    * - Storage
      - ``WR_local_storage_*``, ``WR_session_storage_*``, ``WR_indexed_db_drop``
      - The same names exist with ``WR_pw_``

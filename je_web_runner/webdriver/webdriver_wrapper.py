@@ -329,8 +329,9 @@ class WebDriverWrapper(
         try:
             if self._webdriver_name is None:
                 raise WebRunnerWebDriverIsNoneException(selenium_wrapper_web_driver_not_found_error)
+            value = set_webdriver_options_capability_wrapper(self._webdriver_name, key_and_vale_dict)
             record_action_to_list("webdriver wrapper set_webdriver_options_capability", param, None)
-            return set_webdriver_options_capability_wrapper(self._webdriver_name, key_and_vale_dict)
+            return value
         except Exception as error:
             web_runner_logger.error(
                 f"WebDriverWrapper set_webdriver_options_capability, "
@@ -535,12 +536,14 @@ class WebDriverWrapper(
         )
         param = locals()
         try:
-            record_action_to_list("webdriver wrapper explict_wait", param, None)
+            wait = WebDriverWait(self.current_webdriver, wait_time)
+            value: typing.Any = wait
             if until_type and method:
-                return WebDriverWait(self.current_webdriver, wait_time).until(method)
-            if until_type is False and method:
-                return WebDriverWait(self.current_webdriver, wait_time).until_not(method)
-            return WebDriverWait(self.current_webdriver, wait_time)
+                value = wait.until(method)
+            elif until_type is False and method:
+                value = wait.until_not(method)
+            record_action_to_list("webdriver wrapper explict_wait", param, None)
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebDriverWrapper explict_wait failed: {error!r}"
@@ -602,11 +605,11 @@ class WebDriverWrapper(
         try:
             test_object_record.clean_record()  # 清空測試物件紀錄
             self._action_chain = None
-            record_action_to_list("webdriver wrapper quit", None, None)
             # No-op when there is no live driver (mirrors quit_appium_session);
             # ``None.quit()`` would otherwise raise.
             if self.current_webdriver is not None:
                 self.current_webdriver.quit()
+            record_action_to_list("webdriver wrapper quit", None, None)
         except Exception as error:
             web_runner_logger.error(f"WebDriverWrapper quit failed: {error!r}")
             record_action_to_list("webdriver wrapper quit", None, error)

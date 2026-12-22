@@ -11,6 +11,8 @@
      - 示範內容
    * - ``quick_smoke.json``
      - 簡短的動作檔
+   * - ``intro/checkout.json``
+     - 介紹影片中的商店測試，頁面是 ``intro/shop.html``
    * - ``flow/suite.json``
      - 變數、區塊、``setup`` 與 ``teardown``，以及呼叫 ``flow/steps/`` 中的檔案
    * - ``google_search.py``
@@ -35,6 +37,19 @@
      - Issue worker 的設定（:doc:`../integrations/issue_worker_doc`）
 
 開啟公開網站的腳本，可能會因網站改版而失效。
+
+要執行介紹影片中的測試，先在一個終端機提供頁面：
+
+.. code-block:: bash
+
+    python -m http.server 8000 --bind 127.0.0.1 --directory examples/intro
+
+再於另一個終端機執行檔案。第二個指令會加上運費，所以總額的檢查會失敗：
+
+.. code-block:: bash
+
+    webrunner -e examples/intro/checkout.json --report checkout
+    webrunner -e examples/intro/checkout.json --report checkout --var "shop=http://127.0.0.1:8000/shop.html?fee=2"
 
 依主題使用函式庫
 ----------------

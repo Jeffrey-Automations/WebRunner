@@ -64,7 +64,8 @@ WebRunner 以 Selenium（預設）或 Playwright 操作瀏覽器。使用哪一�
 
     webrunner -e hello.json --backend playwright
 
-``--backend`` 會在執行前翻譯每個動作。指令沒有忠實的對應時，WebRunner 會拒絕整個檔案，並在訊息中列出所有這種指令。``--backend selenium`` 則反向翻譯 ``WR_pw_*`` 指令。
+``--backend`` 會在執行前翻譯每個動作。指令沒有忠實的對應時，WebRunner 會拒絕整個檔案，並在訊息中列出所有這種指令。``--backend selenium`` 則反向翻譯 ``WR_pw_*`` 指令；
+此時 cookie 指令只處理目前頁面，額外 header 會取代先前的。
 不使用瀏覽器的指令維持原樣。
 
 對應的指令
@@ -196,7 +197,10 @@ WebRunner 以 Selenium（預設）或 Playwright 操作瀏覽器。使用哪一�
      - ``WR_pw_get_cookies``、``WR_pw_get_cookie``、``WR_pw_add_cookies``
        （清單）、``WR_pw_delete_cookie``、``WR_pw_clear_cookies``、
        ``WR_pw_save_storage_state`` （用 context 選項 ``storage_state`` 載回）
-     - Playwright 存下的狀態同時包含 cookie 與 localStorage。
+     - Selenium 的命令只處理目前頁面的 cookie，Playwright 的則處理整個
+       context。把 ``current_page_only`` 設為 true 時，讀取與刪除的四個
+       ``WR_pw_*`` 命令就和 Selenium 相同；``--backend playwright`` 會自動設定。
+       Playwright 存下的狀態同時包含 cookie 與 localStorage。
    * - Submit、CSS 值、DOM 屬性
      - ``WR_element_submit``、``WR_element_value_of_css_property``、
        ``WR_element_get_dom_attribute``
@@ -293,7 +297,9 @@ WebRunner 以 Selenium（預設）或 Playwright 操作瀏覽器。使用哪一�
        ``WR_pw_set_context_options`` （任何 ``browser.new_context`` 選項）、
        帶 ``context_options`` 的 ``WR_pw_launch``
      - Selenium 的只支援 Chromium。Playwright 維持一份合併後的 context
-       選項，所以每個設定都不會蓋掉其他設定。
+       選項，所以每個設定都不會蓋掉其他設定。額外 header 在 Selenium 會取代
+       先前的，在 Playwright 則會加上去，除非 ``replace`` 為 true；
+       ``--backend playwright`` 會自動設定。
    * - 下載、快取
      - ``WR_set_download_directory`` + ``WR_wait_for_download``、
        ``WR_set_cache_disabled`` （CDP）

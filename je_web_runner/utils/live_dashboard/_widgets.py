@@ -22,6 +22,8 @@ NAV = (
     ("/triage", "Triage"),
 )
 
+_NOTHING = "<span class='muted'>—</span>"  # a cell without a value
+
 
 def html_escape(value: Any) -> str:
     """Escape ``value`` for HTML text and quoted attributes (``None`` becomes empty)."""
@@ -82,7 +84,7 @@ def badge(text: str, status: str) -> str:
 def time_tag(value: Any) -> str:
     """A ``<time>`` the script shows in local time; a dash when there is no value."""
     if not value:
-        return "<span class='muted'>—</span>"
+        return _NOTHING
     text = html_escape(value)
     return f"<time datetime='{text}'>{text}</time>"
 
@@ -97,7 +99,7 @@ def number(value: Any, digits: int = 2) -> str:
 def meter(value: Any, *, maximum: float = 1.0, higher_is_better: bool = True) -> str:
     """A ``<meter>`` bar plus the number; non-numbers render as a dash."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return "<span class='muted'>—</span>"
+        return _NOTHING
     # A score is fine from 80 % of the scale up; a rate of trouble (flakiness, fallbacks)
     # is a warning from 20 % and bad from 50 %.
     low, high = (0.5 * maximum, 0.8 * maximum) if higher_is_better else (0.2 * maximum, 0.5 * maximum)
@@ -111,7 +113,7 @@ def meter(value: Any, *, maximum: float = 1.0, higher_is_better: bool = True) ->
 def safe_link(url: Any, text: str) -> str:
     """A link for ``http``/``https`` URLs only; anything else (``javascript:`` …) is plain text."""
     if not isinstance(url, str) or urlparse(url).scheme not in {"http", "https"}:
-        return html_escape(url) if url else "<span class='muted'>—</span>"
+        return html_escape(url) if url else _NOTHING
     return f"<a href='{html_escape(url)}' rel='noopener noreferrer' target='_blank'>{html_escape(text)}</a>"
 
 

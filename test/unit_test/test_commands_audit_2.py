@@ -127,7 +127,8 @@ def test_oauth_pkce_replay_verifier_and_challenge():
     from je_web_runner.utils.oauth_pkce_replay.replay import OauthPkceReplayError
 
     made = audit.oauth_pkce_replay_verifier(50)
-    assert len(made["code_verifier"]) == 50 and made["code_challenge_method"] == "S256"
+    assert len(made["code_verifier"]) == 50
+    assert made["code_challenge_method"] == "S256"
     assert made["code_challenge"] == audit.oauth_pkce_replay_challenge(made["code_verifier"])
     # The worked example of RFC 7636, appendix B.
     rfc_verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
@@ -201,7 +202,8 @@ EXTRACT = "je_web_runner.utils.pii_in_screenshot.scanner.extract_text"
 
 def test_pii_in_screenshot_scan_text():
     result = audit_2.pii_in_screenshot_scan_text(OCR_TEXT, "invoice.png")
-    assert result["passed"] is False and result["scanned"] == 1
+    assert result["passed"] is False
+    assert result["scanned"] == 1
     assert {item["rule"] for item in result["findings"]} == {"email", "credit_card"}
     assert result["by_severity"] == {"medium": 1, "critical": 1}
     assert all(item["image"] == "invoice.png" for item in result["findings"])
@@ -214,9 +216,11 @@ def test_pii_in_screenshot_scan_images_and_page(driver):
     with patch(EXTRACT, return_value=OCR_TEXT) as extract:
         images = audit_2.pii_in_screenshot_scan_images(["a.png", "b.png"])
         page = audit_2.pii_in_screenshot_scan_page()
-    assert images["scanned"] == 2 and len(images["findings"]) == 4
+    assert images["scanned"] == 2
+    assert len(images["findings"]) == 4
     assert {item["image"] for item in images["findings"]} == {"a.png", "b.png"}
-    assert page["scanned"] == 1 and page["findings"][0]["image"] == "current_page"
+    assert page["scanned"] == 1
+    assert page["findings"][0]["image"] == "current_page"
     assert extract.call_args.args[0] == b"png-bytes"
 
 
@@ -277,7 +281,8 @@ def test_sbom_diff_compare_and_markdown(tmp_path):
     head_file.write_text(json.dumps(SBOM_HEAD), encoding="utf-8")
     assert audit_2.sbom_diff_compare(str(base_file), str(head_file)) == report
     markdown = audit_2.sbom_diff_markdown(SBOM_BASE, str(head_file))
-    assert markdown.startswith("## SBOM diff") and "- `ghost@2.0.0`" in markdown
+    assert markdown.startswith("## SBOM diff")
+    assert "- `ghost@2.0.0`" in markdown
     assert audit_2.sbom_diff_markdown(SBOM_BASE, SBOM_BASE).endswith("_No changes._")
 
 
@@ -454,8 +459,9 @@ def test_token_leak_detector_assert_no_leaks(driver):
     assert [item["severity"] for item in allowed] == ["medium"]
     with pytest.raises(TokenLeakError):
         audit_2.token_leak_detector_assert_no_leaks(session)
+    lines = [_aws_key()]
     with pytest.raises(TokenLeakError):
-        audit_2.token_leak_detector_assert_no_leaks(lines=[_aws_key()], minimum_severity="critical")
+        audit_2.token_leak_detector_assert_no_leaks(lines=lines, minimum_severity="critical")
     driver.page_source = "<p>hello</p>"
     assert audit_2.token_leak_detector_assert_no_leaks() == []
     driver.page_source = f"<p>{_aws_key()}</p>"

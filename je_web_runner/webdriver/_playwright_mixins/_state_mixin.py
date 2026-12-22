@@ -16,9 +16,12 @@ class _StateMixin(_PlaywrightHost):
     mocking.
     """
 
-    def get_cookies(self) -> list[dict]:
-        """Every cookie of the context, as a list of dicts."""
-        return self.context.cookies()
+    def get_cookies(self, current_page_only: bool = False) -> list[dict]:
+        """
+        Every cookie of the context, as a list of dicts; with ``current_page_only`` those sent to the
+        address of the current page (or of the selected frame), which is what Selenium gives.
+        """
+        return self.context.cookies(self._target.url) if current_page_only else self.context.cookies()
 
     @recorded(hidden=("cookies",))
     def add_cookies(self, cookies: list[dict]) -> None:
@@ -26,18 +29,34 @@ class _StateMixin(_PlaywrightHost):
         self.context.add_cookies(cookies)
 
     @recorded()
-    def clear_cookies(self) -> None:
-        """Delete every cookie of the context."""
-        self.context.clear_cookies()
+    def clear_cookies(self, current_page_only: bool = False) -> None:
+        """Delete every cookie of the context, or with ``current_page_only`` those of the current page."""
+        if not current_page_only:
+            self.context.clear_cookies()
+            return
+        for cookie in self.get_cookies(current_page_only=True):
+            self._clear_one(cookie)
 
-    def get_cookie(self, name: str) -> dict | None:
-        """The first cookie called ``name`` in the context, or None."""
-        return next((cookie for cookie in self.context.cookies() if cookie.get("name") == name), None)
+    def _clear_one(self, cookie: dict) -> None:
+        """Delete exactly ``cookie``: others of its name may belong to another site or path."""
+        self.context.clear_cookies(name=cookie["name"], domain=cookie["domain"], path=cookie["path"])
+
+    def get_cookie(self, name: str, current_page_only: bool = False) -> dict | None:
+        """The first cookie called ``name`` in the context (or of the current page), or None."""
+        return next((cookie for cookie in self.get_cookies(current_page_only) if cookie.get("name") == name), None)
 
     @recorded()
-    def delete_cookie(self, name: str) -> None:
-        """Delete every cookie called ``name`` (Playwright 1.43+ filters by name)."""
-        self.context.clear_cookies(name=name)
+    def delete_cookie(self, name: str, current_page_only: bool = False) -> None:
+        """
+        Delete every cookie called ``name`` in the context, or with ``current_page_only`` those of the
+        current page (Playwright 1.43+ filters by name).
+        """
+        if not current_page_only:
+            self.context.clear_cookies(name=name)
+            return
+        for cookie in self.get_cookies(current_page_only=True):
+            if cookie["name"] == name:
+                self._clear_one(cookie)
 
     @recorded()
     def check_current_page(self, check_dict: dict[str, Any]) -> None:

@@ -306,9 +306,11 @@ def render_repair_markdown(plan: RepairPlan, *, heading_level: int = 2) -> str:
         "",
     ]
     if plan.changes:
-        pieces.append(f"{h2} Changes")
-        pieces.append("| # | Idx | Kind | Why |")
-        pieces.append("|---|-----|------|-----|")
+        pieces.extend([
+            f"{h2} Changes",
+            "| # | Idx | Kind | Why |",
+            "|---|-----|------|-----|",
+        ])
         for i, change in enumerate(plan.changes, 1):
             pieces.append(
                 f"| {i} | {change.get('index', '—')} | "

@@ -107,9 +107,11 @@ def _flake_block(stats: Sequence[FlakeStat]) -> dict[str, Any] | None:
     released = [s for s in stats if s.action == "released"]
     still_in = [s for s in stats if s.action == "still_in"]
     parts: list[str] = ["*Quarantine activity:*"]
-    parts.append(f"• Added: {len(added)}")
-    parts.append(f"• Released: {len(released)}")
-    parts.append(f"• Still in quarantine: {len(still_in)}")
+    parts.extend([
+        f"• Added: {len(added)}",
+        f"• Released: {len(released)}",
+        f"• Still in quarantine: {len(still_in)}",
+    ])
     for stat in added[:5]:
         parts.append(f"  • `{stat.test_id}` (score {stat.flake_score:.2f})")
     if len(added) > 5:

@@ -44,8 +44,9 @@ class _MediaMixin(_WrapperBase):
         """
         web_runner_logger.info("WebDriverWrapper get_screenshot_as_png")
         try:
+            value = self.current_webdriver.get_screenshot_as_png()
             record_action_to_list("webdriver wrapper get_screenshot_as_png", None, None)
-            return self.current_webdriver.get_screenshot_as_png()
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper get_screenshot_as_png failed: {error!r}")
             record_action_to_list("webdriver wrapper get_screenshot_as_png", None, error)
@@ -126,8 +127,9 @@ class _MediaMixin(_WrapperBase):
         """
         web_runner_logger.info("WebDriverWrapper get_screenshot_as_base64")
         try:
+            value = self.current_webdriver.get_screenshot_as_base64()
             record_action_to_list("webdriver wrapper get_screenshot_as_base64", None, None)
-            return self.current_webdriver.get_screenshot_as_base64()
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper get_screenshot_as_base64 failed: {error!r}")
             record_action_to_list("webdriver wrapper get_screenshot_as_base64", None, error)
@@ -156,9 +158,10 @@ class _MediaMixin(_WrapperBase):
         """
         web_runner_logger.info(f"WebDriverWrapper get_log, log_type: {log_type}")
         try:
-            record_action_to_list("webdriver wrapper get_log", None, None)
             # Only Chromium drivers have get_log; on the others the AttributeError is recorded below.
-            return self.current_webdriver.get_log(log_type)  # type: ignore[attr-defined]
+            value = self.current_webdriver.get_log(log_type)  # type: ignore[attr-defined]
+            record_action_to_list("webdriver wrapper get_log", None, None)
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebDriverWrapper get_log failed: {error!r}")
             record_action_to_list("webdriver wrapper get_log", None, error)

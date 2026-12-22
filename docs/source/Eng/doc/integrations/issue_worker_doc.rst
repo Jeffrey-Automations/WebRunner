@@ -107,7 +107,9 @@ What protects your machine
 * The work happens in a separate clone. Your working copy is not touched.
 * Checks run in a container without network and without your credentials, as a normal user.
 * Patches may change source, tests, documentation and examples only. Workflows, lock files, versions and release settings
-  are protected, and tests may not be removed or skipped.
+  are protected, and tests may not be removed or skipped. Files that pytest or Python loads by itself, such as
+  ``conftest.py``, cannot be added or changed, and a test file cannot declare pytest plugins or hooks.
+* A check that had nothing to look at is reported as ``not run``, not as passed.
 * The access token never reaches the model, the container, Git's settings or the reports.
 
 Passing checks do not prove that the change does what the issue asks. That is what the review is for.

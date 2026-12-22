@@ -227,23 +227,33 @@ def render_markdown(walkthrough: Walkthrough, *, embed_images: bool = True) -> s
         "",
     ]
     if walkthrough.description:
-        pieces.append(walkthrough.description)
-        pieces.append("")
-    pieces.append(f"_Audience: {walkthrough.audience}_")
-    pieces.append("")
+        pieces.extend([
+            walkthrough.description,
+            "",
+        ])
+    pieces.extend([
+        f"_Audience: {walkthrough.audience}_",
+        "",
+    ])
     for i, step in enumerate(walkthrough.steps, 1):
         narration = step.narration or step.summary or _fallback_narration(step)
-        pieces.append(f"## Step {i}. {narration}")
-        pieces.append("")
-        pieces.append(f"`{step.action_command}` — {_summarise_kwargs(step.kwargs)}")
-        pieces.append("")
+        pieces.extend([
+            f"## Step {i}. {narration}",
+            "",
+            f"`{step.action_command}` — {_summarise_kwargs(step.kwargs)}",
+            "",
+        ])
         if step.screenshot_b64 and embed_images:
             data_uri = f"data:{step.screenshot_mime};base64,{step.screenshot_b64}"
-            pieces.append(f"![Step {i} screenshot]({data_uri})")
-            pieces.append("")
+            pieces.extend([
+                f"![Step {i} screenshot]({data_uri})",
+                "",
+            ])
         elif step.screenshot_path:
-            pieces.append(f"![Step {i} screenshot]({step.screenshot_path})")
-            pieces.append("")
+            pieces.extend([
+                f"![Step {i} screenshot]({step.screenshot_path})",
+                "",
+            ])
     return "\n".join(pieces).rstrip() + "\n"
 
 
@@ -260,11 +270,13 @@ def render_confluence(walkthrough: Walkthrough) -> str:
     pieces.append(f"<p><em>Audience: {_xml_escape(walkthrough.audience)}</em></p>")
     for i, step in enumerate(walkthrough.steps, 1):
         narration = step.narration or step.summary or _fallback_narration(step)
-        pieces.append(f"<h2>Step {i}. {_xml_escape(narration)}</h2>")
-        pieces.append(
-            f"<p><code>{_xml_escape(step.action_command)}</code> — "
-            f"{_xml_escape(_summarise_kwargs(step.kwargs))}</p>"
-        )
+        pieces.extend([
+            f"<h2>Step {i}. {_xml_escape(narration)}</h2>",
+            (
+                f"<p><code>{_xml_escape(step.action_command)}</code> — "
+                f"{_xml_escape(_summarise_kwargs(step.kwargs))}</p>"
+            ),
+        ])
         if step.screenshot_path:
             fname = Path(step.screenshot_path).name
             pieces.append(

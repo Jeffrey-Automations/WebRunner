@@ -108,6 +108,14 @@ class TestHeadersAndStorage(unittest.TestCase):
         wrapper.context.set_extra_http_headers.assert_called_once_with({"Accept-Language": "fr", "X-Test": "1"})
         self.assertEqual(browser.new_context.call_count, 2)  # launch + locale; headers need no rebuild
 
+    def test_extra_headers_can_replace_the_ones_before(self):
+        wrapper, _browser = _launch()
+        wrapper.set_extra_http_headers({"X-First": "1"})
+        wrapper.set_extra_http_headers({"X-Second": "2"}, replace=True)
+        wrapper.context.set_extra_http_headers.assert_called_with({"X-Second": "2"})
+        wrapper.set_extra_http_headers({"X-Third": "3"})
+        wrapper.context.set_extra_http_headers.assert_called_with({"X-Second": "2", "X-Third": "3"})
+
     def test_save_storage_state(self):
         wrapper, _browser = _launch()
         wrapper.save_storage_state("state.json")

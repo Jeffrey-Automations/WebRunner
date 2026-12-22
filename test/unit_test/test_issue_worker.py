@@ -157,7 +157,7 @@ def publication(issue_workspace):
     job["created"] = time.time()
     job["data"] = {"validated_tree": tree, "deadline": time.time() + 60,
                    "checks": {"unit": {"passed": True, "tree": tree}}, "summary": "Return two"}
-    provider = Mock(config=isolated.config, prefix="/repos/Integration-Automation/WebRunner")
+    provider = Mock(config=isolated.config, prefix="/repos/Jeffrey-Automations/WebRunner")
     calls = []
 
     def request(method, path, **kwargs):

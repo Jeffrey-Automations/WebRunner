@@ -156,7 +156,8 @@ VT_LOG = [{"id": "vt_1", "startedAt": 0, "finishedAt": 180, "durationMs": 180, "
 
 def test_view_transitions_assert_passes() -> None:
     runs = RUN["WR_view_transitions_assert"](VT_LOG, max_duration_ms=300, group="hero")
-    assert runs[0]["id"] == "vt_1" and runs[0]["duration_ms"] == 180.0
+    assert runs[0]["id"] == "vt_1"
+    assert runs[0]["duration_ms"] == 180.0
     assert json.dumps(runs)
 
 
@@ -268,7 +269,8 @@ def test_web_share_assert_check() -> None:
 def test_webauthn_mock_build_and_install(driver: MagicMock) -> None:
     from je_web_runner.utils.webauthn_mock.mock import INSTALL_SCRIPT, WebauthnMockError
     credential = RUN["WR_webauthn_mock_build_credential"]("alice", "shop.example", sign_count=3)
-    assert credential["signCount"] == 3 and credential["id"]
+    assert credential["signCount"] == 3
+    assert credential["id"]
     assert credential["id"] == RUN["WR_webauthn_mock_build_credential"]("alice", "shop.example")["id"]
     assert json.dumps(credential)
     assert RUN["WR_webauthn_mock_install"]([credential]) == 1
@@ -307,7 +309,8 @@ def test_webcodecs_assert_check() -> None:
     ]
     result = RUN["WR_webcodecs_assert_check"](
         chunks, codec="avc1.42001f", resolution=[1280, 720], max_keyframe_gap=3, min_fps=29)
-    assert result["count"] == 4 and result["codecs"] == ["avc1.42001f"]
+    assert result["count"] == 4
+    assert result["codecs"] == ["avc1.42001f"]
     assert result["framerate"] == pytest.approx(30.0, abs=0.1)
     assert json.dumps(result)
     for kwargs in ({"codec": "vp09.00.10.08"}, {"resolution": [1920, 1080]}, {"max_keyframe_gap": 2},
@@ -334,7 +337,9 @@ def test_webgpu_pixel_verify_capture(driver: MagicMock) -> None:
     driver.execute_async_script.return_value = COLOURS
     assert RUN["WR_webgpu_pixel_verify_capture"]("#scene") == COLOURS
     script, selector = driver.execute_async_script.call_args.args
-    assert selector == "#scene" and "getContext('webgpu')" in script and "#scene" not in script
+    assert selector == "#scene"
+    assert "getContext('webgpu')" in script
+    assert "#scene" not in script
     driver.execute_async_script.return_value = {"error": "Error: canvas not found: #scene"}
     with pytest.raises(WebgpuPixelVerifyError, match="canvas not found"):
         RUN["WR_webgpu_pixel_verify_capture"]("#scene")
@@ -410,7 +415,8 @@ STATS = [
 def test_webrtc_assert_connected() -> None:
     from je_web_runner.utils.webrtc_assert.peer import WebRtcAssertError
     result = RUN["WR_webrtc_assert_connected"](SNAPSHOT, track_kind="video", codec="opus")
-    assert result["connection_state"] == "connected" and result["remote_tracks"][0]["label"] == "camera"
+    assert result["connection_state"] == "connected"
+    assert result["remote_tracks"][0]["label"] == "camera"
     assert json.dumps(result)
     for bad, kwargs in (
             ({**SNAPSHOT, "connectionState": "failed"}, {}),
@@ -427,7 +433,8 @@ def test_webrtc_assert_stats() -> None:
     result = RUN["WR_webrtc_assert_stats"](STATS, direction="inbound", kind="video", min_bytes=1000)
     assert {"direction": "inbound", "kind": "video", "packets": 1000, "packets_lost": 5, "bytes": 64000,
             "jitter": 0.0} in result
-    assert len(result) == 2 and json.dumps(result)
+    assert len(result) == 2
+    assert json.dumps(result)
     for kwargs in ({"max_loss_ratio": 0.001}, {"direction": "outbound", "kind": "audio", "min_bytes": 9000},
                    {"direction": "inbound", "kind": "audio", "min_bytes": 1}):
         with pytest.raises(WebRtcAssertError):
@@ -531,7 +538,8 @@ def test_webtransport_assert_checks_pass_and_fail() -> None:
     assert RUN["WR_webtransport_assert_datagram_count"](minimum=2, maximum=2) == 2
     assert RUN["WR_webtransport_assert_stream_complete"](4) == '{"seq": 1, "done": true}'
     found = RUN["WR_webtransport_assert_payload_contains"]("done", channel="stream")
-    assert found["stream_id"] == 4 and found["fin"] is True
+    assert found["stream_id"] == 4
+    assert found["fin"] is True
     for command, args in (
             ("WR_webtransport_assert_datagram_count", {"direction": "sent", "minimum": 2}),
             ("WR_webtransport_assert_stream_complete", {"stream_id": 8, "direction": "sent"}),

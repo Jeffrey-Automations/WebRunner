@@ -92,8 +92,9 @@ class WebElementWrapper:  # pylint: disable=too-many-public-methods  # one metho
         web_runner_logger.info(f"WebElementWrapper get_property, name: {name}")
         param = locals()
         try:
+            value = self.current_web_element.get_property(name)
             record_action_to_list("Web element get_property", param, None)
-            return self.current_web_element.get_property(name)
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebElementWrapper get_property, name: {name}, failed: {error!r}")
             record_action_to_list("Web element get_property", param, error)
@@ -110,8 +111,9 @@ class WebElementWrapper:  # pylint: disable=too-many-public-methods  # one metho
         web_runner_logger.info(f"WebElementWrapper get_dom_attribute, name: {name}")
         param = locals()
         try:
+            value = self.current_web_element.get_dom_attribute(name)
             record_action_to_list("Web element get_dom_attribute", param, None)
-            return self.current_web_element.get_dom_attribute(name)
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebElementWrapper get_dom_attribute, name: {name}, failed: {error!r}")
             record_action_to_list("Web element get_dom_attribute", param, error)
@@ -128,8 +130,9 @@ class WebElementWrapper:  # pylint: disable=too-many-public-methods  # one metho
         web_runner_logger.info(f"WebElementWrapper get_attribute, name: {name}")
         param = locals()
         try:
+            value = self.current_web_element.get_attribute(name)
             record_action_to_list("Web element get_attribute", param, None)
-            return self.current_web_element.get_attribute(name)
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebElementWrapper get_attribute, name: {name}, failed: {error!r}")
             record_action_to_list("Web element get_attribute", param, error)
@@ -144,8 +147,9 @@ class WebElementWrapper:  # pylint: disable=too-many-public-methods  # one metho
         """
         web_runner_logger.info("WebElementWrapper is_selected")
         try:
+            value = self.current_web_element.is_selected()
             record_action_to_list("Web element is_selected", None, None)
-            return self.current_web_element.is_selected()
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebElementWrapper is_selected, failed: {error!r}")
             record_action_to_list("Web element is_selected", None, error)
@@ -160,8 +164,9 @@ class WebElementWrapper:  # pylint: disable=too-many-public-methods  # one metho
         """
         web_runner_logger.info("WebElementWrapper is_enabled")
         try:
+            value = self.current_web_element.is_enabled()
             record_action_to_list("Web element is_enabled", None, None)
-            return self.current_web_element.is_enabled()
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebElementWrapper is_enabled, failed: {error!r}")
             record_action_to_list("Web element is_enabled", None, error)
@@ -207,8 +212,9 @@ class WebElementWrapper:  # pylint: disable=too-many-public-methods  # one metho
         """
         web_runner_logger.info("WebElementWrapper is_displayed")
         try:
+            value = self.current_web_element.is_displayed()
             record_action_to_list("Web element is_displayed", None, None)
-            return self.current_web_element.is_displayed()
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(f"WebElementWrapper is_displayed, failed: {error!r}")
             record_action_to_list("Web element is_displayed", None, error)
@@ -225,8 +231,9 @@ class WebElementWrapper:  # pylint: disable=too-many-public-methods  # one metho
         web_runner_logger.info(f"WebElementWrapper value_of_css_property, property_name: {property_name}")
         param = locals()
         try:
+            value = self.current_web_element.value_of_css_property(property_name)
             record_action_to_list("Web element value_of_css_property", param, None)
-            return self.current_web_element.value_of_css_property(property_name)
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebElementWrapper value_of_css_property, property_name: {property_name}, failed: {error!r}")
@@ -363,11 +370,12 @@ class WebElementWrapper:  # pylint: disable=too-many-public-methods  # one metho
         try:
             # 紀錄成功動作
             # Record successful action
-            record_action_to_list("Web element get_select", None, None)
 
             # 回傳 Select 包裝的 WebElement
             # Return Select wrapper of the WebElement
-            return Select(self.current_web_element)
+            value = Select(self.current_web_element)
+            record_action_to_list("Web element get_select", None, None)
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             # 錯誤處理與紀錄
             # Handle and log error

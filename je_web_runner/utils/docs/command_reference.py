@@ -7,11 +7,16 @@ line of the callable's docstring.
 from __future__ import annotations
 
 import inspect
+import re
 from pathlib import Path
 from typing import Any, Callable
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
 from je_web_runner.utils.logging.loggin_instance import web_runner_logger
+
+
+# A function given as a default is shown with its address, which is another one in every run.
+_ADDRESS = re.compile(r" at 0x[0-9A-Fa-f]+(?=>)")
 
 
 class DocsExportError(WebRunnerException):
@@ -20,7 +25,7 @@ class DocsExportError(WebRunnerException):
 
 def _signature_for(callable_obj: Any) -> str:
     try:
-        return str(inspect.signature(callable_obj))
+        return _ADDRESS.sub("", str(inspect.signature(callable_obj)))
     except (TypeError, ValueError):
         return "(...)"
 

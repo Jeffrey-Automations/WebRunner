@@ -87,7 +87,7 @@ WebRunner 不包含 axe-core，請自行下載 ``axe.min.js``。對應的指令�
    * - 函式
      - 用途
    * - ``lighthouse.lighthouse_runner.run_lighthouse(url)``、``assert_scores(result, thresholds)``
-     - 取得 ``lighthouse`` 程式的分數，該程式必須已安裝
+     - 取得 ``lighthouse`` 程式的分數，該程式必須已安裝（``npm install -g lighthouse``）。只會啟動這個程式，也會拒絕載入其他程式碼的選項
    * - ``perf_metrics.budgets.load_budgets(source)``、``evaluate_metrics``、``assert_within_budget``
      - 為每個路由設定預算
    * - ``WR_throttle``、``WR_pw_throttle``
@@ -107,6 +107,10 @@ WebRunner 不包含 axe-core，請自行下載 ``axe.min.js``。對應的指令�
 先用 ``WR_visual_capture_baseline`` 建立一次基準圖。``WR_visual_compare`` 本身不會失敗：它回傳圖片是否相同、不同的像素數與差異圖的路徑，所以請像上面一樣檢查結果。
 ``visual_review.review_server.VisualReviewServer(baseline_dir, current_dir).start()`` 會開啟一個本機頁面，並排顯示兩張圖片，讓你接受新的圖片。它只回應以 IP 位址、
 ``localhost``、本機名稱或自己的 ``host`` 發出的請求，其他請求以 403 拒絕。要用其他名稱開啟時，請傳入 ``host``。
+
+.. image:: ../../../_static/intro/visual_review.png
+   :alt: 審查頁面：一張有差異的圖片與接受按鈕，以及一張相符的圖片
+   :width: 100%
 
 ``WR_match_snapshot`` 與 ``WR_update_snapshot`` 對文字做同樣的事，有變更時會顯示差異。
 

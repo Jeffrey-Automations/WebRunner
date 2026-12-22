@@ -43,15 +43,11 @@ class TestVisibleBrowser(unittest.TestCase):
         self.assertIn("remote", native.invisible_reason(MagicMock()))
 
     def test_no_driver_is_allowed_and_an_invisible_one_is_refused(self):
-        previous = webdriver_wrapper_instance.current_webdriver
-        try:
-            webdriver_wrapper_instance.current_webdriver = None
+        with patch.object(webdriver_wrapper_instance, "current_webdriver", None):
             native.require_visible_browser()
-            webdriver_wrapper_instance.current_webdriver = _chrome("HeadlessChrome")
-            with self.assertRaisesRegex(AutoControlBridgeError, "this machine's screen"):
-                native.require_visible_browser()
-        finally:
-            webdriver_wrapper_instance.current_webdriver = previous
+        with patch.object(webdriver_wrapper_instance, "current_webdriver", _chrome("HeadlessChrome")), \
+                self.assertRaisesRegex(AutoControlBridgeError, "this machine's screen"):
+            native.require_visible_browser()
 
 
 class TestFileDialog(_WithDriver):
@@ -86,8 +82,8 @@ class TestFileDialog(_WithDriver):
         self.run_actions.assert_not_called()
 
     def test_a_headless_browser_is_refused_before_typing(self):
-        webdriver_wrapper_instance.current_webdriver = _chrome("HeadlessChrome/140")
-        with self.assertRaises(AutoControlBridgeError):
+        with patch.object(webdriver_wrapper_instance, "current_webdriver", _chrome("HeadlessChrome/140")), \
+                self.assertRaises(AutoControlBridgeError):
             native.fill_native_file_dialog("a.txt")
         self.run_actions.assert_not_called()
 
@@ -207,8 +203,8 @@ class TestBasicAuth(_WithDriver):
         self.fake.execute_action.assert_not_called()
 
     def test_a_headless_browser_is_refused_before_typing(self):
-        webdriver_wrapper_instance.current_webdriver = _chrome("HeadlessChrome/140")
-        with self.assertRaises(AutoControlBridgeError):
+        with patch.object(webdriver_wrapper_instance, "current_webdriver", _chrome("HeadlessChrome/140")), \
+                self.assertRaises(AutoControlBridgeError):
             native.basic_auth_native("WR_TEST_USER", "WR_TEST_PASS")
         self.fake.execute_action.assert_not_called()
 

@@ -16,8 +16,9 @@ def _recording_runner(calls):
 @pytest.mark.parametrize("hostile", ["--output=stolen.txt", "-O", "", None, "--no-index"])
 def test_since_ref_that_is_not_a_revision_never_reaches_git(hostile):
     calls = []
+    runner = _recording_runner(calls)
     with pytest.raises(TestAutoRepairError):
-        collect_git_diff(".", since_ref=hostile, runner=_recording_runner(calls))
+        collect_git_diff(".", since_ref=hostile, runner=runner)
     assert calls == []
 
 

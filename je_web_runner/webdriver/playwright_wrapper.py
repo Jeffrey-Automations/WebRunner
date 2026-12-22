@@ -186,9 +186,9 @@ def pw_set_user_agent(user_agent: str) -> None:
     playwright_wrapper_instance.set_user_agent(user_agent)
 
 
-def pw_set_extra_http_headers(headers: dict[str, str]) -> None:
-    """Add ``headers`` to the extra HTTP headers sent with every request of the context."""
-    playwright_wrapper_instance.set_extra_http_headers(headers)
+def pw_set_extra_http_headers(headers: dict[str, str], replace: bool = False) -> None:
+    """Add ``headers`` to those sent with every request of the context (``replace`` drops the ones set before)."""
+    playwright_wrapper_instance.set_extra_http_headers(headers, replace)
 
 
 def pw_save_storage_state(path: str) -> str:
@@ -286,14 +286,14 @@ def pw_drag_and_drop_offset(selector: str, target_x: float, target_y: float) -> 
     playwright_wrapper_instance.drag_and_drop_offset(selector, target_x, target_y)
 
 
-def pw_get_cookie(name: str) -> dict | None:
-    """The first cookie called ``name`` in the context, or None."""
-    return playwright_wrapper_instance.get_cookie(name)
+def pw_get_cookie(name: str, current_page_only: bool = False) -> dict | None:
+    """The first cookie called ``name`` in the context (or of the current page), or None."""
+    return playwright_wrapper_instance.get_cookie(name, current_page_only)
 
 
-def pw_delete_cookie(name: str) -> None:
-    """Delete every cookie called ``name`` from the context."""
-    playwright_wrapper_instance.delete_cookie(name)
+def pw_delete_cookie(name: str, current_page_only: bool = False) -> None:
+    """Delete every cookie called ``name`` from the context, or only those of the current page."""
+    playwright_wrapper_instance.delete_cookie(name, current_page_only)
 
 
 def pw_check_current_page(check_dict: dict) -> None:
@@ -523,9 +523,9 @@ def pw_evaluate(expression: str, arg: Any = None):
     return playwright_wrapper_instance.evaluate(expression, arg)
 
 
-def pw_get_cookies() -> list[dict]:
-    """Every cookie of the context, as a list of dicts."""
-    return playwright_wrapper_instance.get_cookies()
+def pw_get_cookies(current_page_only: bool = False) -> list[dict]:
+    """Every cookie of the context (or only those of the current page), as a list of dicts."""
+    return playwright_wrapper_instance.get_cookies(current_page_only)
 
 
 def pw_add_cookies(cookies: list[dict]) -> None:
@@ -533,9 +533,9 @@ def pw_add_cookies(cookies: list[dict]) -> None:
     playwright_wrapper_instance.add_cookies(cookies)
 
 
-def pw_clear_cookies() -> None:
-    """Delete every cookie of the context."""
-    playwright_wrapper_instance.clear_cookies()
+def pw_clear_cookies(current_page_only: bool = False) -> None:
+    """Delete every cookie of the context, or only those of the current page."""
+    playwright_wrapper_instance.clear_cookies(current_page_only)
 
 
 def pw_screenshot(path: str, full_page: bool = False) -> str:

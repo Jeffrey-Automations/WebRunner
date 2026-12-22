@@ -90,7 +90,8 @@ Performance
    * - Function
      - Use
    * - ``lighthouse.lighthouse_runner.run_lighthouse(url)``, ``assert_scores(result, thresholds)``
-     - Scores from the ``lighthouse`` program, which must be installed
+     - Scores from the ``lighthouse`` program, which must be installed (``npm install -g lighthouse``). Only that program
+       is started; options that load other code are refused
    * - ``perf_metrics.budgets.load_budgets(source)``, ``evaluate_metrics``, ``assert_within_budget``
      - Budgets for each route
    * - ``WR_throttle``, ``WR_pw_throttle``
@@ -113,6 +114,10 @@ above. ``visual_review.review_server.VisualReviewServer(baseline_dir,
 current_dir).start()`` opens a local page that shows both images and lets you accept the new one. It answers only
 requests that name an IP address, ``localhost``, this machine or its own ``host``, and refuses others with status 403.
 Pass ``host`` if you open it under another name.
+
+.. image:: ../../../_static/intro/visual_review.png
+   :alt: The review page: one picture that differs, with a button to accept it, and one that matches
+   :width: 100%
 
 ``WR_match_snapshot`` and ``WR_update_snapshot`` do the same for text, and show a diff when it changed.
 

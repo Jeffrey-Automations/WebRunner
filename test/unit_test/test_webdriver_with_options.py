@@ -6,6 +6,7 @@ unknown browser name must raise ``WebRunnerWebDriverNotFoundException`` from
 the resolver instead of crashing with ``'NoneType' object is not callable``.
 """
 import unittest
+from unittest.mock import patch
 
 from selenium.webdriver.chrome.options import Options as ChromeOptions
 from selenium.webdriver.firefox.options import Options as FirefoxOptions
@@ -56,10 +57,9 @@ class TestSetWebdriverOptionsArgument(unittest.TestCase):
             set_webdriver_options_argument("chrome", [123])
 
     def test_with_raising_switched_off_a_failure_yields_none(self):
-        self.addCleanup(setattr, wrapper_failure_policy, "raise_errors", wrapper_failure_policy.raise_errors)
-        wrapper_failure_policy.raise_errors = False
-        self.assertIsNone(set_webdriver_options_argument("nope", ["--x"]))
-        self.assertIsNone(set_webdriver_options_argument("chrome", [123]))
+        with patch.object(wrapper_failure_policy, "raise_errors", False):
+            self.assertIsNone(set_webdriver_options_argument("nope", ["--x"]))
+            self.assertIsNone(set_webdriver_options_argument("chrome", [123]))
 
 
 class TestSetWebdriverOptionsCapability(unittest.TestCase):
@@ -80,10 +80,9 @@ class TestSetWebdriverOptionsCapability(unittest.TestCase):
             set_webdriver_options_capability_wrapper("chrome", ["not", "a", "dict"])
 
     def test_with_raising_switched_off_a_failure_yields_none(self):
-        self.addCleanup(setattr, wrapper_failure_policy, "raise_errors", wrapper_failure_policy.raise_errors)
-        wrapper_failure_policy.raise_errors = False
-        self.assertIsNone(set_webdriver_options_capability_wrapper("nope", {"a": 1}))
-        self.assertIsNone(set_webdriver_options_capability_wrapper("chrome", ["not", "a", "dict"]))
+        with patch.object(wrapper_failure_policy, "raise_errors", False):
+            self.assertIsNone(set_webdriver_options_capability_wrapper("nope", {"a": 1}))
+            self.assertIsNone(set_webdriver_options_capability_wrapper("chrome", ["not", "a", "dict"]))
 
 
 if __name__ == "__main__":

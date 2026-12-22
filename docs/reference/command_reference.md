@@ -697,7 +697,7 @@ Auto-generated from the executor's event_dict (1203 commands).
 | `WR_pw_cdp_reset_sessions` | `() -> 'None'` | Drop cached Playwright CDP sessions (e.g. after browser restart). |
 | `WR_pw_check` | `(selector: 'str', **options: 'Any') -> 'None'` | Tick the checkbox or radio button matching ``selector``. |
 | `WR_pw_check_current_page` | `(check_dict: 'dict') -> 'None'` | Assert the ``title``, ``url``, ``viewport_size`` or ``page_count`` given in ``check_dict``. |
-| `WR_pw_clear_cookies` | `() -> 'None'` | Delete every cookie of the context. |
+| `WR_pw_clear_cookies` | `(current_page_only: 'bool' = False) -> 'None'` | Delete every cookie of the context, or only those of the current page. |
 | `WR_pw_clear_geolocation` | `() -> 'None'` | Remove the geolocation override. |
 | `WR_pw_clear_permissions` | `() -> 'None'` | Revoke every permission granted to the context. |
 | `WR_pw_click` | `(selector: 'str', **options: 'Any') -> 'None'` | Click the first element matching ``selector``; ``options`` go to Playwright's ``click``. |
@@ -711,7 +711,7 @@ Auto-generated from the executor's event_dict (1203 commands).
 | `WR_pw_console_messages` | `() -> 'list[dict[str, Any]]'` | Return a copy of the console messages the shared capture holds. |
 | `WR_pw_content` | `() -> 'str'` | The current page's full HTML source. |
 | `WR_pw_dblclick` | `(selector: 'str', **options: 'Any') -> 'None'` | Double-click the first element matching ``selector``; ``options`` go to Playwright's ``dblclick``. |
-| `WR_pw_delete_cookie` | `(name: 'str') -> 'None'` | Delete every cookie called ``name`` from the context. |
+| `WR_pw_delete_cookie` | `(name: 'str', current_page_only: 'bool' = False) -> 'None'` | Delete every cookie called ``name`` from the context, or only those of the current page. |
 | `WR_pw_download` | `(selector: 'str', save_to: 'str') -> 'str'` | Click ``selector``, wait for the download it starts, save it to ``save_to`` and return the saved path. |
 | `WR_pw_drag_and_drop` | `(source_selector: 'str', target_selector: 'str', **options: 'Any') -> 'None'` | Drag the element matching ``source_selector`` onto the one matching ``target_selector``. |
 | `WR_pw_drag_and_drop_offset` | `(selector: 'str', target_x: 'float', target_y: 'float') -> 'None'` | Drag the element matching ``selector`` by ``(target_x, target_y)`` pixels from its centre. |
@@ -755,8 +755,8 @@ Auto-generated from the executor's event_dict (1203 commands).
 | `WR_pw_find_with_healing` | `(name: 'str')` | Playwright 版自我修復定位 |
 | `WR_pw_forward` | `() -> 'None'` | Go forward one entry in the current page's history. |
 | `WR_pw_frame_locator_chain` | `(selectors: 'Sequence[str]') -> 'Any'` | 依序連結 ``page.frame_locator(selector)`` 形成深層 frame locator |
-| `WR_pw_get_cookie` | `(name: 'str') -> 'dict | None'` | The first cookie called ``name`` in the context, or None. |
-| `WR_pw_get_cookies` | `() -> 'list[dict]'` | Every cookie of the context, as a list of dicts. |
+| `WR_pw_get_cookie` | `(name: 'str', current_page_only: 'bool' = False) -> 'dict | None'` | The first cookie called ``name`` in the context (or of the current page), or None. |
+| `WR_pw_get_cookies` | `(current_page_only: 'bool' = False) -> 'list[dict]'` | Every cookie of the context (or only those of the current page), as a list of dicts. |
 | `WR_pw_grant_permissions` | `(permissions: 'list[str]', origin: 'str | None' = None) -> 'None'` | Grant browser ``permissions`` (``geolocation``, ``clipboard-read`` …), to ``origin`` only when given. |
 | `WR_pw_hover` | `(selector: 'str', **options: 'Any') -> 'None'` | Move the mouse over the first element matching ``selector``. |
 | `WR_pw_indexed_db_drop` | `(db_name: 'str') -> 'None'` | Ask the Playwright page to delete the IndexedDB database ``db_name``; |
@@ -811,7 +811,7 @@ Auto-generated from the executor's event_dict (1203 commands).
 | `WR_pw_set_default_navigation_timeout` | `(timeout_ms: 'float') -> 'None'` | Set the default timeout, in milliseconds, of the current page's navigations. |
 | `WR_pw_set_default_timeout` | `(timeout_ms: 'float') -> 'None'` | Set the default timeout, in milliseconds, of the current page's actions and waits. |
 | `WR_pw_set_dialog_policy` | `(action: 'str' = 'accept', prompt_text: 'str | None' = None) -> 'None'` | Choose what happens to JavaScript dialogs from now on: ``accept``, ``dismiss`` or ``default``. |
-| `WR_pw_set_extra_http_headers` | `(headers: 'dict[str, str]') -> 'None'` | Add ``headers`` to the extra HTTP headers sent with every request of the context. |
+| `WR_pw_set_extra_http_headers` | `(headers: 'dict[str, str]', replace: 'bool' = False) -> 'None'` | Add ``headers`` to those sent with every request of the context (``replace`` drops the ones set before). |
 | `WR_pw_set_geolocation` | `(latitude: 'float', longitude: 'float', accuracy: 'float | None' = None) -> 'None'` | Set the context's geolocation; grant the ``geolocation`` permission so pages can read it. |
 | `WR_pw_set_locale` | `(locale: 'str', accept_language: 'str | None' = None) -> 'None'` | Rebuild the context with ``locale``; ``accept_language`` also sets the ``Accept-Language`` header. |
 | `WR_pw_set_timezone` | `(timezone_id: 'str') -> 'None'` | Rebuild the context with the timezone ``timezone_id``. |
@@ -950,7 +950,7 @@ Auto-generated from the executor's event_dict (1203 commands).
 | `WR_set_timezone` | `(timezone_id: 'str') -> 'None'` | 以 CDP ``Emulation.setTimezoneOverride`` 覆寫時區。 |
 | `WR_set_user_agent` | `(user_agent: 'str') -> 'None'` | 以 CDP ``Network.setUserAgentOverride`` 動態覆寫 User-Agent。 |
 | `WR_set_var` | `(name: 'str', value: 'Any' = None, local: 'bool' = False) -> 'Any'` | 設定變數 |
-| `WR_set_webdriver_options_capability` | `(key_and_vale_dict: 'dict') -> 'Options | None'` | 設定 WebDriver 的 capabilities |
+| `WR_set_webdriver_options_capability` | `(key_and_vale_dict: 'dict') -> 'ArgOptions | None'` | 設定 WebDriver 的 capabilities |
 | `WR_set_window_position` | `(x: 'int', y: 'int', window_handle: 'str' = 'current') -> 'dict | None'` | 設定視窗位置 |
 | `WR_set_window_rect` | `(x: 'int | None' = None, y: 'int | None' = None, width: 'int | None' = None, height: 'int | None' = None) -> 'dict | None'` | 設定視窗矩形 (位置與大小)，僅支援 W3C 相容瀏覽器 |
 | `WR_set_window_size` | `(width: 'int', height: 'int', window_handle: 'str' = 'current') -> 'None'` | 設定視窗大小 |
@@ -1119,8 +1119,8 @@ Auto-generated from the executor's event_dict (1203 commands).
 | `WR_visual_ai_assert_similar` | `(baseline_path: 'str', candidate_path: 'str', threshold: 'float' = 0.9, crop_box: 'list[int] | None' = None, mask_boxes: 'list[list[int]] | None' = None) -> 'dict[str, Any]'` | Fail when two image files look less alike than ``threshold`` (arguments as ``WR_visual_ai_compare``). |
 | `WR_visual_ai_compare` | `(baseline_path: 'str', candidate_path: 'str', threshold: 'float' = 0.9, crop_box: 'list[int] | None' = None, mask_boxes: 'list[list[int]] | None' = None) -> 'dict[str, Any]'` | Score how alike two image files look (three perceptual hashes and a structural score, 0-1). |
 | `WR_visual_ai_hash` | `(image_path: 'str', kind: 'str' = 'dhash', crop_box: 'list[int] | None' = None, mask_boxes: 'list[list[int]] | None' = None) -> 'dict[str, str]'` | Compute a perceptual hash of an image file. |
-| `WR_visual_capture_baseline` | `(baseline_path: 'str', screenshot: 'Callable[[], bytes | None]' = <function _selenium_png at 0x000002D89E439440>) -> 'str'` | 擷取當前頁面並儲存為基準圖 |
-| `WR_visual_compare` | `(baseline_path: 'str', diff_path: 'str | None' = None, current_path: 'str | None' = None, threshold: 'int' = 0, screenshot: 'Callable[[], bytes | None]' = <function _selenium_png at 0x000002D89E439440>) -> 'dict'` | 擷取目前頁面並與基準圖比較 |
+| `WR_visual_capture_baseline` | `(baseline_path: 'str', screenshot: 'Callable[[], bytes | None]' = <function _selenium_png>) -> 'str'` | 擷取當前頁面並儲存為基準圖 |
+| `WR_visual_compare` | `(baseline_path: 'str', diff_path: 'str | None' = None, current_path: 'str | None' = None, threshold: 'int' = 0, screenshot: 'Callable[[], bytes | None]' = <function _selenium_png>) -> 'dict'` | 擷取目前頁面並與基準圖比較 |
 | `WR_visual_review_accept` | `(baseline_dir: 'str', current_dir: 'str', name: 'str') -> 'str'` | Accept a changed screenshot: copy ``current_dir/name`` over the baseline; returns the baseline path. |
 | `WR_visual_review_assert_no_diffs` | `(baseline_dir: 'str', current_dir: 'str') -> 'int'` | Fail when a screenshot differs from, or is missing on either side of, its baseline; returns the count. |
 | `WR_visual_review_list` | `(baseline_dir: 'str', current_dir: 'str') -> 'list[dict[str, str]]'` | Pair the PNG files of a baseline and a current directory by name and say how each pair stands. |

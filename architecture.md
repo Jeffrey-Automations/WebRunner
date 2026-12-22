@@ -1,7 +1,7 @@
 # WebRunner Architecture
 
 > Short overview for people and agents.
-> Last verified: 2026-11-16 on dev (action-file language, project configuration, CLI flags, language server).
+> Last verified: 2026-12-22 on dev (gates, records and masking, local servers).
 
 ## 1. Purpose
 
@@ -21,7 +21,7 @@ has a `WR_*` command or a stated reason for having none (`utils/executor/_adapte
 | --- | --- |
 | `je_web_runner/__init__.py` | Facade: the original Selenium-flavoured public API plus selected helpers, listed in `__all__`. |
 | `je_web_runner/api/` | Thematic re-export facade (`accessibility_i18n`, `ai`, `api_testing`, `audit`, `authoring`, `debugging`, `diagnostics`, `frontend`, `governance`, `infra`, `messaging`, `mobile`, `mobile_pwa`, `networking`, `observability`, `orchestration`, `performance`, `platform`, `quality`, `reliability`, `security`, `test_data`, `tooling`, `web_platform`); every `utils` subpackage outside the core engine is in exactly one theme (`test/unit_test/test_api_facade.py` fails otherwise); no logic of its own. |
-| `je_web_runner/webdriver/` | `webdriver_wrapper.py` (`WebDriverWrapper`, singleton `webdriver_wrapper_instance`) composed from `_wrapper_mixins/` (`_base.py` is the typing-only description of the wrapper the mixins are mixed into, as `_playwright_mixins/_host.py` is for Playwright; actions, cookies, media, navigation, scripting, parity: JSON waits / raw selectors / dialogs / CDP emulation; the Selenium event capture, HAR and response mocks live in `utils/bidi/selenium_events.py`, over W3C BiDi); `webdriver_with_options.py`; Playwright backend `playwright_wrapper.py` (`PlaywrightWrapper`: finds the runtime, plus the `pw_*` module functions) composed from `_playwright_mixins/` (lifecycle: launch / open context / quit, context, page, interaction, state, recording, scope: current frame / user-facing lookup / dialogs, connect: CDP attach / browser server / persistent profile, sessions: several browsers switched by index), `playwright_element_wrapper.py`, `playwright_locator.py`. |
+| `je_web_runner/webdriver/` | `webdriver_wrapper.py` (`WebDriverWrapper`, singleton `webdriver_wrapper_instance`) composed from `_wrapper_mixins/` (`_base.py` is the typing-only description of the wrapper the mixins are mixed into, as `_playwright_mixins/_host.py` is for Playwright; actions, cookies, media, navigation, scripting, parity: JSON waits / raw selectors / dialogs / CDP emulation; the Selenium event capture, HAR and response mocks live in `utils/bidi/selenium_events.py`, over W3C BiDi); `webdriver_with_options.py`; `devtools.py` (every DevTools command of both backends goes through `send_devtools`, which enables the `Network` domain for the settings Chrome ignores without it); Playwright backend `playwright_wrapper.py` (`PlaywrightWrapper`: finds the runtime, plus the `pw_*` module functions) composed from `_playwright_mixins/` (lifecycle: launch / open context / quit, context, page, interaction, state, recording, scope: current frame / user-facing lookup / dialogs, connect: CDP attach / browser server / persistent profile, sessions: several browsers switched by index), `playwright_element_wrapper.py`, `playwright_locator.py`. |
 | `je_web_runner/element/` | `web_element_wrapper.py`: operations on the currently selected Selenium element. |
 | `je_web_runner/manager/` | `webrunner_manager.py`: `WebdriverManager` (singleton `web_runner`) for multiple live drivers. |
 | `je_web_runner/utils/executor/` | `action_executor.py`: `Executor`, a `je_action_core.ActionExecutor` (WebRunner's action parser and list rules, command gate, retry and span through `attempt`, failure screenshots in the failure record), and the `executor` singleton; its `event_dict` is built by `_event_table.build_event_dict()` from `COMMANDS`, which merges `_playwright_commands.PLAYWRIGHT_COMMANDS`, `_adapter_commands.ADAPTER_COMMANDS` (the `_commands_<theme>.py` adapters that give the libraries written for Python callers `WR_<library>_<verb>` commands taking and returning JSON values, each importing its library only when called), `_flow_commands.FLOW_COMMANDS` (variables and the control-flow blocks of `utils/flow/blocks.py`, whose actions run through `Executor.run_nested`, and `WR_call_file` of `utils/flow/subflow.py`), `_authoring_commands.AUTHORING_COMMANDS` (what `md_authoring` and the action templates emit) and the async stand-ins; `_bound.Bound` marks an entry that needs the executor. |
@@ -207,10 +207,11 @@ process share one driver (`--parallel-mode process` exists for isolation).
 - `WR_add_package_to_executor` / `WR_add_package_to_callback_executor` pass the package gate in
   `utils/package_manager/package_manager_class.py` before importing: `executor.allow_packages(...)` and
   `executor.set_allow_arbitrary_packages(...)` are Python-only, never `WR_*` commands, so an action file cannot open
-  its own gate. Unconfigured, any package loads with a `DeprecationWarning` (progress #22 flips the default).
+  its own gate. Unconfigured, no package loads: the call raises before the import.
 - MCP calls run inside `executor.restricted(...)`, which refuses the package-loading commands and
   `WR_set_allow_arbitrary_script` in nested action lists too, and the adapter commands that contact a host an
-  argument names or start a local process (`_adapter_commands.NETWORK_COMMANDS`, `PROCESS_COMMANDS`)
+  argument names or start a local process (`_adapter_commands.NETWORK_COMMANDS`, `PROCESS_COMMANDS`), and
+  `WR_lighthouse_run`
   (`mcp_server/_policy.py`;
   `WEBRUNNER_MCP_ALLOW_UNSAFE_COMMANDS=1` lifts it, `WEBRUNNER_MCP_ROOT` fences the file tools).
 - `${name}` placeholders are expanded in the arguments only, after the gates looked at the command name, so a

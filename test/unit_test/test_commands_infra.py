@@ -187,7 +187,8 @@ def test_smart_wait_install_hooks_runs_the_two_fixed_scripts():
     lookup.assert_called_once_with("WR_smart_wait_install_hooks")
     scripts = [call.args[0] for call in driver.execute_script.call_args_list]
     assert len(scripts) == 2
-    assert "__wrFetchHook" in scripts[0] and "__wrHistoryHook" in scripts[1]
+    assert "__wrFetchHook" in scripts[0]
+    assert "__wrHistoryHook" in scripts[1]
 
 
 def test_smart_wait_fetch_idle_passes_and_times_out():
@@ -267,7 +268,8 @@ def test_throttler_reset_forgets_services(throttle_dir: Path):
 
 def test_chaos_hooks_fault_types():
     faults = infra.INFRA_COMMANDS["WR_chaos_hooks_fault_types"]()
-    assert "network_offline" in faults and "mid_flow_reload" in faults
+    assert "network_offline" in faults
+    assert "mid_flow_reload" in faults
 
 
 def test_chaos_hooks_plan_is_seeded_and_plain():
@@ -281,7 +283,8 @@ def test_chaos_hooks_plan_is_seeded_and_plain():
     assert plan["seed"] == 7
     assert plan["description"].startswith("step 1 (login): network_offline")
     assert json.loads(json.dumps(plan)) == plan
-    assert plan_chaos(steps, seed=3) == plan_chaos(steps, seed=3)
+    first, second = plan_chaos(steps, seed=3), plan_chaos(steps, seed=3)
+    assert first == second
     assert plan_chaos(steps, fault_rate=0.0)["description"] == "no chaos planned"
 
 
@@ -309,7 +312,8 @@ def test_flag_matrix_build_applies_constraints_and_pins():
     assert len(matrix["combos"]) == 3
     assert json.loads(json.dumps(matrix)) == matrix
     required = build(flags, require=[[["checkout", "v2"], ["dark_mode", False]]], sample_size=2, seed=1)
-    assert required["sampled"] is True and len(required["combos"]) == 2
+    assert required["sampled"] is True
+    assert len(required["combos"]) == 2
 
 
 def test_flag_matrix_build_rejects_bad_input():
@@ -424,7 +428,8 @@ def test_chrome_profile_snapshot_and_sync_back(profile_dir: Path, tmp_path: Path
 
     (snapshot_dir / "Default" / "Cookies").write_text("fresh-login", encoding="utf-8")
     statuses = infra.INFRA_COMMANDS["WR_chrome_profile_sync_back"](str(snapshot_dir), str(profile_dir))
-    assert "copied Default/Cookies" in statuses and "copied Local State" in statuses
+    assert "copied Default/Cookies" in statuses
+    assert "copied Local State" in statuses
     assert json.dumps(statuses)
     assert (profile_dir / "Default" / "Cookies").read_text(encoding="utf-8") == "fresh-login"
 

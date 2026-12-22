@@ -58,10 +58,10 @@ class TestIsolatedFile(_IsolationCase):
         self.assertIn("setup_locator", test_object_record.test_object_record_dict)
 
     def test_the_table_is_restored_when_the_file_raises(self):
-        with self.assertRaises(RuntimeError):
-            with isolated_file(executor):
-                test_object_record.save_test_object("leak_locator", "id")
-                raise RuntimeError("boom")
+        failure = RuntimeError("boom")
+        with self.assertRaises(RuntimeError), isolated_file(executor):
+            test_object_record.save_test_object("leak_locator", "id")
+            raise failure
         self.assertNotIn("leak_locator", test_object_record.test_object_record_dict)
 
     def test_off_changes_nothing(self):

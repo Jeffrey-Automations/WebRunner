@@ -10,6 +10,8 @@ Requires the lighthouse CLI on PATH (``npm install -g lighthouse``).
 from __future__ import annotations
 
 import json
+import re
+import shutil
 import subprocess  # nosec B404 — controlled args, no shell
 import tempfile
 from pathlib import Path
@@ -24,12 +26,53 @@ class LighthouseError(WebRunnerException):
 
 
 _DEFAULT_TIMEOUT = 180
+_PROGRAM_NAMES = frozenset({"lighthouse", "lighthouse.cmd", "lighthouse.exe"})
+_BATCH_SUFFIXES = frozenset({".cmd", ".bat"})
+# Options that make Lighthouse load code or a settings file, or that this module sets itself.
+_REFUSED_ARG_RE = re.compile(
+    r"--(?:no-)?(?:config-path|cli-flags-path|plugins|precomputed-lantern-data-path|chrome-flags|output|output-path)"
+    r"(?:=|\Z)", re.IGNORECASE)
+# Chrome switches whose value is a program that Chrome starts.
+_PROGRAM_FLAG_RE = re.compile(
+    r"--(?:[a-z0-9-]+-cmd-prefix|gpu-launcher|browser-subprocess-path)(?:=|\Z)", re.IGNORECASE)
 
 
 def _check_url(url: str) -> str:
     if not isinstance(url, str) or not url.startswith(("http://", "https://")):  # NOSONAR — scheme allow-list
         raise LighthouseError(f"URL must be http(s): {url!r}")
     return url
+
+
+def _launcher(lighthouse_path: str) -> list[str]:
+    """
+    啟動 Lighthouse CLI 的 argv 開頭
+    What starts the Lighthouse CLI at ``lighthouse_path``, a path or a name looked up on ``PATH``.
+
+    Only a file called ``lighthouse`` is accepted, so an action file cannot name another program. On
+    Windows npm installs a batch file, which ``subprocess`` does not find by its plain name and which would
+    hand the URL to ``cmd.exe``; the script behind it is run with ``node`` instead.
+    """
+    if not isinstance(lighthouse_path, str) or re.split(r"[\\/]", lighthouse_path)[-1].lower() not in _PROGRAM_NAMES:
+        raise LighthouseError(f"lighthouse_path must name the lighthouse CLI, got {lighthouse_path!r}")
+    found = shutil.which(lighthouse_path)
+    if found is None or Path(found).suffix.lower() not in _BATCH_SUFFIXES:
+        return [lighthouse_path]
+    folder = Path(found).resolve().parent
+    node = shutil.which("node")
+    # A global install keeps node_modules beside the batch file; a project's is in node_modules/.bin.
+    for modules in (folder / "node_modules", folder.parent):
+        script = modules / "lighthouse" / "cli" / "index.js"
+        if node is not None and script.is_file():
+            return [node, str(script)]
+    raise LighthouseError(f"cannot start {found!r}: node or the lighthouse package behind it was not found")
+
+
+def _checked_args(name: str, values: list[str] | None, refused: re.Pattern[str]) -> list[str]:
+    """``values`` when each is a ``--option`` that ``refused`` does not match."""
+    for value in values or []:
+        if not isinstance(value, str) or not value.startswith("--") or refused.match(value):
+            raise LighthouseError(f"{name} does not accept {value!r}")
+    return list(values or [])
 
 
 def _build_command(
@@ -40,18 +83,17 @@ def _build_command(
     extra_args: list[str] | None,
 ) -> list[str]:
     cmd: list[str] = [
-        lighthouse_path,
+        *_launcher(lighthouse_path),
         url,
         "--output=json",
         f"--output-path={output_path}",
         "--quiet",
         "--no-enable-error-reporting",
     ]
-    if chrome_flags:
-        cmd.append(f"--chrome-flags={' '.join(chrome_flags)}")
-    if extra_args:
-        cmd.extend(extra_args)
-    return cmd
+    flags = _checked_args("chrome_flags", chrome_flags, _PROGRAM_FLAG_RE)
+    if flags:
+        cmd.append(f"--chrome-flags={' '.join(flags)}")
+    return cmd + _checked_args("extra_args", extra_args, _REFUSED_ARG_RE)
 
 
 def _summarise(report: dict[str, Any]) -> dict[str, Any]:
@@ -97,9 +139,12 @@ def run_lighthouse(
     Run Lighthouse against ``url`` and return scores plus the raw report.
 
     :param output_path: 報告 JSON 的儲存位置；None 時用暫存檔
-    :param lighthouse_path: ``lighthouse`` 可執行檔路徑（預設依賴 PATH）
+    :param lighthouse_path: ``lighthouse`` 可執行檔路徑（預設依賴 PATH）；檔名必須是 lighthouse
+        path of the CLI (looked up on ``PATH`` by default); the file must be called ``lighthouse``
     :param chrome_flags: 透過 ``--chrome-flags`` 帶給 headless Chrome 的旗標
+        flags for Chrome; those that name a program to start are refused
     :param extra_args: 直接附加到命令列尾的自訂參數
+        more ``--options`` for the CLI; those that load a config, a plugin or a settings file are refused
     """
     safe_url = _check_url(url)
     web_runner_logger.info(f"run_lighthouse: {safe_url}")

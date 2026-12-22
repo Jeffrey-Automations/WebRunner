@@ -26,7 +26,7 @@ DENIED_COMMANDS = frozenset({
     "AC_shell_command", "AC_execute_process", "AC_execute_action", "AC_execute_files", "AC_run_agent",
 })
 DENIED_PREFIXES = ("AC_add_package_", "AC_web_")
-_AC_NAME = re.compile(r"AC_[A-Za-z0-9_]+")
+_AC_NAME = re.compile(r"AC_\w+", re.ASCII)
 _HINT = "je_auto_control is not installed; install it with: pip install je_web_runner[autocontrol]"
 
 

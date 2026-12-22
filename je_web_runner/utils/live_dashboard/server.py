@@ -65,6 +65,7 @@ from je_web_runner.utils.live_dashboard._pages import (
     render_schedule,
     render_triage,
 )
+from je_web_runner.utils.socket_server.host_check import FOREIGN_HOST_BODY, FOREIGN_HOST_STATUS, is_foreign_host
 from je_web_runner.utils.logging.loggin_instance import web_runner_logger
 
 __all__ = ["DashboardConfig", "DashboardServer", "LiveDashboardError", "build_summary"]
@@ -134,7 +135,11 @@ def _make_handler(config: DashboardConfig) -> type[BaseHTTPRequestHandler]:
         """Routes one server's requests to the pages and data of its ``config``."""
 
         def do_GET(self) -> None:  # pylint: disable=invalid-name  # name fixed by BaseHTTPRequestHandler
-            """Route a GET to the matching HTML, JSON or text route; unknown paths get the 404 page."""
+            """Route a GET to the matching HTML, JSON or text route; unknown paths get the 404 page.
+            A request addressed to a name that is not this machine's gets 403."""
+            if is_foreign_host(self.headers.get("Host"), config.bind_host):
+                self._send(FOREIGN_HOST_STATUS, "text/plain", FOREIGN_HOST_BODY)
+                return
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
             try:

@@ -267,8 +267,8 @@ def _triage_panel(report: dict[str, Any]) -> str:
 
 def render_triage(triage: Any) -> str:
     """One failure-triage report, or a list of them."""
-    reports = triage if isinstance(triage, list) else [triage] if triage else []
-    reports = [report for report in reports if isinstance(report, dict)]
+    given = triage if isinstance(triage, list) else [triage]
+    reports = [report for report in given if report and isinstance(report, dict)]
     content = (
         "<div class='stack'>" + "".join(_triage_panel(report) for report in reports) + "</div>"
         if reports else empty("No triage report loaded.", _CONFIG_HINT.format(field="triage_report_path"))

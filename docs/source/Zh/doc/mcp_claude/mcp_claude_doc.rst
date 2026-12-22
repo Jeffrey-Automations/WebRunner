@@ -139,7 +139,7 @@ MCP 伺服器讓 Claude Code 或 Claude Desktop 之類的 AI 用戶端撰寫、�
 * 載入套件
 * 重新開啟指令碼閘門
 * 控制桌面（``WR_ac_*``，但 ``WR_ac_available`` 與 ``WR_ac_list_commands`` 除外）
-* 會連線到引數指定的主機，或啟動本機行程的函式庫指令
+* 會連線到引數指定的主機，或啟動本機行程的函式庫指令，以及 ``WR_lighthouse_run``
 
 一般的瀏覽器指令可以使用，包括 JavaScript。請只連接你信任的用戶端，也不要使用已登入重要服務的瀏覽器設定檔。
 

@@ -35,8 +35,9 @@ class TestWaits(unittest.TestCase):
     def test_a_wait_that_runs_out_raises(self):
         driver = MagicMock()
         driver.find_element.return_value.is_displayed.return_value = False
+        waiting = _wrapper(driver)
         with self.assertRaises(TimeoutException):
-            _wrapper(driver).wait_for_element("#pay", timeout=0.2)
+            waiting.wait_for_element("#pay", timeout=0.2)
 
     def test_url_title_and_ready_state(self):
         driver = MagicMock()
@@ -49,8 +50,9 @@ class TestWaits(unittest.TestCase):
         self.assertTrue(wrapper.wait_for_ready_state(timeout=1))
 
     def test_unknown_state_or_strategy_raises(self):
+        waiting = _wrapper()
         with self.assertRaises(WebRunnerException):
-            _wrapper().wait_for_element("#x", state="gone")
+            waiting.wait_for_element("#x", state="gone")
         with self.assertRaises(WebRunnerException):
             resolve_by("shadow")
         self.assertEqual(resolve_by("XPATH"), By.XPATH)

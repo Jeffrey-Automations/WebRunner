@@ -178,10 +178,17 @@ def test_unlisted_environment_value_is_not_read(monkeypatch):
         redactor.resolve(AgentAction("fill", "#x", "${ENV.DEMO_AGENT_PASSWORD}"), [])
 
 
+def test_unregistered_credentials_in_text_are_hidden():
+    text = "GET https://bob:pw-1@x.test/?client_secret=pw-2&token=pw-3 Bearer pw-4"
+    cleaned = Redactor().clean({"output": text})
+    assert "pw-" not in cleaned["output"]
+
+
 def test_concurrent_agent_requests_are_rejected():
     with agent_session():
+        runner = AgentRunner(task(), browser=FakeBrowser())
         with pytest.raises(AgentError, match="another agent"):
-            AgentRunner(task(), browser=FakeBrowser()).run()
+            runner.run()
 
 
 def test_transport_debug_logs_do_not_capture_input_values(caplog):
@@ -209,8 +216,9 @@ def test_runner_cannot_reuse_a_closed_session_or_exhausted_planner():
 
 @pytest.mark.parametrize("endpoint", ["https://api.example.test", "http://127.0.0.1.example.test", "http://localhost/u"])
 def test_ollama_endpoint_is_local_only(endpoint):
+    local_task = task(planner="ollama", model="local-model")
     with pytest.raises(AgentError):
-        OllamaPlanner(task(planner="ollama", model="local-model"), endpoint)
+        OllamaPlanner(local_task, endpoint)
 
 
 def local_planner():

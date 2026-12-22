@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from je_web_runner.utils.exception.exceptions import WebRunnerHTMLException
+from je_web_runner.utils.exception.exceptions import WebRunnerAssertException, WebRunnerHTMLException
 from je_web_runner.utils.executor.action_executor import executor
 from je_web_runner.utils.generate_report.interactive_html_report import (
     _comparison_diff,
@@ -68,6 +68,13 @@ class TestInteractiveReport(unittest.TestCase):
         self.assertIn("diff-del", _comparison_diff("expected one but got two"))
         self.assertIn("diff-add", _comparison_diff("expected one but was two"))
 
+    def test_a_failed_variable_check_shows_a_diff(self):
+        recorded = repr(WebRunnerAssertException("variable total is 'Total 14.50'; expected eq 'Total 12.50'"))
+        diff = _comparison_diff(recorded)
+        self.assertIn("<span class='diff-del'>-&#x27;Total 12.50&#x27;</span>", diff)
+        self.assertIn("<span class='diff-add'>+&#x27;Total 14.50&#x27;</span>", diff)
+        self.assertEqual(_comparison_diff("variable total is 3; expected gt 5"), "")
+
     def test_hostile_har_and_accessibility_values_are_escaped(self):
         har = self.tmp / "hostile.har"
         payload = "'\"><script>alert(1)</script>"
@@ -95,6 +102,10 @@ class TestInteractiveReport(unittest.TestCase):
         self.assertLess(page.index("early.png"), page.index("#1 "))
         self.assertIn("Screenshots before the first step", page)
 
+    def test_the_failure_pictures_of_an_earlier_run_are_left_out(self):
+        (self.tmp / "20260930_100006_000000_WR_check_title.png").write_bytes(_PNG)
+        self.assertNotIn("data:image/png", generate_interactive_html(screenshot_dir=str(self.tmp)))
+
     def test_network_waterfall_from_a_har_file(self):
         har = self.tmp / "run.har"
         har.write_text(json.dumps(_HAR), encoding="utf-8")
@@ -121,7 +132,7 @@ class TestInteractiveReport(unittest.TestCase):
             generate_interactive_html(har_path=str(self.tmp / "bad.har"))
         with self.assertRaises(WebRunnerHTMLException):
             generate_interactive_html(a11y_results={"passes": []})
-        test_record_instance.test_record_list = []
+        test_record_instance.clean_record()
         with self.assertRaises(WebRunnerHTMLException):
             generate_interactive_html()
 
