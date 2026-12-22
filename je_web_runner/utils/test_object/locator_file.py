@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
-from je_web_runner.utils.test_object.test_object_class import TestObject, type_list
+from je_web_runner.utils.test_object.test_object_class import TestObject, normalise_strategy, type_list
 from je_web_runner.utils.test_object.test_object_record.test_object_record_class import test_object_record
 
 DEFAULT_STRATEGY = "CSS_SELECTOR"
@@ -36,7 +36,7 @@ def strategy_name(by: str) -> str:
 
     :raises LocatorFileError: when Selenium has no such strategy.
     """
-    name = str(by).strip().upper().replace(" ", "_")
+    name = normalise_strategy(str(by))
     if name not in type_list:
         raise LocatorFileError(f"unknown locator strategy {by!r}; use one of {', '.join(sorted(type_list))}")
     return name

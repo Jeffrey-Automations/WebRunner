@@ -1,109 +1,81 @@
-Callback Executor
-=================
+Callbacks
+=========
 
-Overview
---------
-
-The Callback Executor allows you to execute automation commands with callback functions
-triggered on completion. It wraps the standard executor's event dictionary and provides
-an event-driven execution model.
-
-The global instance ``callback_executor`` is imported from ``je_web_runner``.
-
-Basic Usage
------------
+``callback_executor`` runs a command and then calls a Python function of yours.
 
 .. code-block:: python
 
     from je_web_runner import callback_executor
 
-    def on_complete():
-        print("Navigation complete!")
+    def on_loaded():
+        print("page loaded")
 
     callback_executor.callback_function(
         trigger_function_name="WR_to_url",
-        callback_function=on_complete,
-        url="https://example.com"
+        callback_function=on_loaded,
+        url="https://example.com",
     )
 
-The trigger function (``WR_to_url``) executes first, then the callback (``on_complete``) runs.
+``WR_to_url`` runs first with ``url``, then ``on_loaded`` is called. The return value is that of the command, not of
+the callback.
 
-Callback with kwargs
---------------------
-
-Pass keyword arguments to the callback using ``callback_param_method="kwargs"``:
+Passing arguments to the callback
+---------------------------------
 
 .. code-block:: python
 
-    def on_element_found(result=None):
-        print(f"Element found: {result}")
+    def on_done(message):
+        print(message)
 
+    # keyword arguments, the default
     callback_executor.callback_function(
-        trigger_function_name="WR_find_element",
-        callback_function=on_element_found,
-        callback_function_param={"result": "search_box"},
-        callback_param_method="kwargs",
-        element_name="search_box"
+        "WR_quit_all", on_done,
+        callback_function_param={"message": "all browsers closed"},
     )
 
-Callback with args
-------------------
-
-Pass positional arguments using ``callback_param_method="args"``:
-
-.. code-block:: python
-
-    def on_done(msg):
-        print(f"Done: {msg}")
-
+    # positional arguments
     callback_executor.callback_function(
-        trigger_function_name="WR_quit",
-        callback_function=on_done,
-        callback_function_param=["All browsers closed"],
-        callback_param_method="args"
+        "WR_quit_all", on_done,
+        callback_function_param=["all browsers closed"],
+        callback_param_method="args",
     )
-
-Parameters
-----------
 
 .. list-table::
    :header-rows: 1
-   :widths: 25 20 55
+   :widths: 30 22 48
 
    * - Parameter
      - Type
-     - Description
+     - Meaning
    * - ``trigger_function_name``
      - ``str``
-     - Name of the function to trigger (must exist in ``event_dict``)
+     - The command to run
    * - ``callback_function``
-     - ``Callable``
-     - The callback function to execute after the trigger
+     - callable
+     - Called after the command
    * - ``callback_function_param``
-     - ``dict | list | None``
-     - Parameters to pass to the callback
+     - ``dict``, ``list`` or ``None``
+     - The callback's arguments
    * - ``callback_param_method``
      - ``str``
-     - How to pass callback params: ``"kwargs"`` or ``"args"``
+     - ``"kwargs"`` (default) or ``"args"``
    * - ``**kwargs``
      -
-     - Parameters passed to the trigger function
+     - The command's arguments
 
-Return Value
-------------
+When something fails
+--------------------
 
-The ``callback_function()`` method returns the return value of the **trigger function**
-(not the callback).
+The callback executor does not raise. If the command is unknown, or the command or the callback fails, it prints the
+error to stderr and returns ``None``. The callback is not called after a failed command. To handle errors yourself,
+use ``execute_one`` and call your function after it.
 
-Adding Packages
----------------
+Which commands can be a trigger
+-------------------------------
 
-You can add external packages to the callback executor:
+The callback executor has its own command table, ``callback_executor.event_dict``. It holds the core Selenium commands,
+every ``WR_pw_*`` command, and the report commands, but not all commands of the action executor. For the others, use
+``WR_execute_action`` as the trigger, which runs any action list.
 
-.. code-block:: python
-
-    from je_web_runner.utils.package_manager.package_manager_class import package_manager
-
-    package_manager.add_package_to_callback_executor("time")
-
-    # Now "time_sleep" is available as a trigger function name
+An allowed package can be added with ``package_manager.add_package_to_callback_executor``
+(:doc:`../package_manager/package_manager_doc`).

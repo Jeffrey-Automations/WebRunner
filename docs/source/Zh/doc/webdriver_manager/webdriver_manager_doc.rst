@@ -1,100 +1,76 @@
-WebDriver 管理器
-=================
+瀏覽器與管理器
+==============
 
-概述
-----
-
-``WebdriverManager`` 管理多個 WebDriver 實例以支援並行瀏覽器自動化。
-它維護一個活動 WebDriver 清單，並提供建立、切換和關閉的方法。
-
-透過工廠函式 ``get_webdriver_manager()`` 取得管理器。
-
-建立管理器
-----------
+``get_webdriver_manager`` 會啟動瀏覽器並回傳管理器。管理器記住你啟動的每一個瀏覽器。
 
 .. code-block:: python
 
     from je_web_runner import get_webdriver_manager
 
-    # 使用 Chrome 建立
-    manager = get_webdriver_manager("chrome")
+    manager = get_webdriver_manager("chrome", options=["--headless=new"])
+    manager.webdriver_wrapper.to_url("https://example.com")
+    manager.quit()
 
-    # 使用 Firefox 搭配選項建立
-    manager = get_webdriver_manager("firefox", options=["--headless"])
+在動作檔中，使用 ``WR_new_driver`` 與 ``WR_quit_all``。
 
-管理多個瀏覽器
---------------
+一個行程只有一個管理器。每次呼叫 ``get_webdriver_manager`` 都會啟動另一個瀏覽器，並回傳同一個管理器。
+
+多個瀏覽器
+----------
 
 .. code-block:: python
 
-    manager = get_webdriver_manager("chrome")
+    manager = get_webdriver_manager("chrome")     # 索引 0
+    manager.new_driver("firefox")                 # 索引 1，成為目前的瀏覽器
 
-    # 新增第二個瀏覽器實例
-    manager.new_driver("firefox")
-
-    # 切換到 Chrome（索引 0）
     manager.change_webdriver(0)
     manager.webdriver_wrapper.to_url("https://example.com")
 
-    # 切換到 Firefox（索引 1）
     manager.change_webdriver(1)
-    manager.webdriver_wrapper.to_url("https://google.com")
+    manager.webdriver_wrapper.to_url("https://example.org")
 
-    # 僅關閉 Firefox
-    manager.close_choose_webdriver(1)
-
-    # 關閉當前瀏覽器
-    manager.close_current_webdriver()
-
-    # 關閉並退出所有瀏覽器
     manager.quit()
 
-關鍵屬性
---------
-
-.. list-table::
-   :header-rows: 1
-   :widths: 30 30 40
-
-   * - 屬性
-     - 型別
-     - 說明
-   * - ``webdriver_wrapper``
-     - ``WebDriverWrapper``
-     - WebDriver 操作包裝器
-   * - ``webdriver_element``
-     - ``WebElementWrapper``
-     - 元素操作包裝器
-   * - ``current_webdriver``
-     - ``WebDriver | None``
-     - 當前活動的 WebDriver 實例
+包裝器一律操作目前的瀏覽器。切換瀏覽器不會改變目前元素，所以切換後請重新尋找元素。
 
 方法
 ----
 
 .. list-table::
    :header-rows: 1
-   :widths: 30 40 30
+   :widths: 34 26 40
 
    * - 方法
-     - 參數
-     - 說明
-   * - ``new_driver()``
-     - ``webdriver_name: str, options: List[str] = None, **kwargs``
-     - 建立新的 WebDriver 實例
-   * - ``change_webdriver()``
-     - ``index_of_webdriver: int``
-     - 透過索引切換 WebDriver
+     - 指令
+     - 用途
+   * - ``new_driver(webdriver_name, options=None, **kwargs)``
+     - ``WR_new_driver``
+     - 啟動瀏覽器並設為目前的瀏覽器
+   * - ``change_webdriver(index_of_webdriver)``
+     - ``WR_change_index_of_webdriver``
+     - 切換到另一個瀏覽器
    * - ``close_current_webdriver()``
+     - ``WR_quit_current``
+     - 關閉目前瀏覽器的視窗並忘記這個瀏覽器。之後請用 ``change_webdriver`` 選擇另一個。
+   * - ``close_choose_webdriver(webdriver_index)``
      -
-     - 關閉當前 WebDriver
-   * - ``close_choose_webdriver()``
-     - ``webdriver_index: int``
-     - 透過索引關閉指定 WebDriver
+     - 對指定索引的瀏覽器做同樣的事，其後的索引會減一。
    * - ``quit()``
-     -
-     - 關閉並退出所有 WebDriver
+     - ``WR_quit_all``
+     - 結束所有瀏覽器，並清除已存的測試物件
 
-.. note::
+``new_driver`` 接受 ``set_driver`` 的引數，例如 ``experimental_options`` 與 ``enable_bidi``
+（:doc:`../webdriver_options/webdriver_options_doc`）。
 
-   呼叫 ``quit()`` 時，會同時清除所有已儲存的 ``TestObjectRecord`` 項目。
+.. list-table::
+   :header-rows: 1
+   :widths: 34 66
+
+   * - 屬性
+     - 內容
+   * - ``webdriver_wrapper``
+     - :doc:`WebDriver 包裝器 <../webdriver_wrapper/webdriver_wrapper_doc>`
+   * - ``webdriver_element``
+     - :doc:`元素包裝器 <../web_element/web_element_doc>`
+   * - ``current_webdriver``
+     - Selenium driver 本身，或 ``None``

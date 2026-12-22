@@ -1,142 +1,118 @@
-Web 元素包裝器
-===============
+元素包裝器
+==========
 
-概述
-----
-
-``WebElementWrapper`` 提供與已定位元素互動的方法。
-它操作由 ``find_element()`` 或 ``find_elements()`` 設定的當前活動元素。
-
-全域實例 ``web_element_wrapper`` 從 ``je_web_runner`` 匯入。
-
-基本互動
---------
+``web_element_wrapper`` 操作目前元素，也就是最後一次尋找所得到的元素。
 
 .. code-block:: python
 
-    from je_web_runner import web_element_wrapper
+    from je_web_runner import web_element_wrapper, webdriver_wrapper_instance
 
-    web_element_wrapper.click_element()                     # 點擊元素
-    web_element_wrapper.input_to_element("Hello World")     # 輸入文字
-    web_element_wrapper.clear()                             # 清除內容
-    web_element_wrapper.submit()                            # 提交表單
+    webdriver_wrapper_instance.find_element_by("#user")
+    web_element_wrapper.input_to_element("alice")
 
-屬性檢查
---------
-
-.. code-block:: python
-
-    web_element_wrapper.get_attribute("href")        # 取得 HTML 屬性
-    web_element_wrapper.get_property("checked")      # 取得 JS 屬性
-    web_element_wrapper.get_dom_attribute("data-id")  # 取得 DOM 屬性
-
-狀態檢查
---------
-
-.. code-block:: python
-
-    web_element_wrapper.is_displayed()    # 檢查是否可見
-    web_element_wrapper.is_enabled()      # 檢查是否可用
-    web_element_wrapper.is_selected()     # 檢查是否被選取（核取方塊／單選）
-
-CSS 屬性
----------
-
-.. code-block:: python
-
-    web_element_wrapper.value_of_css_property("color")
-
-下拉選單處理
-------------
-
-.. code-block:: python
-
-    select = web_element_wrapper.get_select()
-    # 使用 Selenium 的 Select API：
-    # select.select_by_visible_text("選項一")
-    # select.select_by_value("opt1")
-    # select.select_by_index(0)
-
-元素截圖
---------
-
-.. code-block:: python
-
-    web_element_wrapper.screenshot("element")  # 儲存為 element.png
-
-切換元素
---------
-
-當 ``find_elements()`` 回傳多個元素時，使用 ``change_web_element()`` 切換活動元素：
-
-.. code-block:: python
-
-    # 切換到第 3 個元素（索引 2）
-    web_element_wrapper.change_web_element(2)
+    webdriver_wrapper_instance.find_element_by("button[type=submit]")
     web_element_wrapper.click_element()
 
-元素驗證
---------
+在動作檔中：
 
-.. code-block:: python
+.. code-block:: json
 
-    web_element_wrapper.check_current_web_element({
-        "tag_name": "input",
-        "enabled": True
-    })
+    [
+      ["WR_find_element_by", {"selector": "#user"}],
+      ["WR_element_input", {"input_value": "alice"}],
+      ["WR_find_element_by", {"selector": "button[type=submit]"}],
+      ["WR_element_click"]
+    ]
 
-方法參考
---------
+頁面改變後，元素可能已經不存在，請重新尋找。
+
+方法
+----
 
 .. list-table::
    :header-rows: 1
-   :widths: 25 35 40
+   :widths: 36 34 30
 
    * - 方法
-     - 參數
-     - 說明
+     - 指令
+     - 用途
    * - ``click_element()``
-     -
-     - 點擊當前元素
-   * - ``input_to_element()``
-     - ``input_value: str``
-     - 輸入文字到元素
+     - ``WR_element_click``
+     - 點擊
+   * - ``input_to_element(input_value)``
+     - ``WR_element_input``
+     - 在現有文字之後輸入
    * - ``clear()``
-     -
-     - 清除元素內容
+     - ``WR_element_clear``
+     - 清空欄位
    * - ``submit()``
-     -
-     - 提交表單
-   * - ``get_attribute()``
-     - ``name: str``
-     - 取得 HTML 屬性值
-   * - ``get_property()``
-     - ``name: str``
-     - 取得 JavaScript 屬性值
-   * - ``get_dom_attribute()``
-     - ``name: str``
-     - 取得 DOM 屬性值
+     - ``WR_element_submit``
+     - 送出表單
+   * - ``hover()``
+     - ``WR_element_hover``
+     - 將滑鼠移到元素上
+   * - ``check()``、``uncheck()``
+     - ``WR_element_check``、``WR_element_uncheck``
+     - 設定核取方塊。狀態已正確時不做任何事。
+   * - ``select_by_value(value)``
+     - ``WR_element_select_by_value``
+     - 選擇選項
+   * - ``select_by_visible_text(text)``
+     - ``WR_element_select_by_visible_text``
+     - 依文字選擇選項
+   * - ``select_by_index(index)``
+     - ``WR_element_select_by_index``
+     - 依位置選擇選項，從 0 起算
+   * - ``inner_text()``
+     - ``WR_element_inner_text``
+     - 可見的文字
+   * - ``inner_html()``
+     - ``WR_element_inner_html``
+     - 內部的 HTML
+   * - ``get_attribute(name)``
+     - ``WR_element_get_attribute``
+     - Selenium 讀到的屬性或特性
+   * - ``get_property(name)``
+     - ``WR_element_get_property``
+     - JavaScript 特性
+   * - ``get_dom_attribute(name)``
+     - ``WR_element_get_dom_attribute``
+     - 寫在 HTML 中的屬性
+   * - ``value_of_css_property(property_name)``
+     - ``WR_element_value_of_css_property``
+     - CSS 的值
    * - ``is_displayed()``
-     -
-     - 檢查元素是否可見
+     - ``WR_element_is_displayed``
+     - 是否可見
    * - ``is_enabled()``
-     -
-     - 檢查元素是否可用
+     - ``WR_element_is_enabled``
+     - 是否可用
    * - ``is_selected()``
-     -
-     - 檢查元素是否被選取
-   * - ``value_of_css_property()``
-     - ``property_name: str``
-     - 取得 CSS 屬性值
-   * - ``screenshot()``
-     - ``filename: str``
-     - 對元素截圖
-   * - ``change_web_element()``
-     - ``element_index: int``
-     - 透過索引切換活動元素
-   * - ``check_current_web_element()``
-     - ``check_dict: dict``
-     - 驗證元素屬性
+     - ``WR_element_is_selected``
+     - 是否已勾選或選取
+   * - ``screenshot(filename)``
+     - ``WR_element_screenshot``
+     - 儲存圖片，檔名會加上 ``.png``。
+   * - ``check_current_web_element(check_dict)``
+     - ``WR_element_assert``
+     - 與預期值比較（:doc:`../assertion/assertion_doc`）
+   * - ``change_web_element(element_index)``
+     - ``WR_element_change_web_element``
+     - 從最後的清單選擇另一個元素
    * - ``get_select()``
-     -
-     - 取得下拉選單的 Select 物件
+     - ``WR_element_get_select``
+     - Selenium 的 ``Select`` 物件
+
+多個元素
+--------
+
+``find_elements_by`` 會保存一份清單。以位置選擇其中一個，從 0 起算：
+
+.. code-block:: python
+
+    webdriver_wrapper_instance.find_elements_by("li.result")
+    print(len(web_element_wrapper.current_web_element_list))
+    web_element_wrapper.change_web_element(2)
+    web_element_wrapper.click_element()
+
+``current_web_element`` 是 Selenium 元素本身，或 ``None``。

@@ -1,88 +1,126 @@
 Installation
 ============
 
-Install via pip
----------------
-
-**Stable version:**
+WebRunner needs Python **3.11 or later** and a browser.
 
 .. code-block:: bash
 
-    pip install je_web_runner
+    pip install je_web_runner        # stable
+    pip install je_web_runner_dev    # follows the dev branch
 
-**Development version:**
+A new ``je_web_runner_dev`` is published when a push to ``dev`` passes the tests and changes what the package
+ships. Install one of the two, not both: they contain the same modules.
+
+Check the installation:
 
 .. code-block:: bash
 
-    pip install je_web_runner_dev
+    webrunner --list-commands
 
-``je_web_runner_dev`` follows the ``dev`` branch: CI publishes a new version each time a push to ``dev``
-passes the tests and changes what the package ships.
+What is installed
+-----------------
 
-Requirements
-------------
-
-* Python **3.11** or later
-* pip **19.3** or later
-
-Dependencies (installed automatically):
-
-* ``selenium>=4.0.0``
-* ``requests``
-* ``python-dotenv``
-* ``webdriver-manager``
-
-Supported Platforms
--------------------
+These packages come with WebRunner:
 
 .. list-table::
    :header-rows: 1
    :widths: 30 70
 
-   * - Platform
-     - Notes
-   * - Windows 11
-     - Fully supported
-   * - macOS
-     - Fully supported
-   * - Ubuntu / Linux
-     - Fully supported
-   * - Raspberry Pi
-     - Fully supported
+   * - Package
+     - Used for
+   * - ``selenium``
+     - The default browser backend
+   * - ``webdriver-manager``
+     - Downloading the browser driver
+   * - ``requests``
+     - HTTP commands and notifications
+   * - ``python-dotenv``
+     - ``.env`` files
+   * - ``defusedxml``
+     - Reading XML safely
+   * - ``Pillow``
+     - Comparing screenshots
+   * - ``je_action_core``
+     - The core of the action executor
 
-Supported Browsers
-------------------
+The commands ``webrunner`` (also ``web_runner``), ``webrunner-mcp``, ``webrunner-lsp`` and
+``webrunner-issue-worker`` are installed too, as is a pytest plugin that does nothing until a project turns it on
+(:doc:`../ci/ci_doc`).
+
+Optional packages
+-----------------
+
+Install these only for the feature you use. A command that needs a missing package says so when it runs.
 
 .. list-table::
    :header-rows: 1
-   :widths: 30 20 50
+   :widths: 45 55
+
+   * - Install
+     - For
+   * - ``pip install playwright``, then ``python -m playwright install``
+     - Playwright backend (``WR_pw_*``) and async runs (``WR_apw_*``)
+   * - ``pip install je_web_runner[autocontrol]``
+     - Real mouse, keyboard and screen (``WR_ac_*``)
+   * - ``pip install Appium-Python-Client``
+     - Mobile sessions (``WR_appium_*``)
+   * - ``pip install sqlalchemy``
+     - Database checks (``WR_db_*``)
+   * - ``pip install faker``
+     - Random test data (``WR_faker_*``)
+   * - ``pip install testcontainers``
+     - Throwaway Postgres and Redis (``WR_tc_*``)
+   * - ``pip install locust``
+     - Load tests (``WR_locust_*``)
+   * - ``pip install opentelemetry-sdk``
+     - A trace span per action
+   * - ``pip install websocket-client``
+     - The background CDP event listener
+   * - ``pip install tzdata``
+     - Named time zones on Windows (``WR_dst_boundary_test_*``)
+
+Browsers and drivers
+--------------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 20 20 35
 
    * - Browser
-     - Key
+     - Selenium name
+     - Playwright name
      - Notes
    * - Google Chrome
      - ``chrome``
-     - Most commonly used, auto-managed via webdriver-manager
+     - ``chromium``
+     -
    * - Chromium
      - ``chromium``
-     - Open-source Chrome variant
+     - ``chromium``
+     -
    * - Mozilla Firefox
      - ``firefox``
-     - Full support via GeckoDriver
+     - ``firefox``
+     -
    * - Microsoft Edge
      - ``edge``
-     - Chromium-based Edge
-   * - Internet Explorer
-     - ``ie``
-     - Legacy support
+     - ``chromium``
+     -
    * - Apple Safari
      - ``safari``
-     - macOS only, no auto driver management
+     - ``webkit``
+     - Safari itself runs on macOS only and brings its own driver. Playwright's WebKit is the engine, not Safari.
+   * - Internet Explorer
+     - ``ie``
+     - not available
+     - Legacy
 
-Verify Installation
--------------------
+By default the driver is downloaded with ``webdriver-manager``. Pass ``"install_driver": false`` to
+``WR_new_driver`` to leave the driver to Selenium Manager instead, for example on a machine that cannot reach
+the download host:
 
-.. code-block:: python
+.. code-block:: json
 
-    import je_web_runner
-    print(je_web_runner.__all__)
+    [["WR_new_driver", {"webdriver_name": "chrome", "install_driver": false}]]
+
+WebRunner runs on Windows, macOS, Linux and Raspberry Pi.

@@ -5,8 +5,8 @@ WebDriverWrapper: Selenium wrapper assembled from theme-specific mixins.
 各主題方法分散在 ``_wrapper_mixins/`` 下，本檔保留：
 This file keeps only:
 
-* 瀏覽器 / Options / webdriver_manager 對應表 (測試會 ``patch.dict`` 這幾個名稱)
-  Browser / Options / webdriver_manager dicts (test code ``patch.dict``s these)
+* 瀏覽器 / Options / webdriver_manager 對應表 (測試會以 ``patch.dict`` 替換這幾個名稱)
+  Browser / Options / webdriver_manager dicts (test code patches these with ``patch.dict``)
 * ``WebDriverWrapper`` 類別本體 (__init__ + 生命週期 + 元素 + 等待 + quit)
   The ``WebDriverWrapper`` class itself (lifecycle + element finding + waits + quit)
 * ``webdriver_wrapper_instance`` 全域單例 / module-level singleton
@@ -397,7 +397,7 @@ class WebDriverWrapper(
             if self.current_webdriver is None:
                 raise WebRunnerWebDriverIsNoneException(selenium_wrapper_web_driver_not_found_error)
             web_element_wrapper.current_web_element = self.current_webdriver.find_element(
-                test_object.test_object_type, test_object.test_object_name
+                test_object.by, test_object.test_object_name
             )
             record_action_to_list("webdriver wrapper find_element", param, None)
             return web_element_wrapper.current_web_element
@@ -424,7 +424,7 @@ class WebDriverWrapper(
             if self.current_webdriver is None:
                 raise WebRunnerWebDriverIsNoneException(selenium_wrapper_web_driver_not_found_error)
             web_element_wrapper.current_web_element_list = self.current_webdriver.find_elements(
-                test_object.test_object_type, test_object.test_object_name
+                test_object.by, test_object.test_object_name
             )
             record_action_to_list("webdriver wrapper find_elements", param, None)
             return web_element_wrapper.current_web_element_list
@@ -455,7 +455,7 @@ class WebDriverWrapper(
             if record is None:
                 raise WebRunnerException(f"TestObject '{element_name}' not found in record")
             web_element_wrapper.current_web_element = self.current_webdriver.find_element(
-                record.test_object_type, record.test_object_name
+                record.by, record.test_object_name
             )
             record_action_to_list("webdriver wrapper find_element_with_test_object_record", param, None)
             return web_element_wrapper.current_web_element
@@ -487,7 +487,7 @@ class WebDriverWrapper(
             if record is None:
                 raise WebRunnerException(f"TestObject '{element_name}' not found in record")
             web_element_wrapper.current_web_element_list = self.current_webdriver.find_elements(
-                record.test_object_type, record.test_object_name
+                record.by, record.test_object_name
             )
             record_action_to_list("webdriver wrapper find_elements_with_test_object_record", param, None)
             return web_element_wrapper.current_web_element_list

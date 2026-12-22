@@ -1,83 +1,129 @@
-==================
-Test orchestration
-==================
+Parallel and distributed runs
+=============================
 
-* **Tag filter** — ``meta.tags`` on action files, CLI ``--tag`` /
-  ``--exclude-tag``.
-* **Dependencies** — ``meta.depends_on`` (basenames); the runner builds a
-  topological order and skips downstream files when an upstream fails.
-* **Run ledger** — ``--ledger ledger.json`` records pass/fail per file;
-  ``--rerun-failed ledger.json`` re-runs only the previously failed ones.
-* **Flaky detection** — ``flaky_paths(ledger.json, min_runs=3)`` over the
-  ledger history.
-* **Sharding** — ``--shard INDEX/TOTAL`` partitions files deterministically
-  by SHA-1 path hash.
-* **Multi-user matrix** — ``run_for_users(action, [(name, setup), …])``
-  runs the same actions per user context and returns step-level diffs.
-* **A/B mode** — ``run_ab(action, setup_a, setup_b)`` runs the same actions
-  against two environments and diffs the resulting record sequences.
-* **Watch mode** — ``--watch DIR`` re-runs ``--execute_dir`` whenever JSON
-  files change (debounced).
-* **Scheduler** — stdlib-sched-backed ``ScheduledRunner`` for simple
-  intervals.
+Which way to choose
+-------------------
 
-Async execution
-===============
+.. list-table::
+   :header-rows: 1
+   :widths: 44 56
 
-``--parallel-mode async`` (or ``AsyncExecutor`` from Python) runs action
-files on asyncio: one headless Chromium and, per file, a fresh browser
-context, so concurrent files are separate users (cookies, storage, tabs).
-``--parallel N`` caps how many run at once; Playwright is required.
+   * - You want to
+     - Use
+   * - Run files at the same time on one machine
+     - ``--parallel N --parallel-mode process``
+   * - Run many light files in one browser
+     - ``--parallel N --parallel-mode async``
+   * - Split a run over several machines
+     - ``--shard INDEX/TOTAL`` (:doc:`../ci/ci_doc`)
+   * - Drive several browsers in one test
+     - ``WR_new_driver`` more than once (:doc:`../webdriver_manager/webdriver_manager_doc`)
+   * - Run browsers on other machines
+     - ``WR_start_remote_driver`` with a Selenium Grid (:doc:`../backends/backends_doc`)
+   * - Repeat only what failed
+     - ``--ledger FILE``, then ``--rerun-failed FILE``
 
-* ``WR_apw_*`` commands act in the file's own context: navigation, clicks,
-  input, text and title reads and assertions, waits, tabs
-  (``WR_apw_new_page`` / ``WR_apw_switch_to_page`` / ``WR_apw_close_page``),
-  screenshots, ``WR_apw_evaluate`` (behind the arbitrary-script gate),
-  ``WR_apw_sleep`` and WebSocket frames
-  (``WR_apw_websocket_messages`` / ``WR_apw_wait_for_websocket_message``).
-* Any other ``WR_*`` command runs in a worker thread with the usual gates,
-  retries and failure screenshots, sharing the process-wide singletons as
-  ``--parallel-mode thread`` does.
-* ``AsyncExecutor.run(actions)`` returns ``(record, failed)``;
-  ``run_many(lists, concurrency)`` runs lists with ``asyncio.gather``.
+The default parallel mode, ``thread``, shares one set of browser wrappers between all files. Do not use it for files that
+open a browser.
 
-Orchestration & DX
-==================
+Order and dependencies
+----------------------
 
-* ``action_templates.render_template("login_basic", {...})`` —
-  built-in templates: ``login_basic``, ``accept_cookies``,
-  ``switch_locale``, ``close_modal``; ``register_template`` for custom.
-* ``sharding.diff_shard.select_for_changed(candidates, base_ref="main")``
-  — git-diff-aware test selection.
-* ``watch_mode.watch_loop(directory, on_change=callback)`` — polled file
-  watcher with snapshot diff.
-* ``k8s_runner.render_job_manifests(ShardJobConfig(...))`` /
-  ``render_job_yaml(config)`` — one ``batch/v1 Job`` per shard.
-* ``perf_metrics.budgets`` — ``load_budgets("budgets.json")`` +
-  ``evaluate_metrics(route, metrics, budgets)`` +
-  ``assert_within_budget(result)``.
+.. code-block:: json
 
-Fan-out / event bus / extension harness
-=======================================
+    {
+      "meta": {"tags": ["checkout"], "depends_on": ["login.json"]},
+      "webdriver_wrapper": [["WR_to_url", {"url": "https://example.com/cart"}]]
+    }
 
-* ``fanout.run_fan_out([(name, callable)…], max_workers=4)`` — parallel
-  task runner returning per-task duration + outcome, ``fail_fast``
-  optional.
-* ``event_bus.EventBus(log_path).publish(topic, payload)`` — file-backed
-  ndjson pub/sub; ``poll(offset, topics=...)`` and
-  ``wait_for(topic, predicate, timeout=30)`` for cross-shard coordination.
-* ``extension_harness.parse_manifest("./ext")`` — MV2 / MV3 manifest
-  reader; ``apply_to_chrome_options`` and
-  ``playwright_persistent_context_args`` plug into either backend.
+A file runs after the files it depends on, which are given by file name. When one of them fails, the file is skipped and
+counts as failed. In a parallel run, files run level by level.
 
-CLI & orchestration polish
-==========================
+Async runs
+----------
 
-* ``test_filter.name_filter.filter_paths(paths, include=[...],
-  exclude=[...])`` — regex-based path selector orthogonal to tags.
-* ``process_supervisor.ProcessSupervisor().kill_orphans()`` — walk the
-  OS process table for ``chromedriver`` / ``geckodriver`` /
-  ``msedgedriver`` and kill stragglers; ``with_watchdog(fn, 300)``
-  enforces a wall-clock deadline.
-* ``pipeline.load_pipeline({"stages": [...]})`` + ``run_pipeline`` —
-  multi-stage gates with optional ``continue_on_failure``.
+``--parallel-mode async`` starts one headless Chromium and gives each file its own browser context. The files are then
+separate users, with their own cookies, storage and tabs. Playwright is required.
+
+.. code-block:: json
+
+    [
+      ["WR_apw_goto", {"url": "https://example.com"}],
+      ["WR_apw_assert_title", {"expected": "Example Domain"}]
+    ]
+
+* ``WR_apw_*`` commands act in the file's own context: navigation, clicks, input, reading text, assertions, waits, tabs,
+  screenshots and WebSocket messages.
+* Other ``WR_*`` commands run in a worker thread, with the usual gates and retries. They share the process's one set of
+  wrappers, as in the ``thread`` mode.
+
+From Python:
+
+.. code-block:: python
+
+    import asyncio
+
+    from je_web_runner.utils.async_executor import AsyncExecutor
+
+    async def main():
+        async with AsyncExecutor(headless=True) as runner:
+            record, failed = await runner.run([["WR_apw_goto", {"url": "https://example.com"}]])
+            print(failed)
+
+    asyncio.run(main())
+
+``run_many(lists, concurrency=4)`` runs several lists at the same time.
+
+Finding flaky tests
+-------------------
+
+A ledger holds the result of every file in every run:
+
+.. code-block:: python
+
+    from je_web_runner.utils.run_ledger.flaky import flaky_paths
+
+    print(flaky_paths("ledger.json", min_runs=3))     # files that both passed and failed
+
+Helpers for orchestration
+-------------------------
+
+All of these are in ``je_web_runner.utils``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 48 52
+
+   * - Function or class
+     - Use
+   * - ``multi_user.matrix.run_for_users(actions, user_setups)``
+     - Run the same actions as several users and compare the steps
+   * - ``ab_run.ab_runner.run_ab(actions, setup_a, setup_b)``
+     - Run the same actions in two environments and compare
+   * - ``fanout.run_fan_out(tasks, max_workers)``
+     - Run Python callables in parallel, with the duration and outcome of each
+   * - ``pipeline.load_pipeline(source)``, ``pipeline.pipeline.run_pipeline(pipeline, runner)``
+     - Stages that run one after another and can stop the rest
+   * - ``scheduler.cron_runner.ScheduledRunner``
+     - Run callables at fixed intervals
+   * - ``watch_mode.watch_loop(directory, on_change)``
+     - Call a function when files change
+   * - ``event_bus.EventBus(log_path)``
+     - Messages between shards that share a directory
+   * - ``throttler.throttler.throttle(name)``
+     - Limit how many shards use a service at the same time
+   * - ``sharding.diff_shard.select_for_changed(paths, base_ref)``
+     - Keep only the files changed in git
+   * - ``test_filter.name_filter.filter_paths(paths, include, exclude)``
+     - Choose files by regular expression
+   * - ``k8s_runner.manifest.render_job_yaml(config)``
+     - Kubernetes manifests with one Job per shard. Pass your own ``image`` in ``ShardJobConfig``.
+   * - ``process_supervisor.supervisor.ProcessSupervisor().kill_orphans()``
+     - Stop browser drivers that were left running. It stops every matching driver on the machine that is not in
+       ``protected_pids``.
+   * - ``process_supervisor.supervisor.with_watchdog(func, timeout_seconds)``
+     - Give a function a time limit
+   * - ``action_templates.render_template(name, parameters)``
+     - Ready-made steps: ``login_basic``, ``accept_cookies``, ``switch_locale``, ``close_modal``
+   * - ``browser_pool.pool.BrowserPool(factory, size)``
+     - Keep started browsers ready for use

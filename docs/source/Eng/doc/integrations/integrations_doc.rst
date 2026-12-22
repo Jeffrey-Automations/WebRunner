@@ -1,175 +1,154 @@
-============
-Integrations
-============
+Recorder, editors, notifications and desktop control
+====================================================
+
+.. contents:: On this page
+   :local:
+   :depth: 1
 
 Recorder
-========
+--------
 
-JS-injection recorder (no CDP, cross-browser): captures clicks, typed
-values, ``<select>`` choices, checkbox and radio changes, presses of named
-keys and address changes, and emits a ``WR_*`` action JSON draft with the
-current command names (``WR_element_click``, ``WR_element_input``,
-``WR_press_keys``, ``WR_to_url`` …). ``backend="playwright"`` (the default
-of ``WR_pw_recorder_save``) writes ``WR_pw_*`` commands instead. Sensitive
-fields (``type=password``, names matching password / card / cvv / ssn /
-secret / token / api_key / otp / passcode, 13–19-digit values), passwords
-and sensitive parameters in URLs, and typed characters other than named
-keys are masked by default. The buffer lives in the page, so after a
-navigation to a new document the events must be pulled and the recorder
-started again.
+The recorder watches what you do in the browser and writes a draft action file.
 
-Alt+click on an element records an assertion instead of a click: the text
-the element shows, replayed as ``WR_element_assert`` (``WR_pw_element_assert``
-on Playwright) after the element is looked up. The click is kept from the
-page, and text that looks sensitive is masked like a typed value.
+.. code-block:: python
 
-CI / integrations
-=================
+    from je_web_runner import execute_one, get_webdriver_manager
 
-* **GitHub Actions annotations** — ``emit_failure_annotations`` /
-  ``emit_from_junit_xml`` produce ``::error file=…::`` lines.
-* **JIRA** — ``jira_create_failure_issues`` for post-run sync.
-* **Slack / generic webhook** — ``notify_run_summary``.
-* **Selenium Grid 4 docker-compose** — ``docker/docker-compose.yml`` ships
-  hub + Chrome + Firefox nodes.
-* **IDE configs** — ``docs/ide/vscode-settings.example.json`` and
-  ``docs/ide/jetbrains-jsonschemamapping.example.xml`` wire the action JSON
-  schema into VS Code / JetBrains.
+    get_webdriver_manager("chrome").webdriver_wrapper.to_url("https://example.com")
+    execute_one(["WR_recorder_start"])
+    input("Use the page, then press Enter here")
+    execute_one(["WR_recorder_save", {"output_path": "draft.json"}])
 
-Desktop control (AutoControl)
-=============================
+* It records clicks, typed values, selections, checkboxes, named keys such as Enter, and address changes.
+* **Alt+click** an element to record a check of its text instead of a click.
+* On Playwright, use ``WR_pw_recorder_start`` and ``WR_pw_recorder_save``. The draft then has ``WR_pw_*`` commands.
+* The recording lives in the page. After a full page load, save or pull the events with ``WR_recorder_pull_events`` and
+  start the recorder again.
+* Passwords, card numbers, tokens and similar values are masked. Read the draft before you share it all the same.
 
-``pip install je_web_runner[autocontrol]`` adds AutoControl
-(``je_auto_control``), which drives the real mouse, keyboard and screen.
-WebRunner imports it only when one of these commands runs:
+Editors
+-------
 
-* ``WR_ac_available``: whether ``je_auto_control`` is installed (looked up,
-  not imported);
-* ``WR_ac_list_commands``: the ``AC_*`` commands the bridge will run;
-* ``WR_ac_run``: run one AutoControl action and return its value, for
-  example ``["WR_ac_run", [["AC_write", {"write_string": "hello"}]]]``;
-* ``WR_ac_run_actions``: run a list of AutoControl actions in order and
-  return their values; the first failure stops it;
-* ``WR_ac_fill_native_file_dialog(file_path, submit=True, wait_seconds=1)``:
-  type the path (made absolute) into the operating system's open or save
-  dialog, then press Enter unless ``submit`` is false;
-* ``WR_ac_assert_image_on_screen(image_path, detect_threshold=None)``: fail
-  unless the template image is on the screen; returns its centre ``[x, y]``;
-* ``WR_ac_click_element_native(selector=None, by="css selector",
-  mouse_button="mouse_left", scale=None)``: click the element (the current
-  one without ``selector``) with the real mouse, a trusted click rather than
-  WebDriver's. The element is scrolled to the middle of the viewport and its
-  centre mapped to the screen from the window's ``screenX/Y``, outer and
-  inner size and ``devicePixelRatio``; without ``scale`` the display scale is
-  ``devicePixelRatio``, right at 100 % page zoom. The window must not be
-  covered;
-* ``WR_ac_basic_auth(username_env, password_env, url=None, submit=True,
-  wait_seconds=1)``: answer the browser's HTTP basic-auth dialog with the
-  credentials in two environment variables (their names, never the values).
-  With ``url`` it checks that the page has the keyboard focus (AutoControl
-  types into whichever window is in front) and starts opening that page
-  without waiting, because a classic ``get`` of a page behind basic auth
-  waits while the dialog is open;
-  then it types the username, Tab, the password and Enter through
-  AutoControl's ``AC_write_secret``, which types them exactly and keeps them
-  out of its log, record and return value. It needs a ``je_auto_control``
-  with ``AC_write_secret``; for Playwright use ``http_credentials`` in
-  ``WR_pw_set_context_options``.
+**JSON schema.** ``webrunner --export-schema action-schema.json`` writes a schema that knows every command and its
+arguments. ``docs/ide/`` in the repository has settings for VS Code and JetBrains.
 
-The native commands refuse a Selenium driver whose window is not on
-this machine's screen: a headless browser, or a remote one (a grid or a
-device cloud). A Playwright browser is not checked, because Playwright does
-not report whether it was launched headless: launch it with
-``headless=False``.
+**Language server.** ``webrunner-lsp`` (``python -m je_web_runner.action_lsp``) works with any editor that speaks LSP:
 
-A failed AutoControl action fails its ``WR_ac_*`` action with
-``AutoControlBridgeError``. The bridge refuses shell commands and programs
-(``AC_shell_command``, ``AC_execute_process``), package loading
-(``AC_add_package_*``), action lists and files (``AC_execute_action``,
-``AC_execute_files``), ``AC_run_agent`` and calls back into WebRunner
-(``AC_web_*``), anywhere in the action, including loop bodies and bodies
-passed as JSON strings. The MCP server refuses every
-``WR_ac_*`` command but ``WR_ac_available`` and ``WR_ac_list_commands``
-unless ``WEBRUNNER_MCP_ALLOW_UNSAFE_COMMANDS=1``.
+* completion of command names, argument names and variables
+* the description of a command when you point at it
+* the findings of the linter while you type, with a quick fix for legacy names
+* formatting
 
-AI assistance
-=============
+``docs/ide/action-lsp.md`` shows how to connect an editor.
 
-WebRunner ships **no built-in LLM client**. ``set_llm_callable(fn)``
-registers any ``Callable[[str], str]`` and powers:
+Notifications and tickets
+-------------------------
 
-* ``suggest_locator(html, description)`` — last-resort locator suggestion.
-* ``llm_self_heal_locator(name, html_provider)`` — pluggable hook for the
-  self-healing locator flow.
-* ``generate_actions_from_prompt(request)`` — natural language → action
-  JSON draft.
-* ``explain_failure(test_name, error_repr, console=, network=, steps=)``
-  — produces a JSON RCA: ``{likely_cause, evidence, next_steps,
-  confidence}``.
+.. code-block:: python
 
-MCP server
-==========
+    from je_web_runner import notify_run_summary
 
-WebRunner ships a Model Context Protocol server so MCP-aware clients can
-drive it over JSON-RPC stdio:
+    notify_run_summary("https://hooks.example.com/services/your-webhook")
 
-.. code-block:: shell
+.. list-table::
+   :header-rows: 1
+   :widths: 46 54
 
-   python -m je_web_runner.mcp_server
+   * - Function or command
+     - Use
+   * - ``notify_run_summary(webhook_url)`` (``WR_notify_run_summary``)
+     - Send the number of passed and failed steps to Slack or another webhook
+   * - ``notify_slack``, ``notify_webhook``
+     - Send your own message
+   * - ``slack_digest`` (``WR_slack_digest_payload``, ``WR_slack_digest_teams_card``)
+     - A longer summary for Slack or Teams
+   * - ``jira_create_failure_issues`` (``WR_jira_create_failure_issues``)
+     - Create a Jira issue for each failure
+   * - ``emit_from_junit_xml`` (``WR_gh_emit_from_junit_xml``)
+     - GitHub Actions annotations (:doc:`../ci/ci_doc`)
 
-Default tools registered (19 in total):
+A webhook address is a secret. Read it from the environment.
 
-* Action authoring & lint: ``webrunner_lint_action``,
-  ``webrunner_score_action_locators``, ``webrunner_locator_strength``,
-  ``webrunner_format_actions``, ``webrunner_parse_markdown``,
-  ``webrunner_render_template``,
-  ``webrunner_translate_actions_to_playwright``,
-  ``webrunner_translate_python_to_playwright``
-* Code generation: ``webrunner_pom_from_html``
-* Quality & triage: ``webrunner_a11y_diff``,
-  ``webrunner_cluster_failures``, ``webrunner_compute_trend``
-* Security: ``webrunner_scan_pii``, ``webrunner_redact_pii``
-* Reporting & contract: ``webrunner_summary_markdown``,
-  ``webrunner_validate_response``
-* Sharding / infra: ``webrunner_diff_shard``,
-  ``webrunner_render_k8s``, ``webrunner_partition_shard``
+Desktop control with AutoControl
+--------------------------------
 
-Custom tools register via ``McpServer.register(Tool(...))``; the server
-speaks the stateless MCP ``2026-07-28`` (``server/discover`` /
-``tools/list`` / ``tools/call``) and the handshake revisions ``2025-11-25``
-down to ``2024-11-05`` (``initialize`` / ``notifications/initialized`` /
-``tools/list`` / ``tools/call`` / ``ping``).
+Some things lie outside the page: a file dialog of the operating system, or a password dialog of the browser. AutoControl
+(``je_auto_control``) reaches them with the real mouse and keyboard.
 
-Action JSON LSP
-===============
+.. code-block:: bash
 
-.. code-block:: shell
+    pip install je_web_runner[autocontrol]
 
-   python -m je_web_runner.action_lsp
+.. list-table::
+   :header-rows: 1
+   :widths: 36 64
 
-Standard LSP 3.17-shaped server over stdio, also installed as the console
-script ``webrunner-lsp``. A document is a list of actions or an object whose
-``webdriver_wrapper`` holds one. Notifications the server does not know are
-ignored.
+   * - Command
+     - Use
+   * - ``WR_ac_available``
+     - Whether AutoControl is installed
+   * - ``WR_ac_list_commands``
+     - The ``AC_*`` commands that may be used
+   * - ``WR_ac_run``
+     - Run one AutoControl action: ``["WR_ac_run", [["AC_write", {"write_string": "hello"}]]]``
+   * - ``WR_ac_run_actions``
+     - Run a list of them. The first failure stops it.
+   * - ``WR_ac_fill_native_file_dialog``
+     - Type ``file_path`` into the open or save dialog and press Enter
+   * - ``WR_ac_assert_image_on_screen``
+     - Fail unless the picture ``image_path`` is on the screen
+   * - ``WR_ac_click_element_native``
+     - Click an element with the real mouse
+   * - ``WR_ac_basic_auth``
+     - Answer the browser's user name and password dialog
 
-* ``textDocument/completion`` depends on the cursor: command names in the
-  first element of an action, the command's parameter names in its arguments
-  object (those not written yet), variable names after an open ``${``
-  (variables any action of the document defines, and ``meta.vars``). Actions
-  inside blocks work like top-level ones. A request without a position still
-  returns every command name.
-* ``textDocument/hover`` on a command name returns its signature and docstring.
-* ``textDocument/didOpen`` / ``didChange`` push ``publishDiagnostics`` from
-  :func:`linter.action_linter.lint_action`. A finding sits on the line of the
-  action or argument it is about, nested ones included, and carries the rule
-  as ``code``; ``didClose`` clears them.
-* ``textDocument/codeAction`` offers a quick fix for a ``legacy_name`` finding
-  whose command has exactly one modern alias.
-* ``textDocument/formatting`` returns one edit with the formatter's canonical
-  layout for a list-form document; an object document or invalid JSON gets no
-  edit.
-* Messages are read and written as UTF-8 bytes through the streams' buffers,
-  so ``Content-Length`` stays right with non-ASCII text on any console encoding.
+The browser window must be visible on this machine and must not be covered. Headless and remote Selenium browsers are
+refused. Playwright does not say whether it is headless, so start it with ``headless=False`` yourself.
 
+**Clicking.** ``WR_ac_click_element_native`` takes ``selector`` and ``by``, or uses the current element. It assumes a page
+zoom of 100 %. On a zoomed page, pass the display's scale, for example ``"scale": 1.25``.
 
-Native basic-auth navigation requires HTTPS. Plain HTTP is allowed only for localhost or a literal loopback address used by local test servers. URLs with embedded credentials are refused before navigation or typing.
+**Basic authentication.** Pass the names of two environment variables, never the values:
+
+.. code-block:: json
+
+    [["WR_ac_basic_auth", {"username_env": "SITE_USER", "password_env": "SITE_PASSWORD", "url": "${ENV.SITE}"}]]
+
+Give the page as ``url``. An ordinary ``WR_to_url`` would wait for the dialog until it times out. The address must be HTTPS,
+or a local one, and must not contain credentials. The values are typed with ``AC_write_secret``, which keeps them out of
+logs and records. On Playwright, use the ``http_credentials`` option with ``WR_pw_set_context_options`` instead.
+
+**What is refused.** Commands that start programs, load packages, run action files or call back into WebRunner are refused,
+at any depth. A failed AutoControl action raises ``AutoControlBridgeError``.
+
+Language models
+---------------
+
+WebRunner contains no model and no client for one. You register a function that takes a prompt and returns text:
+
+.. code-block:: python
+
+    from je_web_runner.utils.ai_assist.llm_assist import set_llm_callable, suggest_locator
+
+    set_llm_callable(my_model)
+    print(suggest_locator("<button id='go'>Go</button>", "the Go button"))
+
+.. list-table::
+   :header-rows: 1
+   :widths: 46 54
+
+   * - Function
+     - Use
+   * - ``suggest_locator(html, description)``
+     - A locator for a described element
+   * - ``llm_self_heal_locator(name, html_provider)``
+     - A new locator for a saved name that no longer works
+   * - ``generate_actions_from_prompt(request)``
+     - A draft action list from a description
+   * - ``explain_failure(test_name, error_repr)``
+     - A likely cause, evidence and next steps
+
+What you pass, including page HTML, goes to the model you registered.
+
+To let an AI client use WebRunner, see :doc:`../mcp_claude/mcp_claude_doc`. For a local browser agent, see
+:doc:`local_agent_doc`.

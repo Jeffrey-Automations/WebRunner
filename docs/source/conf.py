@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 # -- Project information -----------------------------------------------------
 
 project = 'WebRunner'
-copyright = '2021 ~ 2025, JE-Chen'
+copyright = '2021 ~ 2026, JE-Chen'
 author = 'JE-Chen'
 
 # -- General configuration ---------------------------------------------------
@@ -60,9 +60,8 @@ autodoc_mock_imports = [
     "defusedxml",
 ]
 
-# sphinxcontrib-mermaid renders the ``.. mermaid::`` directive used in
-# extended_features_doc.rst. Add ``sphinxcontrib-mermaid`` to
-# ``docs/requirements.txt`` for ReadTheDocs builds.
+# sphinxcontrib-mermaid renders the ``.. mermaid::`` diagrams of the architecture pages. The Read the Docs
+# build installs it, like everything else that is not mocked above, from ``docs/requirements.txt``.
 mermaid_version = "10.9.0"
 
 templates_path = ['_templates']

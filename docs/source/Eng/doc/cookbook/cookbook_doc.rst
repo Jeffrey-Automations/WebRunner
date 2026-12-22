@@ -1,49 +1,48 @@
-==============================
-Cookbook, tiers & API façade
-==============================
+Examples
+========
 
-Cookbook examples
-=================
+The ``examples/`` directory of the repository has scripts and action files you can run. Run them from the repository root.
 
-The ``examples/`` directory ships runnable recipes that drive real Chrome
-end-to-end. Each found a real bug the unit suite missed:
+.. list-table::
+   :header-rows: 1
+   :widths: 38 62
 
-* ``counting_stars.{py,json}`` — open YouTube and play OneRepublic
-  Counting Stars; revealed the bug where
-  ``webdriver_wrapper.execute_script`` was swallowing return values.
-* ``google_search.py`` — consent dismissal + result heading scrape.
-* ``form_submit.py`` — ``form_autofill.plan_fill_actions`` +
-  ``state_diff.capture_state`` round trip against ``httpbin``.
-* ``smart_wait_demo.py`` — ``wait_for_fetch_idle``,
-  ``wait_for_spa_route_stable``, ``memory_leak.detect_growth``.
-* ``fanout_demo.py`` — parallel HTTP preflights via ``run_fan_out``.
-* ``pii_redact_demo.py`` — pure-logic ``scan_text`` / ``redact_text``.
+   * - File
+     - Shows
+   * - ``quick_smoke.json``
+     - A short action file
+   * - ``flow/suite.json``
+     - Variables, blocks, ``setup`` and ``teardown``, and calls to the files in ``flow/steps/``
+   * - ``google_search.py``
+     - Closing a cookie banner and reading results
+   * - ``form_submit.py``
+     - Filling a form automatically and comparing the browser's state before and after
+   * - ``smart_wait_demo.py``
+     - Waiting for a single-page application, and measuring memory growth
+   * - ``counting_stars.py``, ``rescue_me.py`` (and ``.json``)
+     - Opening a video site and playing a song
+   * - ``fanout_demo.py``
+     - HTTP checks in parallel, without a browser
+   * - ``pii_redact_demo.py``
+     - Finding and removing personal data in text, without a browser
+   * - ``agent_form.json``, ``agent_search.json``, ``agent_iframe.json``
+     - Tasks for the local agent, with the pages in ``agent_demo/`` (:doc:`../integrations/local_agent_doc`)
+   * - ``managed_readonly_review.py``
+     - A managed browser session that becomes read-only
+   * - ``ci/webrunner-shards.yml``
+     - A GitHub Actions workflow with shards and merged reports (:doc:`../ci/ci_doc`)
+   * - ``issue-worker.example.json``, ``issue-worker-browser.example.json``
+     - Settings of the issue worker (:doc:`../integrations/issue_worker_doc`)
 
-Test tiers
-==========
+Scripts that open public sites can stop working when the site changes.
 
-* ``test/unit_test/`` — mock-based unit tests.
-* ``test/integration_test/`` — wired-modules tests with real I/O
-  (in-memory SQLite, in-process HTTP servers, real subprocesses for
-  the MCP / LSP). Surfaced the Windows LSP CRLF framing bug.
-* ``test/e2e_test/`` — six real-browser smoke tests; skips cleanly when
-  ``WEBRUNNER_E2E_HUB`` doesn't resolve. Use
-  ``cd docker && docker compose up -d`` locally;
-  ``.github/workflows/e2e_browser.yml`` runs them daily / on demand.
+The libraries by theme
+----------------------
 
-Thematic façade
-===============
-
-The 80+ helpers under ``je_web_runner.utils.<area>`` are also re-exported
-under ``je_web_runner.api`` grouped by theme:
+``je_web_runner.api`` groups the helper libraries by theme, so that you do not need to know where each one lives:
 
 .. code-block:: python
 
-   from je_web_runner.api import (
-       authoring, debugging, frontend, infra, mobile,
-       networking, observability, quality, reliability,
-       security, test_data,
-   )
+    from je_web_runner.api import networking, quality, security
 
-The original Selenium-flavoured top-level surface stays unchanged so
-existing user code keeps working.
+:doc:`../api_reference/api_reference` lists the themes.

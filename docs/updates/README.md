@@ -58,6 +58,8 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261222-05 | 2026-12-22 | Rewrite the manual and the three READMEs | #docs #done | [2026-12](2026-12.md) |
+| U-20261222-04 | 2026-12-22 | Make every locator spelling work on Selenium | #fix #test #done | [2026-12](2026-12.md) |
 | U-20261222-03 | 2026-12-22 | Move the Playwright lifecycle into a mixin and clear the type errors | #refactor #quality #test #done | [2026-12](2026-12.md) |
 | U-20261222-02 | 2026-12-22 | Fix the page scripts that failed in a real browser | #fix #test #done | [2026-12](2026-12.md) |
 | U-20261222-01 | 2026-12-22 | Fix the library functions that gave a wrong answer or a wrong error | #fix #security #refactor #done | [2026-12](2026-12.md) |

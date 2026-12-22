@@ -1,85 +1,139 @@
-==================
-Quality & security
-==================
+Quality and security
+====================
 
-* **Action linter** — ``WR_lint_action`` warns about legacy command names,
-  hard-coded URLs, dangerous scripts, missing tags, duplicate consecutive
-  actions, commands that are not registered (``unknown_command``), a keyword
-  the command does not take, a required argument that is missing or more
-  positional values than it has parameters (``unknown_argument``,
-  ``missing_argument``, ``too_many_arguments``; read from the command's own
-  signature, so a command that takes ``**kwargs`` accepts any keyword), a block
-  argument that is not a list of actions (``block_shape``) and a
-  ``WR_while`` without ``max_iterations`` (``while_without_limit``). As
-  information it lists each ``${name}`` no action of the file sets
-  (``undefined_variable``); a caller's ``params`` may still set it. Actions
-  inside blocks and in ``meta.setup`` / ``meta.teardown`` are checked like
-  top-level ones. ``--validate`` and ``WR_validate_action_json`` check the
-  shape of those nested actions too.
-* **Migration helper** — ``python -m je_web_runner --migrate ./actions``
-  rewrites legacy aliases to the preferred names.
-* **Hard-coded secrets scanner** — ``scan_action_file`` catches common
-  credential / token patterns.
-* **HTTP security headers audit** — ``audit_url`` checks HSTS / CSP /
-  X-Frame-Options / X-Content-Type-Options / Referrer-Policy /
-  Permissions-Policy.
-* **Accessibility audit** — ``axe-core`` injection helpers; user supplies
-  the source file via ``load_axe_source(path)``.
-* **Lighthouse runner** — shells out to the official ``lighthouse`` CLI;
-  ``assert_scores`` enforces budgets.
-* **Page perf metrics** — ``selenium_collect_metrics`` /
-  ``playwright_collect_metrics`` (FCP / LCP / CLS / TTFB, the LCP element and
-  the top layout-shift sources).
-* **Core Web Vitals budget** — ``WR_assert_web_vitals`` asserts LCP, CLS,
-  INP and FCP in one step, on the current page (Selenium or Playwright; INP
-  from the event-timing log) or through Lighthouse on a URL (``tbt`` in
-  place of INP). Budgets default to Google's "good" limits; each metric is
-  rated good / needs-improvement / poor, and a breach names the metric, its
-  rating and the diagnostics. ``json_path`` / ``html_path`` write the
-  breakdown.
-* **Visual regression** — ``capture_baseline`` / ``compare_with_baseline``
-  (Pillow soft dependency).
-* **Snapshot testing** — ``match_snapshot`` / ``update_snapshot`` (text /
-  DOM with unified-diff mismatch).
-* **Network throttling** — ``selenium_emulate_network("slow_3g")`` /
-  ``playwright_emulate_network("offline")`` (CDP).
-* **Arbitrary-script gate** — ``executor.set_allow_arbitrary_script(False)``
-  blocks ``WR_execute_script`` / ``WR_execute_async_script`` /
-  ``WR_pw_evaluate`` / ``WR_cdp`` / ``WR_pw_cdp`` for untrusted action JSON.
+This page covers checks of a page and checks of the tests themselves. More audits are in
+:doc:`../specialized_modules/specialized_modules_doc`. Function names are relative to ``je_web_runner.utils``.
 
-Security probes
-===============
+Checking action files
+---------------------
 
-* ``header_tampering.HeaderTampering()`` — rule list + Playwright
-  ``page.route()`` integration to set / remove / append headers.
-* ``license_scanner.scan_text(bundle_text)`` — find SPDX identifiers and
-  known license phrases; ``assert_allowed_licenses(findings, allow=,
-  deny=)`` for SBOM gates.
-* ``cookie_consent.ConsentDismisser().dismiss(driver)`` — auto-click
-  OneTrust / TrustArc / Cookiebot / Didomi / Quantcast accept buttons.
+``webrunner --lint PATH`` (``WR_lint_action``) reports:
 
-PII scanner & visual review
-===========================
+.. list-table::
+   :header-rows: 1
+   :widths: 34 66
 
-* ``pii_scanner.scan_text(text)`` finds ``email`` / ``phone_e164`` /
-  Luhn-checked ``credit_card`` / ``ssn_us`` / checksum-validated
-  ``taiwan_id`` / ``ipv4``. ``assert_no_pii`` and ``redact_text`` are
-  the CI gate / sanitiser.
-* ``visual_review.VisualReviewServer(baseline_dir, current_dir).start()``
-  serves a local web UI with side-by-side images and an *Accept current
-  as baseline* button (path-traversal guarded). It answers only requests
-  addressed to an IP address, ``localhost``, this machine's name or the
-  ``host`` it was started with; any other ``Host`` gets 403, which stops
-  DNS rebinding.
+   * - Rule
+     - Problem
+   * - ``unknown_command``
+     - The command does not exist
+   * - ``unknown_argument``, ``missing_argument``, ``too_many_arguments``
+     - The arguments do not fit the command
+   * - ``legacy_name``
+     - The command has a newer name; ``webrunner --migrate PATH`` rewrites it
+   * - ``block_shape``
+     - A block is not a list of actions
+   * - ``while_without_limit``
+     - ``WR_while`` has no ``max_iterations``
+   * - ``undefined_variable``
+     - No action of the file sets the variable. This is information only, because a caller may set it.
 
-Form auto-fill / A11y diff
-==========================
+It also reports hard-coded URLs, scripts that look dangerous, missing tags and repeated actions. Actions inside blocks,
+``setup`` and ``teardown`` are checked too.
 
-* ``form_autofill.plan_fill_actions(fields, fixture, submit_locator=...)``
-  — infers each field's purpose from ``data-testid`` / ``id`` / ``name``
-  / ``placeholder`` / ``label`` / ``type`` and emits a runnable action
-  sequence.
-* ``accessibility.a11y_diff.diff_violations(baseline, current)`` —
-  buckets axe-core findings into ``added`` / ``resolved`` /
-  ``persisting`` keyed on ``(rule_id, target)``;
-  ``assert_no_regressions(diff)`` is the CI gate.
+.. list-table::
+   :header-rows: 1
+   :widths: 46 54
+
+   * - Function
+     - Use
+   * - ``secrets_scanner.scanner.scan_action_file(path)`` (``WR_scan_secrets_file``)
+     - Find passwords and tokens written into an action file
+   * - ``linter.locator_strength.score_locator(strategy, value)``
+     - Rate a locator from 0 to 100
+
+Running files you did not write
+-------------------------------
+
+.. code-block:: python
+
+    from je_web_runner.utils.executor.action_executor import executor
+
+    executor.set_allow_arbitrary_script(False)     # refuse JavaScript and raw CDP commands
+
+Packages are refused by default (:doc:`../package_manager/package_manager_doc`). To refuse more commands, run the file in
+``with executor.restricted({"WR_http_get"}):``.
+
+Accessibility
+-------------
+
+.. code-block:: python
+
+    from je_web_runner import load_axe_source, selenium_run_audit, summarise_violations
+
+    result = selenium_run_audit(load_axe_source("axe.min.js"))
+    print(summarise_violations(result))
+
+WebRunner does not contain axe-core. Download ``axe.min.js`` yourself. The commands are ``WR_a11y_load_axe``,
+``WR_a11y_run_audit``, ``WR_pw_a11y_run_audit`` and ``WR_a11y_summarise``.
+
+To accept known violations and fail only on new ones, use ``accessibility.a11y_diff.diff_violations(baseline, current)``
+and ``assert_no_regressions(diff)``.
+
+Performance
+-----------
+
+``WR_assert_web_vitals`` checks LCP, CLS, INP and FCP of the current page, on either backend. The limits are Google's
+"good" values unless you pass ``budgets``. A failure names the metric, its rating and what caused it.
+
+.. code-block:: json
+
+    [
+      ["WR_to_url", {"url": "https://example.com"}],
+      ["WR_assert_web_vitals", {"budgets": {"lcp": 2500, "cls": 0.1}}]
+    ]
+
+.. list-table::
+   :header-rows: 1
+   :widths: 46 54
+
+   * - Function
+     - Use
+   * - ``lighthouse.lighthouse_runner.run_lighthouse(url)``, ``assert_scores(result, thresholds)``
+     - Scores from the ``lighthouse`` program, which must be installed
+   * - ``perf_metrics.budgets.load_budgets(source)``, ``evaluate_metrics``, ``assert_within_budget``
+     - Budgets for each route
+   * - ``WR_throttle``, ``WR_pw_throttle``
+     - Slow the network down: ``slow_3g``, ``offline`` and other presets. Chromium only.
+
+Comparing screenshots and text
+------------------------------
+
+.. code-block:: json
+
+    [
+      ["WR_capture", {"name": "result", "action":
+        ["WR_visual_compare", {"baseline_path": "baseline/home.png", "diff_path": "diff/home.png"}]}],
+      ["WR_assert_var", {"var": "result.match", "op": "truthy"}]
+    ]
+
+Create the baseline once with ``WR_visual_capture_baseline``. ``WR_visual_compare`` does not fail by itself: it returns
+whether the images match, the number of differing pixels and the path of the difference image, so check the result as
+above. ``visual_review.review_server.VisualReviewServer(baseline_dir,
+current_dir).start()`` opens a local page that shows both images and lets you accept the new one. It answers only
+requests that name an IP address, ``localhost``, this machine or its own ``host``, and refuses others with status 403.
+Pass ``host`` if you open it under another name.
+
+``WR_match_snapshot`` and ``WR_update_snapshot`` do the same for text, and show a diff when it changed.
+
+Security and privacy
+--------------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 46 54
+
+   * - Function
+     - Use
+   * - ``security_headers.headers_audit.audit_url(url)`` (``WR_audit_security_headers_url``)
+     - Missing or weak HTTP security headers
+   * - ``header_tampering.tamper.HeaderTampering()``
+     - Set or remove request headers on a Playwright page
+   * - ``pii_scanner.scanner.scan_text(text)``, ``assert_no_pii``, ``redact_text``
+     - Find e-mail addresses, phone numbers, card numbers, IDs and IP addresses, or remove them
+   * - ``license_scanner.scanner.scan_text(text)``, ``assert_allowed_licenses``
+     - Licences named in a JavaScript bundle
+   * - ``cookie_consent.consent.ConsentDismisser().dismiss(driver)`` (``WR_dismiss_cookie_consent``)
+     - Accept common cookie banners, so that they do not cover the page
+
+Only probe sites you are allowed to test.

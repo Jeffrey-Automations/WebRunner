@@ -1,59 +1,38 @@
-Logging
-=======
+Log file
+========
 
-Overview
---------
-
-WebRunner uses Python's ``logging`` module with a rotating file handler
-for logging automation events, errors, and warnings.
-
-Configuration
--------------
+WebRunner writes warnings and errors to ``~/.je_web_runner/logs/WEBRunner.log``.
 
 .. list-table::
    :header-rows: 1
-   :widths: 30 70
+   :widths: 34 66
 
-   * - Property
-     - Value
-   * - Log file
-     - ``$WEBRUNNER_LOG_PATH`` (a full file path), else
-       ``$WEBRUNNER_LOG_DIR/WEBRunner.log``, else
-       ``~/.je_web_runner/logs/WEBRunner.log``
-   * - Log level
-     - ``WARNING`` and above
-   * - Rotation
-     - when a process opens a file over 10 MB, it is moved to ``<name>.1``
-   * - Log format
-     - ``%(asctime)s | %(process)d | %(name)s | %(levelname)s | %(message)s``
-   * - Handler
-     - ``RotatingFileHandler`` (custom ``WebRunnerLoggingHandler``)
+   * - Environment variable
+     - Effect
+   * - ``WEBRUNNER_LOG_DIR``
+     - Write ``WEBRunner.log`` in this directory
+   * - ``WEBRUNNER_LOG_PATH``
+     - Write to this file. It wins over ``WEBRUNNER_LOG_DIR``.
 
-Log Output
-----------
-
-Importing ``je_web_runner`` writes nothing: the file and its directory are
-created on the first record, and the file is appended to, so processes of one
-account can share it. A relative path resolves against the working directory at
-import time; ``os.devnull`` turns the file off. A file that cannot be opened is
-replaced by ``os.devnull`` with one ``RuntimeWarning``.
-
-Example log entries:
+Set them before Python starts. A relative path starts at the working directory. To turn the file off, set
+``WEBRUNNER_LOG_PATH`` to the null device: ``/dev/null``, or ``NUL`` on Windows.
 
 .. code-block:: text
 
-    2025-01-01 12:00:00 | je_web_runner | WARNING | WebDriverWrapper find_element failed: ...
-    2025-01-01 12:00:01 | je_web_runner | ERROR | WebdriverManager quit, failed: ...
+    2026-12-22 12:00:00,000 | 4242 | je_web_runner | ERROR | WebDriverWrapper find_element failed: ...
 
-Logger Instance
----------------
+The columns are the time, the process, the logger, the level and the message.
 
-The global logger is accessible as ``web_runner_logger``:
+* The file is created when there is something to write, not when WebRunner is imported.
+* Several processes can write to the same file.
+* When a process opens a file larger than 10 MB, the old one is renamed to ``WEBRunner.log.1``.
+* If the file cannot be opened, WebRunner warns once and continues without it.
+
+Your own messages
+-----------------
 
 .. code-block:: python
 
-    from je_web_runner.utils.logging.loggin_instance import web_runner_logger
+    from je_web_runner import web_runner_logger
 
-    web_runner_logger.warning("Custom warning message")
-
-All WebRunner components use this logger internally to record their operations.
+    web_runner_logger.warning("custom message")

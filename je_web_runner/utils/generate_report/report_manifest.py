@@ -90,8 +90,8 @@ def generate_all_reports(
     :param allure_dir: Allure 輸出目錄；None 時不產生 Allure
                        Allure output directory; ``None`` skips Allure.
     :param write_manifest: 是否寫出 manifest 檔 / whether to write the manifest
-    :return: dict 包含 ``produced``（依格式列出實際存在的路徑）與
-             ``manifest_path``（manifest 檔位置或 None）
+    :return: dict 包含 ``produced`` （依格式列出實際存在的路徑）與
+             ``manifest_path`` （manifest 檔位置或 None）
     """
     web_runner_logger.info(f"generate_all_reports base={base_name}")
     # Resolved once, so the generators, the expected paths and the manifest agree on where the files are.

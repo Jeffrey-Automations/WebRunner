@@ -1,136 +1,102 @@
-=======
-Tooling
-=======
+Tools for writing and maintaining tests
+=======================================
 
-Reliability helpers
-===================
+Function names are relative to ``je_web_runner.utils``. Many are also flags of the command line
+(:doc:`../cli/cli_doc`).
 
-* ``adaptive_retry.run_with_retry(fn, policy=...)`` — retries only when
-  the failure classifier labels the exception transient / flaky /
-  environment; ``RetryPolicy`` exposes per-category budgets and history.
-* ``linter.locator_strength.score_locator(strategy, value)`` — scores a
-  locator on a 0–100 scale; ``score_action_locators`` runs across an
-  action JSON list.
-* ``smart_wait.wait_for_fetch_idle`` / ``wait_for_spa_route_stable`` —
-  inject window.fetch and history hooks to detect SPA quiescence.
-* ``throttler.throttle("payments-api")`` — file-semaphore for cross-shard
-  concurrency limits.
+Writing tests faster
+--------------------
 
-Browser pool / BiDi bridge
-==========================
+.. list-table::
+   :header-rows: 1
+   :widths: 48 52
 
-* ``browser_pool.BrowserPool(factory, size=N).warm()`` /
-  ``pool.session() as ses`` — pre-warmed browser instances with health
-  check + recycle policy.
-* ``bidi_backend.BidiBridge().subscribe(target, event, callback)`` —
-  unified BiDi-style event subscription against either Selenium 4 BiDi
-  (``driver.script.add_console_message_handler``) or Playwright
-  ``page.on(...)``. ``register_translator`` extends the event list.
+   * - Function
+     - Use
+   * - ``recorder`` (``WR_recorder_start``, ``WR_recorder_save``)
+     - Record what you do in the browser as a draft (:doc:`../integrations/integrations_doc`)
+   * - ``pom_codegen.codegen.discover_elements_from_html(html)``, ``render_pom_module(elements)``
+     - A Python class with one ``TestObject`` for each element that has a test id, id or name
+   * - ``md_authoring.markdown_to_actions.parse_markdown(text)``
+     - Turn a list written in plain words into actions
+   * - ``form_autofill.autofill.plan_fill_actions(fields, fixture)``
+     - Actions that fill a form, with each field recognised by its name, label or type
+   * - ``storybook.discovery.discover_stories(source)``, ``plan_actions_for_stories``
+     - Actions that visit every Storybook story
+   * - ``action_formatter.formatter.format_file(path)``
+     - The standard layout, as ``--format``
 
-HAR replay server
-=================
+``parse_markdown`` understands these lines. Any other line becomes a ``WR_note``.
 
-* ``har_replay.load_har("recorded.har")`` parses ``log.entries`` from a
-  HAR file.
-* ``HarReplayServer(entries).start()`` boots a local HTTP server that
-  serves the recorded responses; URL patterns support literal /
-  ``*`` glob / ``re:`` regex with rotation across duplicates.
+.. code-block:: text
 
-Test impact analysis
-====================
+    - open https://example.com
+    - type "alice" into #user
+    - click button[type=submit]
+    - wait 1s
+    - assert title "Dashboard"
+    - press Enter
+    - screenshot
+    - run template accept_cookies
+    - quit
 
-``impact_analysis.build_index("./actions")`` walks every action JSON
-file and projects locator names, URLs, template names, and ``WR_*``
-command names into a reverse index. Combine with
-``sharding.diff_shard`` for a smarter test selection.
-``build_index("./actions", cache_path=".webrunner_impact_cache.json")``
-parses only the files that changed: one with the same modification time and
-size is reused from the cache, and one whose time changed (a fresh checkout)
-is reused when its SHA-256 matches. On the command line,
-``-d DIR --affected-by locator:NAME`` (or ``url:`` / ``template:`` /
-``command:``, repeatable, ``@file`` for a list) and ``--changed-since REF``
-(the changed action files plus those sharing a locator or template with
-them) select with it, ``--impact-cache PATH`` caching the index:
+Making tests reliable
+---------------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 48 52
+
+   * - Function
+     - Use
+   * - ``WR_find_with_healing``, ``WR_register_fallback_locator``
+     - Try other locators when the first one finds nothing
+   * - ``smart_wait.smart_wait.wait_for_fetch_idle(driver)``, ``wait_for_spa_route_stable``
+     - Wait until a single-page application has stopped loading
+   * - ``adaptive_retry.policy.run_with_retry(func)``
+     - Repeat only failures that look temporary
+   * - ``browser_pool.pool.BrowserPool(factory, size)``
+     - Reuse started browsers
+   * - ``driver_pin.pinner.install_for_browser(pin_file, browser)``
+     - Use a fixed driver version from a file
+
+``WR_sleep`` waits a fixed time. A negative or non-numeric ``seconds`` raises ``ValueError``.
+
+Running only what matters
+-------------------------
 
 .. code-block:: python
 
-   from je_web_runner.utils.impact_analysis import (
-       affected_action_files, build_index,
-   )
+    from je_web_runner.utils.impact_analysis import affected_action_files, build_index
 
-   index = build_index("./actions")
-   to_run = affected_action_files(index, locators=["primary_cta"])
+    index = build_index("./actions", cache_path=".webrunner_impact_cache.json")
+    print(affected_action_files(index, locators=["primary_cta"]))
 
-Workspace bootstrapper / driver pinner
-======================================
+The index knows which files use which locators, URLs, templates and commands. ``--affected-by`` and
+``--changed-since`` use it. ``coverage_map.coverage.build_coverage_map("./actions")`` lists the routes the files visit,
+and ``uncovered(routes)`` on the result the ones they do not.
 
-* ``bootstrapper.init_workspace("./my-tests")`` — drops sample actions,
-  ledger, schema, pre-commit hook, GitHub Actions workflow.
-* ``driver_pin.install_for_browser(pin_file, browser)`` — read a JSON
-  pin file (``name`` / ``version`` / ``url`` / ``archive_format`` /
-  ``binary_inside``), fetch + cache once, return the binary path. No
-  GitHub API rate-limit dependency.
+Moving to Playwright
+--------------------
 
-Selenium → Playwright translator
-================================
+.. list-table::
+   :header-rows: 1
+   :widths: 48 52
 
-* ``sel_to_pw.translate_for_backend(actions, backend)`` — the strict translator behind ``--backend``:
-  a list or a whole document, in either direction, with arguments converted and blocks and ``meta``
-  walked. It raises ``BackendTranslationError`` (``.problems``: location, command, reason) naming every
-  command with no faithful equivalent. ``how_translated(command, backend)`` says what happens to one
-  command.
-* ``sel_to_pw.translate_python_source(text)`` — rewrites common
-  ``driver.find_element(By.X, ...).send_keys(...)``-style lines into
-  ``page.locator(...).fill(...)`` equivalents; returns
-  ``Translation(line, original, translated, note)`` per hit.
-* ``sel_to_pw.translate_action_list(actions)`` — rewrites ``WR_*`` action
-  JSON to ``WR_pw_*`` (drops ``WR_implicitly_wait`` since Playwright
-  auto-waits).
+   * - Function
+     - Use
+   * - ``sel_to_pw.translate_for_backend(actions, backend)``
+     - The strict translation behind ``--backend``. It raises ``BackendTranslationError`` and lists every command with no
+       faithful equivalent.
+   * - ``sel_to_pw.how_translated(command, backend)``
+     - What happens to one command
+   * - ``sel_to_pw.translate_action_list(actions)``
+     - A simpler rewrite to ``WR_pw_*`` for a file you will then edit
+   * - ``sel_to_pw.translate_python_source(text)``
+     - Suggestions for Selenium code in Python
 
-Action formatter / Markdown authoring
-=====================================
+Other helpers
+-------------
 
-* ``action_formatter.format_actions(actions)`` — canonical multi-line
-  JSON, kwargs in preferred-then-alphabetical order; ``format_file(path)``
-  reformats in place and returns ``(text, changed)``.
-* ``md_authoring.parse_markdown(text)`` — bullet templates: ``open
-  <url>``, ``click <selector>``, ``type "<text>" into <selector>``,
-  ``wait <n>s``, ``assert title "<text>"``, ``press <Key>``,
-  ``screenshot``, ``run template <name>``, ``quit``. Unrecognised lines
-  become ``WR_note`` entries. Every command it emits is registered
-  (``WR_assert_title``, ``WR_press_keys``, ``WR_render_template``,
-  ``WR_note``), so the result runs as it is; ``WR_render_template`` fills
-  an action template and runs its actions, failing at the first one that
-  fails.
-
-Page Object codegen
-===================
-
-``pom_codegen.discover_elements_from_html(html)`` walks every element
-with ``data-testid`` / ``id`` / form ``name`` and emits a Python module
-with one ``TestObject`` property per element via ``render_pom_module``.
-
-Coverage map
-============
-
-* ``coverage_map.build_coverage_map("./actions")`` — reverse index of
-  ``WR_to_url`` paths (numeric / UUID segments collapsed to ``:id``);
-  ``coverage.uncovered(declared_routes)`` flags missing routes.
-
-WR_sleep
-========
-
-The executor exposes ``WR_sleep`` so action JSON pipelines can pace
-themselves natively without resorting to ``WR_execute_async_script``
-``setTimeout`` tricks:
-
-.. code-block:: json
-
-   [
-     ["WR_to_url", {"url": "https://example.com"}],
-     ["WR_sleep", {"seconds": 2.5}],
-     ["WR_get_screenshot_as_png"]
-   ]
-
-Negative or non-numeric ``seconds`` raise ``ValueError`` so a typo can't
-silently no-op the pipeline.
+``bidi_backend.bridge.BidiBridge().subscribe(target, event, callback)`` listens to console and network events on either
+backend.
