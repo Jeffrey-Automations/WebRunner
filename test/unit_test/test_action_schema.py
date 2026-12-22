@@ -1,3 +1,4 @@
+import contextlib
 import json
 import os
 import tempfile
@@ -36,9 +37,8 @@ class TestBuildSchema(unittest.TestCase):
 class TestExportSchema(unittest.TestCase):
 
     def test_writes_file(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            self.addCleanup(os.chdir, os.getcwd())
-            os.chdir(tmpdir)  # the schema must be written inside the working directory
+        # The schema must be written inside the working directory, which is left before it is deleted.
+        with tempfile.TemporaryDirectory() as tmpdir, contextlib.chdir(tmpdir):
             target = os.path.join(tmpdir, "schema.json")
             written = export_schema(target)
             self.assertTrue(os.path.exists(written))
@@ -48,9 +48,8 @@ class TestExportSchema(unittest.TestCase):
                              "https://json-schema.org/draft/2020-12/schema")
 
     def test_refuses_a_path_outside_the_working_directory(self):
-        with tempfile.TemporaryDirectory() as inside, tempfile.TemporaryDirectory() as outside:
-            self.addCleanup(os.chdir, os.getcwd())
-            os.chdir(inside)
+        with (tempfile.TemporaryDirectory() as inside, tempfile.TemporaryDirectory() as outside,
+              contextlib.chdir(inside)):
             target = os.path.join(outside, "schema.json")
             with self.assertRaises(SchemaExportError):
                 export_schema(target)

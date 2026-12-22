@@ -206,7 +206,8 @@ def test_the_watched_functions_still_work(page):
     assert page.evaluate("""(value) => { const script = document.createElement('script'); script.src = '/a.js';
         const box = document.getElementById('x'); box.setAttribute('title', value);
         return [script.getAttribute('src'), new URL(script.src).pathname, box.title,
-                new Function('a', 'return a + 1')(1), (() => 1) instanceof Function, Function.prototype.bind === (() => 1).bind]; }""", _CANARY) == [
+                new Function('a', 'return a + 1')(1), (() => 1) instanceof Function,
+                Function.prototype.bind === (() => 1).bind]; }""", _CANARY) == [
         "/a.js", "/a.js", _CANARY, 2, True, True]
     page.evaluate("document.write('<b id=b>', 'two', '</b>')")
     assert page.inner_text("#b") == "two"

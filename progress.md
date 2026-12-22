@@ -20,5 +20,4 @@ Cross-repo and workspace items live in `D:\Codes\progress.md` (relevant here: X-
 
 - **#38** [DECIDE] Whether to publish the runner image. `k8s_runner.RUNNER_IMAGE` (`ghcr.io/integration-automation/webrunner-runner:latest`) names an image nobody has published, so `ShardJobConfig` without an `image` renders Jobs that cannot pull. The image itself and the composite action are run by `.github/workflows/runner_distribution.yml` (U-20261116-40). `examples/ci/webrunner-shards.yml` refers to the action at `@main`, where it does not exist until `dev` is released.
 
-- **#40** [UNVERIFIED] Observations made while #35 was settled (U-20261116-48) and while the adapters were made backend-neutral (U-20261116-45). None was reproduced with a test or fixed; each needs a failing test before a fix.
-  - Other: `playwright_wrapper.py` is at 748 of 750 lines.
+- **#41** [UNVERIFIED] The two dashboards (`utils/dashboard/live_dashboard.py`, `utils/live_dashboard/server.py`) answer any `Host`, so a page that rebinds its DNS name to 127.0.0.1 could read the run data they show. Found by reading the code while the same fault was fixed in `visual_review` (U-20261222-01), whose `_is_foreign_host` could be shared; needs a failing test before a fix.
