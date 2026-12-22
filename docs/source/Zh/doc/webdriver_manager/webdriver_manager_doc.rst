@@ -50,11 +50,14 @@
      - ``WR_change_index_of_webdriver``
      - 切換到另一個瀏覽器
    * - ``close_current_webdriver()``
-     - ``WR_quit_current``
-     - 關閉目前瀏覽器的視窗並忘記這個瀏覽器。之後請用 ``change_webdriver`` 選擇另一個。
+     -
+     - 結束目前的瀏覽器並忘記它。之後請用 ``change_webdriver`` 選擇另一個。
    * - ``close_choose_webdriver(webdriver_index)``
      -
      - 對指定索引的瀏覽器做同樣的事，其後的索引會減一。
+   * - ``webdriver_wrapper.quit()``
+     - ``WR_quit_current``
+     - 結束目前的瀏覽器，並清除已存的測試物件。其他瀏覽器的索引不變。
    * - ``quit()``
      - ``WR_quit_all``
      - 結束所有瀏覽器，並清除已存的測試物件
