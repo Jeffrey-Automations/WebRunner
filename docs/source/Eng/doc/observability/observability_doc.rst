@@ -72,6 +72,10 @@ modules write:
     server.start()
     print(server.url)
 
+.. image:: ../../../_static/intro/dashboard.png
+   :alt: The overview: runs, pass rate, failed and flaky tests, and the pass rate by day
+   :width: 100%
+
 .. list-table::
    :header-rows: 1
    :widths: 34 66

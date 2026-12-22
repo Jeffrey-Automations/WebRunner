@@ -22,6 +22,10 @@ WebRunner（`je_web_runner`）运行浏览器测试与自动化。你以 JSON �
 
 本页说明入门所需的内容。完整手册有[繁体中文](../docs/source/Zh/zh_index.rst)与[英文](../docs/source/Eng/eng_index.rst)，并发布在 [Read the Docs](https://webrunner.readthedocs.io/en/latest/)。
 
+<p align="center">
+  <a href="https://github.com/Jeffrey-Automations/WebRunner/blob/dev/docs/source/_static/intro/intro_zh-CN.mp4"><img src="https://raw.githubusercontent.com/Jeffrey-Automations/WebRunner/dev/docs/source/_static/intro/poster_zh-CN.png" alt="介绍视频，70 秒，无声：动作文件在浏览器中运行，一项检查失败，报告说明原因" width="860"></a>
+</p>
+
 ## 目录
 
 - [功能](#功能)
@@ -238,11 +242,19 @@ base = "${ENV.BASE_URL}"
 | `allure` | `BASE_allure/` |
 | `interactive` | `BASE_interactive.html`：步骤时间轴，含截图、断言差异、网络瀑布图与无障碍问题 |
 
-报告列出每一个步骤：操作浏览器的调用，以及没有操作浏览器的命令，例如 `WR_assert_var` 或 HTTP 检查。
+报告列出每一个步骤：操作浏览器的调用，以及没有操作浏览器的命令，例如 `WR_assert_var` 或 HTTP 检查。在 `webrunner.toml` 设置 `failure_screenshot_dir` 后，交互式报告也会包含失败时的截图：
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Jeffrey-Automations/WebRunner/dev/docs/source/_static/intro/report.png" alt="交互式报告：失败的 WR_assert_var 步骤，含预期值、实际值与页面截图" width="720">
+</p>
 
 `--merge-reports OUT BASE...` 合并多个分片的报告。`--failure-bundle DIR` 会为每个失败的动作写出 zip，内含动作、错误、截图与页面的 HTML。
 
 重试、失败截图、OpenTelemetry、实时与历史仪表板，以及回放工作室，请参阅[可观测性页面](../docs/source/Zh/doc/observability/observability_doc.rst)。
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Jeffrey-Automations/WebRunner/dev/docs/source/_static/intro/dashboard.png" alt="历史仪表板：36 次运行、通过率 88.9%、通过、失败与不稳定的测试，以及每日通过率" width="720">
+</p>
 
 WebRunner 将警告与错误写入 `~/.je_web_runner/logs/WEBRunner.log`。`WEBRUNNER_LOG_PATH` 可指定另一个文件，`WEBRUNNER_LOG_DIR` 可指定另一个目录。
 
@@ -329,6 +341,7 @@ from je_web_runner.api import quality, security
 | 文件 | 示范内容 |
 |---|---|
 | `examples/quick_smoke.json` | 最小的实用动作文件 |
+| `examples/intro/checkout.json` | 介绍视频中的商店测试，含所用的页面 |
 | `examples/flow/suite.json` | 变量、循环、条件、setup 与 teardown、调用文件；使用本地页面，不需要网络 |
 | `examples/google_search.py` | 同意对话框、输入、读取结果 |
 | `examples/form_submit.py` | 以测试数据填写表单，并比较浏览器状态 |

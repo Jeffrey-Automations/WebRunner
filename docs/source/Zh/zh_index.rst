@@ -3,6 +3,14 @@
 
 讀完前兩章就能撰寫並執行測試，其餘章節供查閱。
 
+.. raw:: html
+
+    <video controls preload="none" width="100%" poster="../_static/intro/poster_zh-TW.png" aria-label="WebRunner 介紹">
+      <source src="../_static/intro/intro_zh-TW.mp4" type="video/mp4">
+    </video>
+
+影片長 70 秒，有字幕、沒有聲音。其中的測試與頁面在 ``examples/intro/`` （:doc:`doc/cookbook/cookbook_doc`）。
+
 .. contents:: 章節
    :local:
    :depth: 1

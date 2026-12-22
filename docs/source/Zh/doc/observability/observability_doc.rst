@@ -70,6 +70,10 @@
     server.start()
     print(server.url)
 
+.. image:: ../../../_static/intro/dashboard.png
+   :alt: 總覽頁：執行次數、通過率、失敗與不穩定的測試，以及每日通過率
+   :width: 100%
+
 .. list-table::
    :header-rows: 1
    :widths: 34 66

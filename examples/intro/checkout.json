@@ -1,0 +1,20 @@
+{
+  "meta": {
+    "tags": ["smoke"],
+    "vars": {"shop": "http://127.0.0.1:8000/shop.html"},
+    "setup": [["WR_new_driver", {"webdriver_name": "chrome", "options": ["--headless=new"]}]],
+    "teardown": [["WR_quit_all"]]
+  },
+  "webdriver_wrapper": [
+    ["WR_to_url", {"url": "${shop}"}],
+    ["WR_find_element_by", {"selector": "#search"}],
+    ["WR_element_input", {"input_value": "tea"}],
+    ["WR_find_element_by", {"selector": "#add-green-tea"}],
+    ["WR_element_click"],
+    ["WR_find_element_by", {"selector": "#checkout"}],
+    ["WR_element_click"],
+    ["WR_wait_for_element", {"selector": "#total"}],
+    ["WR_capture", {"name": "total", "action": ["WR_element_inner_text"]}],
+    ["WR_assert_var", {"var": "total", "op": "eq", "value": "Total 12.50"}]
+  ]
+}

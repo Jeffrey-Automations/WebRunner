@@ -96,7 +96,12 @@
 * 來自 HAR 檔的網路瀑布圖
 * 來自 axe-core 的無障礙違規，依影響程度排列
 
-``screenshot_dir``、``har_path`` 與 ``a11y_results`` 都可省略。
+``screenshot_dir``、``har_path`` 與 ``a11y_results`` 都可省略。``--report-format interactive`` 寫出的報告，從專案設定的
+``failure_screenshot_dir`` 取得截圖（:doc:`../cli/cli_doc`）。同一目錄中先前執行留下的失敗截圖不會放入。
+
+.. image:: ../../../_static/intro/report.png
+   :alt: 失敗的 WR_assert_var 步驟，含預期值、實際值與頁面截圖
+   :width: 100%
 
 JUnit 的細節
 ------------

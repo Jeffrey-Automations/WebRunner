@@ -115,6 +115,10 @@ current_dir).start()`` opens a local page that shows both images and lets you ac
 requests that name an IP address, ``localhost``, this machine or its own ``host``, and refuses others with status 403.
 Pass ``host`` if you open it under another name.
 
+.. image:: ../../../_static/intro/visual_review.png
+   :alt: The review page: one picture that differs, with a button to accept it, and one that matches
+   :width: 100%
+
 ``WR_match_snapshot`` and ``WR_update_snapshot`` do the same for text, and show a diff when it changed.
 
 Security and privacy

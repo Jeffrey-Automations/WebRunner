@@ -108,6 +108,10 @@ WebRunner 不包含 axe-core，請自行下載 ``axe.min.js``。對應的指令�
 ``visual_review.review_server.VisualReviewServer(baseline_dir, current_dir).start()`` 會開啟一個本機頁面，並排顯示兩張圖片，讓你接受新的圖片。它只回應以 IP 位址、
 ``localhost``、本機名稱或自己的 ``host`` 發出的請求，其他請求以 403 拒絕。要用其他名稱開啟時，請傳入 ``host``。
 
+.. image:: ../../../_static/intro/visual_review.png
+   :alt: 審查頁面：一張有差異的圖片與接受按鈕，以及一張相符的圖片
+   :width: 100%
+
 ``WR_match_snapshot`` 與 ``WR_update_snapshot`` 對文字做同樣的事，有變更時會顯示差異。
 
 安全與隱私

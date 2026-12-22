@@ -4,6 +4,15 @@ English manual
 
 Read the first two chapters to write and run tests. The later chapters are for looking things up.
 
+.. raw:: html
+
+    <video controls preload="none" width="100%" poster="../_static/intro/poster_en.png" aria-label="WebRunner introduction">
+      <source src="../_static/intro/intro_en.mp4" type="video/mp4">
+    </video>
+
+The video lasts 70 seconds and has captions but no sound. Its test and page are in ``examples/intro/``
+(:doc:`doc/cookbook/cookbook_doc`).
+
 .. contents:: Chapters
    :local:
    :depth: 1

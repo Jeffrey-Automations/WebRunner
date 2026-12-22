@@ -22,6 +22,10 @@ WebRunner（`je_web_runner`）執行瀏覽器測試與自動化。你以 JSON �
 
 本頁說明入門所需的內容。完整手冊有[繁體中文](../docs/source/Zh/zh_index.rst)與[英文](../docs/source/Eng/eng_index.rst)，並發佈在 [Read the Docs](https://webrunner.readthedocs.io/en/latest/)。
 
+<p align="center">
+  <a href="https://github.com/Jeffrey-Automations/WebRunner/blob/dev/docs/source/_static/intro/intro_zh-TW.mp4"><img src="https://raw.githubusercontent.com/Jeffrey-Automations/WebRunner/dev/docs/source/_static/intro/poster_zh-TW.png" alt="介紹影片，70 秒，無聲：動作檔在瀏覽器中執行，一項檢查失敗，報告說明原因" width="860"></a>
+</p>
+
 ## 目錄
 
 - [功能](#功能)
@@ -238,11 +242,19 @@ base = "${ENV.BASE_URL}"
 | `allure` | `BASE_allure/` |
 | `interactive` | `BASE_interactive.html`：步驟時間軸，含截圖、斷言差異、網路瀑布圖與無障礙問題 |
 
-報告列出每一個步驟：操作瀏覽器的呼叫，以及沒有操作瀏覽器的指令，例如 `WR_assert_var` 或 HTTP 檢查。
+報告列出每一個步驟：操作瀏覽器的呼叫，以及沒有操作瀏覽器的指令，例如 `WR_assert_var` 或 HTTP 檢查。在 `webrunner.toml` 設定 `failure_screenshot_dir` 後，互動式報告也會包含失敗時的截圖：
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Jeffrey-Automations/WebRunner/dev/docs/source/_static/intro/report.png" alt="互動式報告：失敗的 WR_assert_var 步驟，含預期值、實際值與頁面截圖" width="720">
+</p>
 
 `--merge-reports OUT BASE...` 合併多個分片的報告。`--failure-bundle DIR` 會為每個失敗的動作寫出 zip，內含動作、錯誤、截圖與頁面的 HTML。
 
 重試、失敗截圖、OpenTelemetry、即時與歷史儀表板，以及重播工作室，請見[可觀測性頁面](../docs/source/Zh/doc/observability/observability_doc.rst)。
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Jeffrey-Automations/WebRunner/dev/docs/source/_static/intro/dashboard.png" alt="歷史儀表板：36 次執行、通過率 88.9%、通過、失敗與不穩定的測試，以及每日通過率" width="720">
+</p>
 
 WebRunner 將警告與錯誤寫入 `~/.je_web_runner/logs/WEBRunner.log`。`WEBRUNNER_LOG_PATH` 可指定另一個檔案，`WEBRUNNER_LOG_DIR` 可指定另一個目錄。
 
@@ -329,6 +341,7 @@ from je_web_runner.api import quality, security
 | 檔案 | 示範內容 |
 |---|---|
 | `examples/quick_smoke.json` | 最小的實用動作檔 |
+| `examples/intro/checkout.json` | 介紹影片中的商店測試，含所用的頁面 |
 | `examples/flow/suite.json` | 變數、迴圈、條件、setup 與 teardown、呼叫檔案；使用本機頁面，不需要網路 |
 | `examples/google_search.py` | 同意對話框、輸入、讀取結果 |
 | `examples/form_submit.py` | 以測試資料填寫表單，並比較瀏覽器狀態 |
