@@ -8,7 +8,7 @@ work="$(mktemp -d)"
 
 echo "== the CLI starts as a non-root user"
 docker run --rm "$image" --help > /dev/null
-test "$(docker run --rm --entrypoint id "$image" -u)" = "65532"
+[[ "$(docker run --rm --entrypoint id "$image" -u)" == "65532" ]]
 
 echo "== the smoke action file runs in Chromium and writes its reports"
 mkdir -p "$work/run/actions" "$work/run/reports"
@@ -16,8 +16,8 @@ cp examples/ci/image/smoke.json "$work/run/actions/"
 sudo chown -R 65532:65532 "$work/run"  # the user of the image
 docker run --rm --shm-size=1g -v "$work/run:/work" "$image" \
   -d actions --report reports/smoke --report-format json,junit --fail-fast
-test -s "$work/run/reports/smoke_success.json"
-test -s "$work/run/reports/smoke_junit.xml"
+[[ -s "$work/run/reports/smoke_success.json" ]]
+[[ -s "$work/run/reports/smoke_junit.xml" ]]
 
 echo "== a failing action file fails the container"
 mkdir -p "$work/failing/actions"

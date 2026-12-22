@@ -33,6 +33,7 @@ from je_web_runner.webdriver.cookie_fields import devtools_cookie
 
 # ----- selectors ---------------------------------------------------------------------------------
 
+_CSS, _XPATH_BY = "css selector", "xpath"
 _ENGINE = re.compile(r"([\w:*+-]+)=", re.ASCII)  # how Playwright tells ``engine=body`` from CSS
 _XPATH = re.compile(r"\(*//|\.\.")
 _PLAYWRIGHT_ONLY = re.compile(
@@ -43,43 +44,49 @@ def selenium_locator(selector: Any) -> tuple[str, str]:
     """The Selenium ``(by, selector)`` of a Playwright selector that is plain CSS or XPath."""
     given = text(selector, "selector").strip()
     engine = _ENGINE.match(given)
-    if engine is not None and engine[1] in ("css", "xpath"):
-        by, body = ("xpath" if engine[1] == "xpath" else "css selector"), given[engine.end():]
+    if engine is not None and engine[1] in ("css", _XPATH_BY):
+        by, body = (_XPATH_BY if engine[1] == _XPATH_BY else _CSS), given[engine.end():]
     elif engine is not None or given[:1] in ("'", '"'):
         raise Untranslatable(f"Selenium has no equivalent of the Playwright selector {given!r}; use CSS or XPath")
     else:
-        by, body = ("xpath" if _XPATH.match(given) else "css selector"), given
-    if ">>" in body or (by == "css selector" and _PLAYWRIGHT_ONLY.search(body)):
+        by, body = (_XPATH_BY if _XPATH.match(given) else _CSS), given
+    if ">>" in body or (by == _CSS and _PLAYWRIGHT_ONLY.search(body)):
         raise Untranslatable(f"{given!r} uses Playwright's own selector syntax; use plain CSS or XPath")
     return by, body
 
 
 # ----- starting a browser ------------------------------------------------------------------------
 
-_DRIVERS = {"chromium": "chrome", "firefox": "firefox"}
-_CHANNELS = {None: "chrome", "chrome": "chrome", "msedge": "edge"}
+_FIREFOX = "firefox"
+_CHROMIUM_CHANNELS = {None: "chrome", "chrome": "chrome", "msedge": "edge"}
+
+
+def _driver(browser: Any, channel: Any) -> str:
+    """The Selenium driver for a Playwright browser and channel; only Chromium has channels."""
+    if browser == "chromium" and channel in _CHROMIUM_CHANNELS:
+        return _CHROMIUM_CHANNELS[channel]
+    if browser == _FIREFOX and channel is None:
+        return _FIREFOX
+    raise Untranslatable(f"Selenium has no driver for browser={browser!r}, channel={channel!r}")
+
+
+def _headless_flags(driver: str, headless: Any) -> list[str]:
+    if not isinstance(headless, bool):
+        raise Untranslatable(f"headless must be a literal true or false to be converted, got {headless!r}")
+    if not headless:
+        return []
+    return ["-headless" if driver == _FIREFOX else "--headless=new"]
 
 
 def _start(command: str) -> Builder:
     """The reverse of the ``WR_set_driver`` / ``WR_new_driver`` rows."""
     def build(args: dict[str, Any]) -> list[Action]:
         launch = {**(args.get("options") or {}), **(args.get("launch_kwargs") or {})}
-        channel, flags = launch.pop("channel", None), list(launch.pop("args", None) or [])
+        channel, given_flags = launch.pop("channel", None), launch.pop("args", None) or []
         if launch:
             raise Untranslatable(f"Playwright launch options {sorted(launch)} have no Selenium equivalent")
-        browser = args.get("browser", "chromium")
-        driver = _DRIVERS.get(browser) if isinstance(browser, str) else None
-        if driver == "chrome":
-            driver = _CHANNELS.get(channel)
-        elif channel is not None:
-            driver = None
-        if driver is None:
-            raise Untranslatable(f"Selenium has no driver for browser={browser!r}, channel={channel!r}")
-        headless = args.get("headless", True)
-        if not isinstance(headless, bool):
-            raise Untranslatable(f"headless must be a literal true or false to be converted, got {headless!r}")
-        if headless:
-            flags.insert(0, "-headless" if driver == "firefox" else "--headless=new")
+        driver = _driver(args.get("browser", "chromium"), channel)
+        flags = [*_headless_flags(driver, args.get("headless", True)), *given_flags]
         return [[command, {"webdriver_name": driver, **({"options": flags} if flags else {})}]]
     return build
 
@@ -109,7 +116,7 @@ def _wait_for_selector(args: dict[str, Any]) -> list[Action]:
         raise Untranslatable(f"Selenium has no wait for the state {state!r}; 'hidden' also accepts an absent element")
     by, selector = selenium_locator(args.get("selector"))
     arguments: dict[str, Any] = {"selector": selector, "timeout": _seconds(args), "state": _STATES[state]}
-    if by != "css selector":
+    if by != _CSS:
         arguments["by"] = by
     if state != "hidden" and not args.get("make_current", False):
         arguments["make_current"] = False
@@ -175,7 +182,7 @@ def _add_cookies(args: dict[str, Any]) -> list[Action]:
 def _switch_to_frame(args: dict[str, Any]) -> list[Action]:
     given = args.get("selectors")
     chain = [selenium_locator(selector) for selector in ([given] if isinstance(given, str) else given or [])]
-    if any(by != "css selector" for by, _selector in chain):
+    if any(by != _CSS for by, _selector in chain):
         raise Untranslatable("WR_iframe_switch_chain takes CSS selectors only")
     return [["WR_iframe_switch_chain", {"selectors": [selector for _by, selector in chain], "from_top": False}]]
 
@@ -238,13 +245,21 @@ def _chord(args: dict[str, Any]) -> tuple[list[str], str]:
     return [_character(modifier) for modifier in modifiers], last
 
 
+def _pressed(key: str) -> str:
+    """How ``WR_press_keys`` names one Playwright key."""
+    if len(key) == 1:
+        return key
+    if key == "Enter":
+        return _MAIN_ENTER
+    if key not in _KEY_NAMES:
+        raise Untranslatable(f"Selenium has no key for {key!r}")
+    return _KEY_NAMES[key]
+
+
 def _keyboard_press(args: dict[str, Any]) -> list[Action]:
     held, last = _chord(args)
     if not held:
-        name = last if len(last) == 1 else _MAIN_ENTER if last == "Enter" else _KEY_NAMES.get(last)
-        if name is None:
-            raise Untranslatable(f"Selenium has no key for {last!r}")
-        return [["WR_press_keys", {"keys": [name]}]]
+        return [["WR_press_keys", {"keys": [_pressed(last)]}]]
     return [
         *(["WR_press_key", {"keycode_on_key_class": character}] for character in held),
         ["WR_send_keys", {"keys_to_send": _character(last)}],

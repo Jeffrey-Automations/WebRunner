@@ -141,12 +141,11 @@ class TestOtherSeleniumOptions(unittest.TestCase):
         self.assertEqual(driver.execute_cdp_cmd.call_args.args[1], {"headers": {"X-B": "2"}})
 
     def test_a_wait_can_leave_the_current_element_alone(self):
-        self.addCleanup(setattr, web_element_wrapper, "current_web_element", web_element_wrapper.current_web_element)
-        web_element_wrapper.current_web_element = "before"
         wrapper, driver = _selenium()
         driver.find_element.return_value.is_displayed.return_value = True
-        wrapper.wait_for_element("#a", timeout=1, make_current=False)
-        self.assertEqual(web_element_wrapper.current_web_element, "before")
+        with patch.object(web_element_wrapper, "current_web_element", "before"):
+            wrapper.wait_for_element("#a", timeout=1, make_current=False)
+            self.assertEqual(web_element_wrapper.current_web_element, "before")
 
     def test_a_frame_chain_can_start_in_the_current_frame(self):
         with patch("je_web_runner.utils.dom_traversal.shadow_iframe.webdriver_wrapper_instance") as wrapper:

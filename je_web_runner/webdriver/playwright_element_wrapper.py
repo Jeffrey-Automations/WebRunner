@@ -175,7 +175,8 @@ class PlaywrightElementWrapper:  # pylint: disable=too-many-public-methods  # on
             by = {key: given for key, given in (("index", index), ("label", label)) if given is not None}
             kept = element.evaluate(_SELECTED_INDEXES_JS) if keep_selected else []
             if kept:
-                by["index"] = [*kept, *(index if isinstance(index, list) else [] if index is None else [index])]
+                chosen = index if isinstance(index, list) else [index]
+                by["index"] = kept if index is None else [*kept, *chosen]
             result = element.select_option(value, **by)
             _record("select_option", params, None)
             return result
