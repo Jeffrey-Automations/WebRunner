@@ -31,7 +31,8 @@ class PullToRefreshError(WebRunnerException):
 # returns the value. It is stored on ``arguments`` first, and the text starts with that statement, so the
 # script gives the same value when a caller writes ``"return "`` in front of it.
 HARVEST_SCRIPT = r"""arguments.harvested = (function (scrollerSelector) {
-  const el = document.querySelector(scrollerSelector) || document.scrollingElement;
+  // An empty selector is a syntax error for querySelector; it means the page itself, like a missing one.
+  const el = (scrollerSelector && document.querySelector(scrollerSelector)) || document.scrollingElement;
   const cs = getComputedStyle(el);
   return {
     overscroll_y: cs.overscrollBehaviorY || cs.overscrollBehavior,

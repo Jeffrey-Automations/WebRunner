@@ -6,8 +6,8 @@ Confirms the starter template is good enough that a new user can run
 ``init_workspace`` and immediately get a clean lint pass on the seeded
 ``actions/sample.json``.
 """
+import contextlib
 import json
-import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -18,14 +18,11 @@ from je_web_runner.utils.linter.action_linter import lint_action_file
 
 
 class TestBootstrapPipeline(unittest.TestCase):
-
-    def setUp(self):
-        # init_workspace only writes inside the working directory.
-        self.addCleanup(os.chdir, os.getcwd())
+    """init_workspace only writes inside the working directory, so each test works in its temp directory
+    and leaves it before it is deleted (Windows does not delete the working directory of a process)."""
 
     def test_starter_actions_lint_clean(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            os.chdir(tmpdir)
+        with tempfile.TemporaryDirectory() as tmpdir, contextlib.chdir(tmpdir):
             init_workspace(tmpdir)
             sample = Path(tmpdir) / "actions" / "sample.json"
             self.assertTrue(sample.is_file(),
@@ -36,8 +33,7 @@ class TestBootstrapPipeline(unittest.TestCase):
                              msg=f"starter actions had lint errors: {errors}")
 
     def test_format_idempotent_after_bootstrap(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            os.chdir(tmpdir)
+        with tempfile.TemporaryDirectory() as tmpdir, contextlib.chdir(tmpdir):
             init_workspace(tmpdir)
             sample = Path(tmpdir) / "actions" / "sample.json"
             text_a, _ = format_file(sample)
@@ -46,16 +42,14 @@ class TestBootstrapPipeline(unittest.TestCase):
             self.assertFalse(changed_b)
 
     def test_workflow_yaml_present_and_references_module(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            os.chdir(tmpdir)
+        with tempfile.TemporaryDirectory() as tmpdir, contextlib.chdir(tmpdir):
             init_workspace(tmpdir)
             workflow = Path(tmpdir) / ".github" / "workflows" / "webrunner.yml"
             content = workflow.read_text(encoding="utf-8")
             self.assertIn("python -m je_web_runner", content)
 
     def test_schema_file_is_valid_json(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            os.chdir(tmpdir)
+        with tempfile.TemporaryDirectory() as tmpdir, contextlib.chdir(tmpdir):
             init_workspace(tmpdir)
             schema = Path(tmpdir) / ".webrunner" / "action-schema.json"
             data = json.loads(schema.read_text(encoding="utf-8"))

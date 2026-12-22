@@ -9,7 +9,7 @@ Catches the two big bugs offline-first apps hit:
   queued action.
 
 The page shim (``INSTALL_SCRIPT``) records each
-``registration.sync.register(tag)`` and each ``sync`` event the service
+``registration.sync.register(tag)`` the browser accepted and each ``sync`` event the service
 worker reports. A ``sync`` event exists only inside the service worker,
 so the worker must include ``SERVICE_WORKER_RELAY_SCRIPT``, which posts
 each event to the page; without it the fired list stays empty. Python
@@ -39,8 +39,8 @@ INSTALL_SCRIPT = r"""
       if (reg.sync) {
         const origReg = reg.sync.register.bind(reg.sync);
         reg.sync.register = function (tag) {
-          registered.push(tag);
-          return origReg(tag);
+          // The browser can refuse (no permission, sync disabled); only an accepted tag is registered.
+          return origReg(tag).then((result) => { registered.push(tag); return result; });
         };
       }
     });

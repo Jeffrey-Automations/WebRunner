@@ -223,7 +223,7 @@ process share one driver (`--parallel-mode process` exists for isolation).
   `_document_run` (`utils/flow/document.py`). A document without those keys runs as before. Fail-fast
   (`utils/flow/failfast.py`, off by default) skips the actions of a list after a failed one, never `teardown`.
 - Tools that read an action file without running it (linter, validator) find the actions inside blocks through
-  `utils/flow/structure.py`. A new block command must be added there as well as to `DEFERRED_EXPANSION`.
+  `utils/flow/structure.py`, whose `action_list` also reads both forms of an action file. A new block command must be added there as well as to `DEFERRED_EXPANSION`.
 - State of one run is per context (`contextvars`), not per process: `Executor.isolated_variables`, `executor.files`,
   the fail-fast run, a file's `meta.retries` (`Executor.document_run`) and the record tracking of
   `test_record_class`. A thread of `--parallel`, a list of the async executor and the worker thread it starts for a
