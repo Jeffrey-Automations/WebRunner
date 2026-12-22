@@ -75,6 +75,10 @@ REFUSED = [
     ["WR_pw_keyboard_press", ["KeyA"]],
     ["WR_pw_keyboard_press", ["ControlOrMeta+a"]],
     ["WR_pw_keyboard_type", ["slow", 50]],
+    ["WR_pw_keyboard_type", ["${name}"]],  # the keys of the placeholder, not of its value
+    ["WR_pw_connect_over_cdp", ["http://user@127.0.0.1:9222"]],
+    ["WR_pw_connect_over_cdp", ["http://127.0.0.1"]],
+    ["WR_pw_launch", {"args": "--lang=en"}],
     ["WR_pw_find_elements_with_test_object_record", ["rows"]],  # makes the first one current
     ["WR_pw_click", ["#go"]],
 ]

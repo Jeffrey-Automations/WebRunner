@@ -67,7 +67,10 @@ WebRunner 以 Selenium（預設）或 Playwright 操作瀏覽器。使用哪一�
 ``--backend`` 會在執行前翻譯每個動作。指令沒有忠實的對應時，WebRunner 會拒絕整個檔案，並在訊息中列出所有這種指令。``--backend selenium`` 則反向翻譯 ``WR_pw_*`` 指令。
 不使用瀏覽器的指令維持原樣。由其他指令執行的清單或檔案，會在那個指令執行時才翻譯，所以其中若有無法翻譯的指令，也是到那時才會拒絕。
 
-兩個後端的預設值不同時，翻譯會設定選項以保持檔案原本的意思，例如 cookie 的 ``current_page_only`` 或 ``all_sites``。還有三個差異：
+兩個後端的預設值不同時，翻譯會設定選項以保持檔案原本的意思，例如 cookie 的 ``current_page_only`` 或 ``all_sites``。翻譯需要知道的值必須直接寫出：等待時間、``from_top`` 之類的開關，以及逐鍵輸入的文字（``WR_send_keys``、``WR_pw_keyboard_type``）。
+這些地方使用 ``${variable}`` 的檔案會被拒絕；要輸入變數，請用 ``WR_element_input`` 或 ``WR_pw_element_type_text``。
+
+還有三個差異：
 
 * 視窗：headless 的 Selenium 瀏覽器與 Playwright 頁面，一開始的大小不同。版面會影響結果時，請在檔案中設定大小。
 * 新分頁：在 Selenium 上，額外 header 與其他 DevTools 設定只屬於設定時所在的分頁；在 Playwright 上則套用到 context 的每個頁面。

@@ -40,6 +40,8 @@ from je_web_runner.utils.sel_to_pw.backend_types import (
     Conversion,
     Rule,
     Untranslatable,
+    flag,
+    items,
 )
 from je_web_runner.utils.sel_to_pw.backend_types import text as _text
 from je_web_runner.utils.test_object.locator_file import LocatorFileError, strategy_name
@@ -159,7 +161,7 @@ def _start(command: str) -> Builder:
         if launch is None:
             raise Untranslatable(
                 f"Playwright runs {', '.join(sorted(_BROWSERS))}, not {name!r} (its WebKit is not Safari)")
-        options = list(given.get("options") or [])
+        options = items(given.get("options"), "options")
         flags = [option for option in options if not str(option).startswith(_HEADLESS_OPTIONS)]
         # Selenium opens a window unless told otherwise; Playwright is headless unless told otherwise.
         arguments = {**launch, "headless": len(flags) != len(options)}
@@ -195,14 +197,14 @@ def _wait_for_element(args: dict[str, Any]) -> list[Action]:
         raise Untranslatable(
             "Playwright's wait has no 'clickable' state (visible and enabled); wait for 'visible': "
             "Playwright waits for an enabled element before it clicks")
-    if state not in _WAIT_STATES:
+    if not isinstance(state, str) or state not in _WAIT_STATES:
         raise Untranslatable(f"unknown wait state {state!r}")
     arguments = {
         "selector": playwright_selector(args.get("selector"), args.get("by", _CSS_SELECTOR)),
         "timeout": TIMEOUT.forward(args.get("timeout", 10.0)),
         "state": _WAIT_STATES[state],
     }
-    if state != "hidden" and args.get("make_current", True):
+    if flag(args, "make_current", True) and state != "hidden":
         arguments["make_current"] = True
     return [["WR_pw_wait_for_selector", arguments]]
 
@@ -214,7 +216,7 @@ def _assert_title(args: dict[str, Any]) -> list[Action]:
 
 def _reload(args: dict[str, Any]) -> list[Action]:
     """``WR_reload``: a refresh, or the DevTools reload Selenium's wrapper sends to skip the cache."""
-    if args.get("ignore_cache"):
+    if flag(args, "ignore_cache", False):
         return [["WR_pw_cdp", {"method": "Page.reload", "params": {"ignoreCache": True}}]]
     return [["WR_pw_refresh"]]
 
@@ -250,7 +252,7 @@ def _add_cookie(args: dict[str, Any]) -> list[Action]:
     if not isinstance(cookie, dict):
         raise Untranslatable(f"cookie_dict must be an object, got {cookie!r}")
     # Only a cookie for any site may say where it belongs with ``url`` instead of ``domain``.
-    by_url = bool(args.get("all_sites") and cookie.get("url"))
+    by_url = flag(args, "all_sites", False) and bool(cookie.get("url"))
     unknown = sorted(key for key in cookie if key not in _COOKIE_FIELDS and not (key == "url" and by_url))
     if unknown:
         raise Untranslatable(f"cookie field(s) {', '.join(unknown)} have no Playwright equivalent")
@@ -284,11 +286,8 @@ def _switch(args: dict[str, Any]) -> list[Action]:
 
 def _iframe_chain(args: dict[str, Any]) -> list[Action]:
     """Selenium's chain starts at the top document unless told otherwise; Playwright's in the current frame."""
-    selectors = args.get("selectors")
-    if not isinstance(selectors, (list, tuple)):
-        raise Untranslatable(f"selectors must be a list, got {selectors!r}")
-    into: Action = ["WR_pw_switch_to_frame", {"selectors": list(selectors)}]
-    return [["WR_pw_switch_to_main_frame"], into] if args.get("from_top", True) else [into]
+    into: Action = ["WR_pw_switch_to_frame", {"selectors": items(args.get("selectors"), "selectors")}]
+    return [["WR_pw_switch_to_main_frame"], into] if flag(args, "from_top", True) else [into]
 
 
 def _emulate_device(args: dict[str, Any]) -> list[Action]:

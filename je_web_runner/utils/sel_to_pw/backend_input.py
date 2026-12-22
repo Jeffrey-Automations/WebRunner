@@ -21,7 +21,7 @@ from typing import Any
 from selenium.webdriver.common.keys import Keys
 
 from je_web_runner.utils.sel_to_pw.backend_refusals import RECORDED_NAME
-from je_web_runner.utils.sel_to_pw.backend_types import SECONDS, Action, Builder, Rule, Untranslatable
+from je_web_runner.utils.sel_to_pw.backend_types import SECONDS, Action, Builder, Rule, Untranslatable, known_text
 
 # Selenium ``Keys`` constant -> Playwright key. ``Keys.ENTER`` is the numeric keypad's Enter.
 KEYS = {
@@ -93,7 +93,8 @@ def _strings(value: Any, what: str) -> list[str]:
 
 def _send_keys(args: dict[str, Any]) -> list[Action]:
     """``WR_send_keys`` types into the element that has the focus, like Playwright's keyboard."""
-    return _typed("".join(_strings(args.get("keys_to_send"), "keys_to_send")))
+    return _typed(known_text("".join(_strings(args.get("keys_to_send"), "keys_to_send")), "keys_to_send",
+                             "WR_element_input"))
 
 
 def _named_key(name: str) -> str:

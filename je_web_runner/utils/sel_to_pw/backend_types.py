@@ -8,11 +8,13 @@ the action's arguments by the Selenium parameter names and returns the Playwrigh
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping
 
 Action = list[Any]
 Builder = Callable[[dict[str, Any]], list[Action]]
+_PLACEHOLDER = re.compile(r"\$\{[A-Za-z_]")
 
 
 class Untranslatable(Exception):
@@ -55,6 +57,31 @@ def text(value: Any, what: str) -> str:
     if not isinstance(value, str):
         raise Untranslatable(f"{what} must be text, got {value!r}")
     return value
+
+
+def known_text(value: Any, what: str, instead: str) -> str:
+    """Text that is sent key by key, so it cannot hold a ``${placeholder}``; ``instead`` is a command that can."""
+    if _PLACEHOLDER.search(text(value, what)):
+        raise Untranslatable(f"{what} is sent key by key, so it must be known, got {value!r}; {instead} translates "
+                             "with a ${placeholder}")
+    return value
+
+
+def flag(args: Mapping[str, Any], name: str, default: bool) -> bool:
+    """The switch ``name``; what it does decides the translation, so a ``${placeholder}`` is refused."""
+    value = args.get(name, default)
+    if not isinstance(value, bool):
+        raise Untranslatable(f"{name} must be a literal true or false to be converted, got {value!r}")
+    return value
+
+
+def items(value: Any, what: str) -> list[Any]:
+    """``value`` when it is a list; None is an empty one."""
+    if value is None:
+        return []
+    if not isinstance(value, (list, tuple)):
+        raise Untranslatable(f"{what} must be a literal list to be converted, got {value!r}")
+    return list(value)
 
 
 def _tidy(value: float) -> float:

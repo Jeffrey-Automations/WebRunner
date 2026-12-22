@@ -15,7 +15,6 @@ from __future__ import annotations
 import re
 from datetime import datetime, timezone
 from typing import Any
-from urllib.parse import urlsplit
 
 from selenium.webdriver.common.keys import Keys
 
@@ -26,6 +25,9 @@ from je_web_runner.utils.sel_to_pw.backend_types import (
     Action,
     Builder,
     Untranslatable,
+    flag,
+    items,
+    known_text,
     number,
     text,
 )
@@ -63,40 +65,36 @@ _CHROMIUM_CHANNELS = {None: "chrome", "chrome": "chrome", "msedge": "edge"}
 
 def _driver(browser: Any, channel: Any) -> str:
     """The Selenium driver for a Playwright browser and channel; only Chromium has channels."""
-    if browser == "chromium" and channel in _CHROMIUM_CHANNELS:
+    if browser == "chromium" and (channel is None or isinstance(channel, str)) and channel in _CHROMIUM_CHANNELS:
         return _CHROMIUM_CHANNELS[channel]
     if browser == _FIREFOX and channel is None:
         return _FIREFOX
     raise Untranslatable(f"Selenium has no driver for browser={browser!r}, channel={channel!r}")
 
 
-def _headless_flags(driver: str, headless: Any) -> list[str]:
-    if not isinstance(headless, bool):
-        raise Untranslatable(f"headless must be a literal true or false to be converted, got {headless!r}")
-    if not headless:
-        return []
-    return ["-headless" if driver == _FIREFOX else "--headless=new"]
-
-
 def _start(command: str) -> Builder:
     """The reverse of the ``WR_set_driver`` / ``WR_new_driver`` rows."""
     def build(args: dict[str, Any]) -> list[Action]:
         launch = {**(args.get("options") or {}), **(args.get("launch_kwargs") or {})}
-        channel, given_flags = launch.pop("channel", None), launch.pop("args", None) or []
+        channel, flags = launch.pop("channel", None), items(launch.pop("args", None), "args")
         if launch:
             raise Untranslatable(f"Playwright launch options {sorted(launch)} have no Selenium equivalent")
         driver = _driver(args.get("browser", "chromium"), channel)
-        flags = [*_headless_flags(driver, args.get("headless", True)), *given_flags]
+        if flag(args, "headless", True):
+            flags.insert(0, "-headless" if driver == _FIREFOX else "--headless=new")
         return [[command, {"webdriver_name": driver, **({"options": flags} if flags else {})}]]
     return build
 
 
+_DEVTOOLS_ADDRESS = re.compile(r"http://((?:[^\s/@:?#\[\]]+|\[[0-9A-Fa-f:.]+\]):\d{1,5})/?")
+
+
 def _attach(args: dict[str, Any]) -> list[Action]:
     """The reverse of ``WR_attach_to_existing_browser``, which takes ``host:port``."""
-    endpoint = urlsplit(text(args.get("endpoint_url"), "endpoint_url"))
-    if endpoint.scheme != "http" or not endpoint.port or endpoint.path.strip("/") or endpoint.username:
+    address = _DEVTOOLS_ADDRESS.fullmatch(text(args.get("endpoint_url"), "endpoint_url"))
+    if address is None:
         raise Untranslatable("Selenium attaches to a DevTools address of the form http://host:port only")
-    return [["WR_attach_to_existing_browser", {"debugger_address": endpoint.netloc}]]
+    return [["WR_attach_to_existing_browser", {"debugger_address": address[1]}]]
 
 
 # ----- waits -------------------------------------------------------------------------------------
@@ -112,13 +110,13 @@ def _seconds(args: dict[str, Any]) -> float:
 
 def _wait_for_selector(args: dict[str, Any]) -> list[Action]:
     state = args.get("state", "visible")
-    if state not in _STATES:
+    if not isinstance(state, str) or state not in _STATES:
         raise Untranslatable(f"Selenium has no wait for the state {state!r}; 'hidden' also accepts an absent element")
     by, selector = selenium_locator(args.get("selector"))
     arguments: dict[str, Any] = {"selector": selector, "timeout": _seconds(args), "state": _STATES[state]}
     if by != _CSS:
         arguments["by"] = by
-    if state != "hidden" and not args.get("make_current", False):
+    if not flag(args, "make_current", False) and state != "hidden":
         arguments["make_current"] = False
     return [["WR_wait_for_element", arguments]]
 
@@ -181,7 +179,8 @@ def _add_cookies(args: dict[str, Any]) -> list[Action]:
 
 def _switch_to_frame(args: dict[str, Any]) -> list[Action]:
     given = args.get("selectors")
-    chain = [selenium_locator(selector) for selector in ([given] if isinstance(given, str) else given or [])]
+    selectors = [given] if isinstance(given, str) else items(given, "selectors")
+    chain = [selenium_locator(selector) for selector in selectors]
     if any(by != _CSS for by, _selector in chain):
         raise Untranslatable("WR_iframe_switch_chain takes CSS selectors only")
     return [["WR_iframe_switch_chain", {"selectors": [selector for _by, selector in chain], "from_top": False}]]
@@ -193,7 +192,7 @@ def _switch_to_parent_frame(_args: dict[str, Any]) -> list[Action]:
 
 def _select_option(args: dict[str, Any]) -> list[Action]:
     """An option by its place or its text. A value matches a label as well on Playwright, so it does not go."""
-    if not args.get("keep_selected", False):
+    if not flag(args, "keep_selected", False):
         raise Untranslatable("Playwright drops what a <select multiple> has selected and Selenium adds to it; "
                              "it translates with keep_selected=true")
     given = {key: args[key] for key in ("value", "index", "label") if args.get(key) is not None}
@@ -282,8 +281,8 @@ _TYPED_KEYS = {"\n": _MAIN_ENTER, "\t": Keys.TAB}
 def _keyboard_type(args: dict[str, Any]) -> list[Action]:
     if args.get("delay"):
         raise Untranslatable("Selenium types without a delay between the keys")
-    return [["WR_press_keys", {"keys": [_TYPED_KEYS.get(character, character)
-                                        for character in text(args.get("text"), "text")]}]]
+    typed = known_text(args.get("text"), "text", "WR_pw_element_type_text")
+    return [["WR_press_keys", {"keys": [_TYPED_KEYS.get(character, character) for character in typed]}]]
 
 
 PLAYWRIGHT_TO_SELENIUM: dict[str, Builder] = {

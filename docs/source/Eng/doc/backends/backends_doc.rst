@@ -71,7 +71,11 @@ Commands that use no browser stay as they are. A list or file that another comma
 so a refusal in it comes at that point.
 
 Where the two backends have different defaults, the translation sets the option that keeps the meaning of the file, such as
-``current_page_only`` or ``all_sites`` for cookies. Three differences remain:
+``current_page_only`` or ``all_sites`` for cookies. A value the translation depends on has to be written out: a time to wait, a
+switch such as ``from_top``, or text that is typed key by key (``WR_send_keys``, ``WR_pw_keyboard_type``). A file with a
+``${variable}`` in such a place is refused; to type a variable, use ``WR_element_input`` or ``WR_pw_element_type_text``.
+
+Three differences remain:
 
 * The window. A headless Selenium browser and a Playwright page start with different sizes. Set the size in the file when the
   layout matters.
