@@ -3,7 +3,8 @@ Synthetic monitoring：固定 subset 對 prod 持續輪播，狀態變化時呼�
 Synthetic monitoring loop. Repeatedly executes the supplied check
 callable; tracks per-check pass/fail state and only fires the alert sink
 on edge transitions (``green→red`` and ``red→green``) so a continuously
-red probe doesn't spam the channel.
+red probe doesn't spam the channel. A check that is red from the start
+counts as such a transition, with ``None`` as its ``previous`` status.
 
 The runner is dependency-light — pass any callable as the check and any
 callable as the alert sink, so callers can wire to the existing
@@ -182,7 +183,8 @@ class SyntheticMonitor:
         else:
             # under threshold: keep prior status, default to green on cold start
             current = previous or "green"
-        transitioned = previous is not None and previous != current
+        # Before its first result a check counts as green, so one that starts red alerts as well.
+        transitioned = (previous or "green") != current
         return current, transitioned
 
 
