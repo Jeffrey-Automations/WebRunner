@@ -124,6 +124,14 @@ def test_every_job_has_a_timeout(workflow):
     assert bad == []  # nosec B101 — assert is the test assertion
 
 
+@pytest.mark.parametrize("workflow", _WORKFLOWS, ids=lambda p: p.name)
+def test_no_workflow_gives_every_job_a_write_permission(workflow):
+    # A job added later would get it too, so the job that writes asks for it itself.
+    head = workflow.read_text(encoding="utf-8").split("\njobs:", 1)[0]
+    assert re.search(r"^permissions:", head, re.MULTILINE)  # nosec B101 — assert is the test assertion
+    assert re.findall(r"^(?:permissions|  [\w-]+): *write(?:-all)?\b.*$", head, re.MULTILINE) == []  # nosec B101
+
+
 _PIP_INSTALL = re.compile(r"\bpip3?\s+install\b[^\n]*")
 _LOCKED_INSTALL = re.compile(
     r"^pip3? install --require-hashes --only-binary :all: -r \.github/requirements/[\w.-]+\.txt$")
