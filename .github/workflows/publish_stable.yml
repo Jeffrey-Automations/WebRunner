@@ -5,7 +5,7 @@ on:
     branches: [ "main" ]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: publish-stable
@@ -16,6 +16,8 @@ jobs:
     name: Bump version and publish je_web_runner to PyPI
     runs-on: ubuntu-latest
     timeout-minutes: 15  # about 3x the slowest recent run, at least 15
+    permissions:
+      contents: write  # pushes the version bump and its tag, creates the release
     if: "!contains(github.event.head_commit.message, '[skip-publish]')"
     outputs:
       version: ${{ steps.bump.outputs.new_version }}
