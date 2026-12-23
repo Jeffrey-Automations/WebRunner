@@ -168,7 +168,7 @@ class TestStdioLoop(unittest.TestCase):
 class TestPackageExports(unittest.TestCase):
 
     def test_package_exports_what_the_readme_imports(self):
-        # README › MCP Server: from je_web_runner.mcp_server import McpServer, Tool, ...
+        # Manual › MCP server › Your own tools: from je_web_runner.mcp_server import McpServer, Tool, ...
         import je_web_runner.mcp_server as package
         for name in ("McpServer", "Tool", "ToolResult", "build_default_tools", "serve_stdio"):
             self.assertIn(name, package.__all__)

@@ -34,8 +34,9 @@ def test_hostile_names_are_refused_by_every_method_that_takes_a_name(name, tmp_p
 def test_the_manifest_cannot_be_replaced(tmp_path):
     source = tmp_path / "source.txt"
     source.write_text("x", encoding="utf-8")
+    bundle = _bundle()
     with pytest.raises(FailureBundleError, match="entry name"):
-        _bundle().add_file(source, "manifest.json")
+        bundle.add_file(source, "manifest.json")
 
 
 def test_no_written_entry_leaves_the_bundle(tmp_path):

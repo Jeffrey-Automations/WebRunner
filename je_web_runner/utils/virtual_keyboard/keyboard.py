@@ -18,6 +18,7 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import float_field
 
 
 class VirtualKeyboardError(WebRunnerException):
@@ -63,10 +64,10 @@ def parse_snapshot(payload: Any) -> ViewportSnapshot:
     if not isinstance(payload, dict):
         raise VirtualKeyboardError("payload must be a dict")
     return ViewportSnapshot(
-        viewport_width=float(payload.get("viewport_width") or 0),
-        viewport_height=float(payload.get("viewport_height") or 0),
-        scale=float(payload.get("scale") or 1),
-        offset_top=float(payload.get("offset_top") or 0),
+        viewport_width=float_field(payload, "viewport_width", VirtualKeyboardError),
+        viewport_height=float_field(payload, "viewport_height", VirtualKeyboardError),
+        scale=float_field(payload, "scale", VirtualKeyboardError, default=1),
+        offset_top=float_field(payload, "offset_top", VirtualKeyboardError),
         keyboard_inset=str(payload.get("keyboard_inset") or ""),
     )
 

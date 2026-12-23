@@ -10,6 +10,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Callable
 
 if TYPE_CHECKING:
+    from weakref import WeakKeyDictionary
+
     from selenium.webdriver import ActionChains
     from selenium.webdriver.remote.webdriver import WebDriver
 
@@ -47,3 +49,6 @@ class _WrapperBase:
         # mixins call it. Declared as an attribute, not a stub method, so no linter reads a
         # body-less method as "returns None" or "abstract".
         execute_cdp_cmd: Callable[..., Any]
+
+        # Set by ``WebDriverWrapper.__init__``: driver -> window handle -> extra HTTP headers.
+        _extra_headers: WeakKeyDictionary[WebDriver, dict[str, dict[str, str]]]

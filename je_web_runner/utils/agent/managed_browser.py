@@ -297,10 +297,9 @@ class ManagedBrowserSession:
             return upload_bytes(session, selector, contents, name, frame)
 
     def _read(self, selector: str, frame: str, script: str, reason: str) -> str:
-        with self._operation() as session:
-            with session.scope(frame) as scope:
-                element = session._find(scope, selector, enabled=False)  # pylint: disable=protected-access
-                return _readback(element.evaluate(script), reason)
+        with self._operation() as session, session.scope(frame) as scope:
+            element = session._find(scope, selector, enabled=False)  # pylint: disable=protected-access
+            return _readback(element.evaluate(script), reason)
 
     def close(self) -> None:
         """Retire network first, then only this browser; a failed cleanup stays unconfirmed."""

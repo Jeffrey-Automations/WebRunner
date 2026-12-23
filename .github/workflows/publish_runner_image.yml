@@ -1,0 +1,98 @@
+name: Publish Runner Image
+
+# Builds docker/Runner.Containerfile with one released je_web_runner, checks the result and pushes it
+# to ghcr.io as the image k8s_runner.RUNNER_IMAGE names. Called after a stable release
+# (publish_stable.yml), and by hand through runner_distribution.yml to rebuild a version, for example
+# when Debian ships a newer Chromium.
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The je_web_runner release to install, such as 0.0.99.
+        required: true
+        type: string
+      latest:
+        description: Whether the image also becomes "latest".
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-runner-image
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/jeffrey-automations/webrunner-runner
+
+jobs:
+  publish:
+    name: Build, check and push the runner image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ inputs.version }}
+
+    steps:
+    - name: Check the version
+      run: |
+        [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::not a release version: $VERSION"; exit 1; }
+
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
+
+    # The index pip reads can be a few minutes behind the upload.
+    - name: Wait until PyPI offers the version
+      run: |
+        for _ in $(seq 1 40); do
+          if curl -fsS https://pypi.org/simple/je-web-runner/ | grep -q "je_web_runner-${VERSION}-py3-none-any.whl"; then exit 0; fi
+          sleep 15
+        done
+        echo "::error::PyPI does not offer je_web_runner $VERSION"; exit 1
+
+    - name: Build the image
+      run: |
+        docker build -f docker/Runner.Containerfile \
+          --build-arg "WEBRUNNER_PACKAGE=je_web_runner==$VERSION" \
+          --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+          --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+          --label "org.opencontainers.image.version=$VERSION" \
+          --label "org.opencontainers.image.title=WebRunner runner" \
+          --label "org.opencontainers.image.description=WebRunner with Chromium and its driver, to run action files in CI or Kubernetes" \
+          --label "org.opencontainers.image.licenses=MIT" \
+          -t "$IMAGE:$VERSION" docker
+
+    - name: Check the image
+      run: bash docker/check_runner_image.sh "$IMAGE:$VERSION"
+
+    - name: The image holds the version it is named after
+      run: |
+        installed="$(docker run --rm --entrypoint python "$IMAGE:$VERSION" -c \
+          "from importlib.metadata import version; print(version('je_web_runner'))")"
+        test "$installed" = "$VERSION"
+
+    - name: Push
+      env:
+        REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        LATEST: ${{ inputs.latest }}
+      run: |
+        printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        docker push "$IMAGE:$VERSION"
+        if [ "$LATEST" = "true" ]; then
+          docker tag "$IMAGE:$VERSION" "$IMAGE:latest"
+          docker push "$IMAGE:latest"
+        fi
+        docker logout ghcr.io
+
+    # A cluster pulls without a login. A new package can start private, and only an owner can change that.
+    - name: Anybody can pull it
+      run: |
+        docker image rm -f "$IMAGE:$VERSION"
+        docker pull "$IMAGE:$VERSION" || {
+          echo "::error::pushed, but not public: set the visibility of the package webrunner-runner to public"; exit 1; }

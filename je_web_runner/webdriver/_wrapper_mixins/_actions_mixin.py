@@ -52,7 +52,7 @@ class _ActionsMixin(_WrapperBase):  # pylint: disable=too-many-public-methods  #
             record = test_object_record.test_object_record_dict.get(element_name)
             if record is None:
                 raise WebRunnerException(f"TestObject '{element_name}' not found")
-            element = self.current_webdriver.find_element(record.test_object_type, record.test_object_name)
+            element = self.current_webdriver.find_element(record.by, record.test_object_name)
             self._action_chain.move_to_element(element)
             record_action_to_list("webdriver wrapper move_to_element_with_test_object", param, None)
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
@@ -104,7 +104,7 @@ class _ActionsMixin(_WrapperBase):  # pylint: disable=too-many-public-methods  #
             record = test_object_record.test_object_record_dict.get(element_name)
             if record is None:
                 raise WebRunnerException(f"TestObject '{element_name}' not found")
-            element = self.current_webdriver.find_element(record.test_object_type, record.test_object_name)
+            element = self.current_webdriver.find_element(record.by, record.test_object_name)
             self._action_chain.move_to_element_with_offset(element, offset_x, offset_y)
             record_action_to_list("webdriver wrapper move_to_element_with_offset_and_test_object", param, None)
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
@@ -155,9 +155,9 @@ class _ActionsMixin(_WrapperBase):  # pylint: disable=too-many-public-methods  #
             if element_record is None or target_record is None:
                 raise WebRunnerException(f"TestObject not found: {element_name} or {target_element_name}")
 
-            element = self.current_webdriver.find_element(element_record.test_object_type,
+            element = self.current_webdriver.find_element(element_record.by,
                                                           element_record.test_object_name)
-            another_element = self.current_webdriver.find_element(target_record.test_object_type,
+            another_element = self.current_webdriver.find_element(target_record.by,
                                                                   target_record.test_object_name)
 
             self._action_chain.drag_and_drop(element, another_element)
@@ -212,7 +212,7 @@ class _ActionsMixin(_WrapperBase):  # pylint: disable=too-many-public-methods  #
             if record is None:
                 raise WebRunnerException(f"TestObject not found: {element_name}")
 
-            element = self.current_webdriver.find_element(record.test_object_type, record.test_object_name)
+            element = self.current_webdriver.find_element(record.by, record.test_object_name)
             self._action_chain.drag_and_drop_by_offset(element, offset_x, offset_y)
             record_action_to_list("webdriver wrapper drag_and_drop_offset_with_test_object", param, None)
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
@@ -303,7 +303,7 @@ class _ActionsMixin(_WrapperBase):  # pylint: disable=too-many-public-methods  #
                 record = test_object_record.test_object_record_dict.get(element_name)
                 if record is None:
                     raise WebRunnerException(f"TestObject '{element_name}' not found")
-                element = self.current_webdriver.find_element(record.test_object_type, record.test_object_name)
+                element = self.current_webdriver.find_element(record.by, record.test_object_name)
                 self._action_chain.click(element)
             record_action_to_list("webdriver wrapper left_click_with_test_object", param, None)
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
@@ -340,7 +340,7 @@ class _ActionsMixin(_WrapperBase):  # pylint: disable=too-many-public-methods  #
                 record = test_object_record.test_object_record_dict.get(element_name)
                 if record is None:
                     raise WebRunnerException(f"TestObject '{element_name}' not found")
-                element = self.current_webdriver.find_element(record.test_object_type, record.test_object_name)
+                element = self.current_webdriver.find_element(record.by, record.test_object_name)
                 self._action_chain.click_and_hold(element)
             record_action_to_list("webdriver wrapper left_click_and_hold_with_test_object", param, None)
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
@@ -377,7 +377,7 @@ class _ActionsMixin(_WrapperBase):  # pylint: disable=too-many-public-methods  #
                 record = test_object_record.test_object_record_dict.get(element_name)
                 if record is None:
                     raise WebRunnerException(f"TestObject '{element_name}' not found")
-                element = self.current_webdriver.find_element(record.test_object_type, record.test_object_name)
+                element = self.current_webdriver.find_element(record.by, record.test_object_name)
                 self._action_chain.context_click(element)
             record_action_to_list("webdriver wrapper right_click_with_test_object", param, None)
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
@@ -419,7 +419,7 @@ class _ActionsMixin(_WrapperBase):  # pylint: disable=too-many-public-methods  #
                 if record is None:
                     raise WebRunnerException(f"TestObject '{element_name}' not found")
                 web_element_wrapper.current_web_element = self.current_webdriver.find_element(
-                    record.test_object_type, record.test_object_name
+                    record.by, record.test_object_name
                 )
                 self._action_chain.double_click(web_element_wrapper.current_web_element)
             record_action_to_list("webdriver wrapper left_double_click_with_test_object", param, None)
@@ -458,7 +458,7 @@ class _ActionsMixin(_WrapperBase):  # pylint: disable=too-many-public-methods  #
                 if record is None:
                     raise WebRunnerException(f"TestObject '{element_name}' not found")
                 web_element_wrapper.current_web_element = self.current_webdriver.find_element(
-                    record.test_object_type, record.test_object_name
+                    record.by, record.test_object_name
                 )
                 self._action_chain.release(web_element_wrapper.current_web_element)
             record_action_to_list("webdriver wrapper release_with_test_object", param, None)
@@ -509,7 +509,7 @@ class _ActionsMixin(_WrapperBase):  # pylint: disable=too-many-public-methods  #
                 if record is None:
                     raise WebRunnerException(f"TestObject '{element_name}' not found")
                 web_element_wrapper.current_web_element = self.current_webdriver.find_element(
-                    record.test_object_type, record.test_object_name
+                    record.by, record.test_object_name
                 )
                 self._action_chain.key_down(keycode_on_key_class, web_element_wrapper.current_web_element)
             record_action_to_list("webdriver wrapper press_key_with_test_object", param, None)
@@ -559,7 +559,7 @@ class _ActionsMixin(_WrapperBase):  # pylint: disable=too-many-public-methods  #
                 if record is None:
                     raise WebRunnerException(f"TestObject '{element_name}' not found")
                 web_element_wrapper.current_web_element = self.current_webdriver.find_element(
-                    record.test_object_type, record.test_object_name
+                    record.by, record.test_object_name
                 )
                 self._action_chain.key_up(keycode_on_key_class, web_element_wrapper.current_web_element)
             record_action_to_list("webdriver wrapper release_key_with_test_object", param, None)
@@ -657,7 +657,7 @@ class _ActionsMixin(_WrapperBase):  # pylint: disable=too-many-public-methods  #
             if record is None:
                 raise WebRunnerException(f"TestObject '{element_name}' not found")
             web_element_wrapper.current_web_element = self.current_webdriver.find_element(
-                record.test_object_type, record.test_object_name
+                record.by, record.test_object_name
             )
             self._action_chain.send_keys_to_element(web_element_wrapper.current_web_element, *keys_to_send)
             record_action_to_list("webdriver wrapper send_keys_to_element_with_test_object", param, None)

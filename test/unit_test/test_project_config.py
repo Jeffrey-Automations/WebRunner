@@ -106,8 +106,9 @@ class TestProjectConfig(unittest.TestCase):
                     load_config(path)
 
     def test_invalid_toml_and_missing_file(self):
+        broken = self._write("webrunner.toml", "retries = = 2")
         with self.assertRaises(ProjectConfigError):
-            load_config(self._write("webrunner.toml", "retries = = 2"))
+            load_config(broken)
         with self.assertRaises(ProjectConfigError):
             load_config(self.root / "nowhere.toml")
 

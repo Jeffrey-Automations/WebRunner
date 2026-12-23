@@ -23,7 +23,7 @@ class EventCapture:
         self.console_messages: list[dict[str, Any]] = []
         self.network_responses: list[dict[str, Any]] = []
         self._page: Any | None = None
-        self._handlers: dict[str, Callable] = {}
+        self._handlers: dict[str, Callable[..., None]] = {}
 
     def attach(self, page: Any) -> None:
         """Hook ``console`` and ``response`` listeners on ``page``."""

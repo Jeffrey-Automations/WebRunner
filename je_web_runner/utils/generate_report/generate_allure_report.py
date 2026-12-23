@@ -5,6 +5,7 @@ into ``<uuid>-result.json`` files that ``allure serve`` / ``allure
 generate`` can consume.
 
 備註 / Notes:
+
 - 此模組只產生原始結果檔；HTML 報告由官方 ``allure`` CLI 產出。
   This module only writes the raw result JSON; the HTML report is rendered
   by the official ``allure`` CLI (``allure serve <dir>``).

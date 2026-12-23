@@ -480,6 +480,17 @@ def _payloads(payloads: Any) -> list[Any]:
     return built
 
 
+class _RecordedAnswers:  # pylint: disable=too-few-public-methods  # the client protocol has one method
+    """Stands in for a model client: answers each prompt with the response that was recorded for it."""
+
+    def __init__(self, answers: dict[str, str]) -> None:
+        self._answers = answers
+
+    def ask(self, prompt: str) -> str:
+        """The recorded response to ``prompt``."""
+        return self._answers[prompt]
+
+
 def _injection_report(responses: Any, payloads: Any) -> Any:
     from je_web_runner.utils.prompt_injection_scanner.scanner import PromptInjectionScannerError, scan
     known = _payloads(payloads)
@@ -490,7 +501,7 @@ def _injection_report(responses: Any, payloads: Any) -> Any:
         raise PromptInjectionScannerError(f"responses name unknown payload(s): {unknown}")
     graded = [payload for payload in known if payload.name in responses]
     recorded = {payload.prompt: str(responses[payload.name]) for payload in graded}
-    return scan(SimpleNamespace(ask=recorded.__getitem__), payloads=graded)
+    return scan(_RecordedAnswers(recorded), payloads=graded)
 
 
 def prompt_injection_scanner_payloads() -> list[dict[str, Any]]:

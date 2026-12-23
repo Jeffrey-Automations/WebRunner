@@ -17,6 +17,7 @@ from enum import Enum
 from typing import Any
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import int_field
 
 
 class PipAssertError(WebRunnerException):
@@ -31,17 +32,18 @@ INSTALL_SCRIPT = r"""
   const videoProto = window.HTMLVideoElement &&
     HTMLVideoElement.prototype;
   if (videoProto && videoProto.requestPictureInPicture) {
+    // The video itself tells when its window opened and closed: a refused request opens none, and the
+    // user can close the window without a call from the page.
+    const watched = new WeakSet();
+    const log = (kind) => () => events.push({kind, mode: 'video', ts: Date.now()});
     const origReq = videoProto.requestPictureInPicture;
     videoProto.requestPictureInPicture = function () {
-      events.push({kind: 'enter', mode: 'video', ts: Date.now()});
+      if (!watched.has(this)) {
+        watched.add(this);
+        this.addEventListener('enterpictureinpicture', log('enter'));
+        this.addEventListener('leavepictureinpicture', log('exit'));
+      }
       return origReq.apply(this, arguments);
-    };
-  }
-  if (document.exitPictureInPicture) {
-    const origExit = document.exitPictureInPicture.bind(document);
-    document.exitPictureInPicture = function () {
-      events.push({kind: 'exit', mode: 'video', ts: Date.now()});
-      return origExit();
     };
   }
   // Document PiP
@@ -49,10 +51,10 @@ INSTALL_SCRIPT = r"""
     const origDoc = window.documentPictureInPicture.requestWindow
       .bind(window.documentPictureInPicture);
     window.documentPictureInPicture.requestWindow = function (opts) {
-      events.push({kind: 'enter', mode: 'document', ts: Date.now(),
-                   width: opts && opts.width, height: opts && opts.height});
-      // A document PiP window has no exit call: it ends when the window goes away.
       return origDoc(opts).then(function (pipWindow) {
+        events.push({kind: 'enter', mode: 'document', ts: Date.now(),
+                     width: opts && opts.width, height: opts && opts.height});
+        // A document PiP window has no exit call: it ends when the window goes away.
         pipWindow.addEventListener('pagehide', function () {
           events.push({kind: 'exit', mode: 'document', ts: Date.now()});
         }, {once: true});
@@ -115,7 +117,7 @@ def parse_log(payload: Any) -> PipLog:
             ) from exc
         out.append(PipEvent(
             kind=kind, mode=mode,
-            ts_ms=int(raw.get("ts") or 0),
+            ts_ms=int_field(raw, "ts", PipAssertError),
             width=raw.get("width"),
             height=raw.get("height"),
         ))

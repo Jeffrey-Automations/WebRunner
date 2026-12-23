@@ -12,6 +12,7 @@ from je_web_runner.utils.logging.loggin_instance import web_runner_logger
 from je_web_runner.utils.test_record.test_record_class import record_action_to_list
 from je_web_runner.utils.test_record.wrapper_failures import settle_wrapper_failure
 from je_web_runner.webdriver._wrapper_mixins._base import _WrapperBase
+from je_web_runner.webdriver.devtools import send_devtools
 
 
 class _ScriptingMixin(_WrapperBase):  # pylint: disable=too-many-public-methods  # one method per command
@@ -34,8 +35,9 @@ class _ScriptingMixin(_WrapperBase):  # pylint: disable=too-many-public-methods 
         web_runner_logger.info(f"WebDriverWrapper execute, driver_command: {driver_command}, params: {params}")
         param = locals()
         try:
+            value = self.current_webdriver.execute(driver_command, params)
             record_action_to_list("webdriver wrapper execute", param, None)
-            return self.current_webdriver.execute(driver_command, params)
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebDriverWrapper execute, driver_command: {driver_command}, params: {params}, failed: {error!r}"
@@ -92,7 +94,7 @@ class _ScriptingMixin(_WrapperBase):  # pylint: disable=too-many-public-methods 
                 raise CDPError("no Selenium driver active")
             if not hasattr(self.current_webdriver, "execute_cdp_cmd"):
                 raise CDPError("active driver does not support CDP (non-Chromium browser?)")
-            result = self.current_webdriver.execute_cdp_cmd(cmd, cmd_args or {})
+            result = send_devtools(self.current_webdriver.execute_cdp_cmd, cmd, cmd_args)
             record_action_to_list("webdriver wrapper execute_cdp_cmd", param, None)
             return result
         except Exception as error:
@@ -133,15 +135,27 @@ class _ScriptingMixin(_WrapperBase):  # pylint: disable=too-many-public-methods 
         """
         self.execute_cdp_cmd("Network.setUserAgentOverride", {"userAgent": user_agent})
 
-    def set_extra_http_headers(self, headers: dict) -> None:
+    def set_extra_http_headers(self, headers: dict, merge: bool = False) -> None:
         """
         以 CDP ``Network.setExtraHTTPHeaders`` 為所有後續請求附加 header。
         Attach extra HTTP headers to all subsequent requests via CDP
-        ``Network.setExtraHTTPHeaders``.
+        ``Network.setExtraHTTPHeaders``, for the current tab. They replace the ones
+        set there before, or with ``merge`` are added to them.
 
         :param headers: header 名稱對應到值 (皆為字串) / header name → string value
         """
-        self.execute_cdp_cmd("Network.setExtraHTTPHeaders", {"headers": headers})
+        known = self._tab_headers()
+        sent = {**known, **headers} if merge else dict(headers)
+        self.execute_cdp_cmd("Network.setExtraHTTPHeaders", {"headers": sent})
+        known.clear()
+        known.update(sent)
+
+    def _tab_headers(self) -> dict[str, str]:
+        """The extra headers set so far in the current tab: Chrome keeps them per tab and never tells them."""
+        driver = self.current_webdriver
+        if driver is None:
+            return {}
+        return self._extra_headers.setdefault(driver, {}).setdefault(driver.current_window_handle, {})
 
     def set_geolocation(self, latitude: float, longitude: float, accuracy: float = 100) -> None:
         """

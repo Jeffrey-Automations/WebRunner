@@ -38,6 +38,24 @@ class TestCookiesByName(unittest.TestCase):
         wrapper.delete_cookie("sid")
         context.clear_cookies.assert_called_once_with(name="sid")
 
+    def test_the_current_page_only(self):
+        wrapper, context, page = _launch()
+        page.url = "https://shop.example/cart"
+        here = [{"name": name, "value": "1", "domain": "shop.example", "path": path}
+                for name, path in (("sid", "/"), ("sid", "/cart"), ("lang", "/"))]
+        elsewhere = {"name": "sid", "value": "2", "domain": "other.example", "path": "/"}
+        context.cookies.side_effect = lambda url=None: here if url == page.url else [elsewhere, *here]
+        self.assertEqual(wrapper.get_cookies(), [elsewhere, *here])
+        self.assertEqual(wrapper.get_cookies(current_page_only=True), here)
+        self.assertEqual(wrapper.get_cookie("sid"), elsewhere)
+        self.assertEqual(wrapper.get_cookie("sid", current_page_only=True), here[0])
+        wrapper.delete_cookie("sid", current_page_only=True)
+        deleted = [call.kwargs for call in context.clear_cookies.call_args_list]
+        self.assertEqual(deleted, [{"name": "sid", "domain": "shop.example", "path": path} for path in ("/", "/cart")])
+        context.clear_cookies.reset_mock()
+        wrapper.clear_cookies(current_page_only=True)
+        self.assertEqual([call.kwargs["name"] for call in context.clear_cookies.call_args_list], ["sid", "sid", "lang"])
+
 
 class TestPageAssertion(unittest.TestCase):
 

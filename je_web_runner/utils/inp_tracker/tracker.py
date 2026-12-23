@@ -18,6 +18,7 @@ from enum import Enum
 from typing import Any
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import float_field, int_field
 
 
 class InpTrackerError(WebRunnerException):
@@ -116,19 +117,19 @@ def parse_log(payload: Any) -> list[InteractionEvent]:
         if not isinstance(raw, dict):
             continue
         try:
-            duration = float(raw.get("duration_ms") or 0.0)
-        except (TypeError, ValueError):
+            duration = float_field(raw, "duration_ms", InpTrackerError)
+        except InpTrackerError:
             continue
         if duration < 0:
             continue
         out.append(InteractionEvent(
             name=str(raw.get("name") or ""),
-            interaction_id=int(raw.get("interactionId") or 0),
+            interaction_id=int_field(raw, "interactionId", InpTrackerError),
             duration_ms=duration,
             target_tag=raw.get("targetTag"),
-            start_time=float(raw.get("startTime") or 0.0),
-            processing_start=float(raw.get("processingStart") or 0.0),
-            processing_end=float(raw.get("processingEnd") or 0.0),
+            start_time=float_field(raw, "startTime", InpTrackerError),
+            processing_start=float_field(raw, "processingStart", InpTrackerError),
+            processing_end=float_field(raw, "processingEnd", InpTrackerError),
         ))
     return out
 

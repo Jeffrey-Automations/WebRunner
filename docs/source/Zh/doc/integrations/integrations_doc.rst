@@ -1,142 +1,146 @@
-========
-外部整合
-========
-
-錄製器
-======
-
-JS 注入式錄製，跨 Chrome / Firefox / Edge：錄下點擊、輸入的值、``<select>`` 的選擇、
-核取方塊與單選鈕的變更、具名按鍵與網址變更，並以現行的指令名稱（``WR_element_click``、
-``WR_element_input``、``WR_press_keys``、``WR_to_url``……）輸出動作 JSON 草稿。
-``backend="playwright"``\ （``WR_pw_recorder_save`` 的預設）則改寫出 ``WR_pw_*`` 指令。
-預設遮罩敏感欄位（密碼、卡號、CVV、SSN、token、api_key 等）、網址中的密碼與敏感參數，
-以及具名按鍵以外的輸入字元。事件緩衝區存在頁面裡，導覽到新文件之後必須先取回事件再重新
-啟動錄製器。
-
-對元素 Alt+點擊會記錄一個斷言而不是點擊：錄下元素顯示的文字，重播時先找到該元素，再以
-``WR_element_assert``\ （Playwright 為 ``WR_pw_element_assert``）檢查。這次點擊不會傳到
-頁面，看起來敏感的文字會和輸入值一樣被遮罩。
-
-CI 與整合
-=========
-
-* GitHub Actions ``::error::`` 行內註解
-* JIRA 上報
-* Slack / 通用 webhook
-* Selenium Grid 4 docker-compose
-* VS Code / JetBrains JSON Schema 設定範例
-
-桌面控制（AutoControl）
+錄製器、編輯器、通知與桌面控制
 ==============================
 
-``pip install je_web_runner[autocontrol]`` 會加裝 AutoControl
-（``je_auto_control``），它操作真正的滑鼠、鍵盤與螢幕。WebRunner 只在下列
-命令執行時才 import 它：
+.. contents:: 本頁內容
+   :local:
+   :depth: 1
 
-* ``WR_ac_available``：``je_auto_control`` 是否已安裝（只查找，不 import）；
-* ``WR_ac_list_commands``：橋接會執行的 ``AC_*`` 命令；
-* ``WR_ac_run``：執行一個 AutoControl 動作並回傳它的值，例如
-  ``["WR_ac_run", [["AC_write", {"write_string": "hello"}]]]``；
-* ``WR_ac_run_actions``：依序執行一串 AutoControl 動作並回傳各自的值；
-  第一個失敗就停止；
-* ``WR_ac_fill_native_file_dialog(file_path, submit=True, wait_seconds=1)``：
-  在作業系統的開啟或儲存對話框輸入路徑（轉成絕對路徑），``submit`` 不為
-  false 時再按 Enter；
-* ``WR_ac_assert_image_on_screen(image_path, detect_threshold=None)``：螢幕上
-  找不到範本圖片就失敗；回傳其中心 ``[x, y]``；
-* ``WR_ac_click_element_native(selector=None, by="css selector",
-  mouse_button="mouse_left", scale=None)``：用真正的滑鼠點擊元素（沒給
-  ``selector`` 就是目前元素），是受信任的點擊而不是 WebDriver 的。元素先捲到
-  viewport 中央，再用視窗的 ``screenX/Y``、外框與內部尺寸以及
-  ``devicePixelRatio`` 把中心換算到螢幕；沒給 ``scale`` 時顯示縮放取
-  ``devicePixelRatio``，頁面縮放 100 % 時正確。視窗不能被遮住；
-* ``WR_ac_basic_auth(username_env, password_env, url=None, submit=True,
-  wait_seconds=1)``：用兩個環境變數裡的帳密（傳的是變數名稱，不是值）回答
-  瀏覽器的 HTTP 基本認證對話框。給 ``url`` 時先確認頁面握有鍵盤焦點
-  （AutoControl 打字會送到最前面的視窗），再開始開啟該頁、不等待，因為
-  對需要基本認證的頁面做傳統的 ``get`` 會在對話框開著時一直等；接著透過
-  AutoControl 的 ``AC_write_secret`` 輸入帳號、Tab、密碼與 Enter，字元一字
-  不差，也不會進入它的 log、紀錄或回傳值。需要有 ``AC_write_secret`` 的
-  ``je_auto_control``；Playwright 請用 ``WR_pw_set_context_options`` 的
-  ``http_credentials``。
+錄製器
+------
 
-原生命令會拒絕視窗不在這台機器螢幕上的 Selenium driver：headless
-瀏覽器，或遠端的（grid 或裝置雲）。Playwright 瀏覽器不會被檢查，因為
-Playwright 不回報它是否以 headless 啟動：請以 ``headless=False`` 啟動。
+錄製器會觀察你在瀏覽器中的操作，並寫出動作檔草稿。
 
-AutoControl 動作失敗時，它所在的 ``WR_ac_*`` 動作以 ``AutoControlBridgeError``
-失敗。橋接會拒絕 shell 命令與程式（``AC_shell_command``、
-``AC_execute_process``）、載入套件（``AC_add_package_*``）、動作清單與檔案
-（``AC_execute_action``、``AC_execute_files``）、``AC_run_agent``，以及回頭
-呼叫 WebRunner 的 ``AC_web_*``；這些名稱出現在動作的任何位置都會被拒絕，
-包括迴圈本體與以 JSON 字串傳入的本體。除非設
-``WEBRUNNER_MCP_ALLOW_UNSAFE_COMMANDS=1``，MCP server 會拒絕
-``WR_ac_available``、``WR_ac_list_commands`` 以外的每個 ``WR_ac_*`` 命令。
+.. code-block:: python
 
-AI 輔助
-=======
+    from je_web_runner import execute_one, get_webdriver_manager
 
-WebRunner 不打包任何 LLM client。透過 ``set_llm_callable(fn)`` 註冊任意
-``Callable[[str], str]`` 即可：
+    get_webdriver_manager("chrome").webdriver_wrapper.to_url("https://example.com")
+    execute_one(["WR_recorder_start"])
+    input("操作頁面後，在這裡按 Enter")
+    execute_one(["WR_recorder_save", {"output_path": "draft.json"}])
 
-* ``suggest_locator`` — 自我修復定位的 LLM 後援
-* ``generate_actions_from_prompt`` — 自然語言生成 action 草稿
-* ``explain_failure`` — 從失敗素材生成 RCA：``{likely_cause, evidence,
-  next_steps, confidence}``
+* 會記錄點擊、輸入的值、選擇、核取方塊、Enter 之類的具名按鍵，以及網址變更。
+* 以 **Alt+點擊** 選取元素時，記錄的是對它文字的檢查，而不是點擊。
+* 在 Playwright 上使用 ``WR_pw_recorder_start`` 與 ``WR_pw_recorder_save``，草稿會使用 ``WR_pw_*`` 指令。
+* 錄製內容保存在頁面中。整頁重新載入後，請先儲存或以 ``WR_recorder_pull_events`` 取出事件，再重新啟動錄製器。
+* 密碼、卡號、權杖等值會被遮蔽。分享草稿前仍請先看過一遍。
 
-MCP server
-==========
+編輯器
+------
 
-提供 Model Context Protocol stdio JSON-RPC server：
+**JSON schema。** ``webrunner --export-schema action-schema.json`` 會寫出包含所有指令與引數的 schema。儲存庫的 ``docs/ide/`` 有 VS Code 與 JetBrains 的設定。
 
-.. code-block:: shell
+**語言伺服器。** ``webrunner-lsp`` （``python -m je_web_runner.action_lsp``）可用於任何支援 LSP 的編輯器：
 
-   python -m je_web_runner.mcp_server
+* 補全指令名稱、引數名稱與變數
+* 指向指令時顯示說明
+* 輸入時顯示 linter 的檢查結果，並可快速修正舊名稱
+* 格式化
 
-預設工具共 19 個，依用途分組：
+``docs/ide/action-lsp.md`` 說明如何連接編輯器。
 
-* Action 撰寫 / lint：``webrunner_lint_action`` /
-  ``webrunner_score_action_locators`` / ``webrunner_locator_strength`` /
-  ``webrunner_format_actions`` / ``webrunner_parse_markdown`` /
-  ``webrunner_render_template`` /
-  ``webrunner_translate_actions_to_playwright`` /
-  ``webrunner_translate_python_to_playwright``
-* 程式碼生成：``webrunner_pom_from_html``
-* 品質 / triage：``webrunner_a11y_diff`` / ``webrunner_cluster_failures``
-  / ``webrunner_compute_trend``
-* 安全 / 隱私：``webrunner_scan_pii`` / ``webrunner_redact_pii``
-* 報告 / contract：``webrunner_summary_markdown`` /
-  ``webrunner_validate_response``
-* Sharding / infra：``webrunner_diff_shard`` / ``webrunner_render_k8s``
-  / ``webrunner_partition_shard``
+通知與工單
+----------
 
-可透過 ``McpServer.register(Tool(...))`` 自行擴充工具，支援無狀態的
-``2026-07-28`` 與握手版本 ``2025-11-25`` 到 ``2024-11-05``。
+.. code-block:: python
 
-Action JSON LSP
-===============
+    from je_web_runner import notify_run_summary
 
-.. code-block:: shell
+    notify_run_summary("https://hooks.example.com/services/your-webhook")
 
-   python -m je_web_runner.action_lsp
+.. list-table::
+   :header-rows: 1
+   :widths: 46 54
 
-標準 LSP 3.17 stdio server，也會安裝成主控台指令 ``webrunner-lsp``。文件可以是動作
-清單，或 ``webdriver_wrapper`` 存放動作清單的物件。伺服器不認得的 notification 會被
-忽略。
+   * - 函式或指令
+     - 用途
+   * - ``notify_run_summary(webhook_url)`` （``WR_notify_run_summary``）
+     - 將通過與失敗的步驟數送到 Slack 或其他 webhook
+   * - ``notify_slack``、``notify_webhook``
+     - 送出自訂訊息
+   * - ``slack_digest`` （``WR_slack_digest_payload``、``WR_slack_digest_teams_card``）
+     - 給 Slack 或 Teams 的較長摘要
+   * - ``jira_create_failure_issues`` （``WR_jira_create_failure_issues``）
+     - 為每個失敗建立 Jira issue
+   * - ``emit_from_junit_xml`` （``WR_gh_emit_from_junit_xml``）
+     - GitHub Actions 註記（:doc:`../ci/ci_doc`）
 
-* ``textDocument/completion`` 依游標位置而定：動作的第一個元素補指令名稱，引數物件裡
-  補該指令尚未寫出的參數名稱，未關閉的 ``${`` 之後補變數名稱（文件中任何動作定義的
-  變數，以及 ``meta.vars``）。區塊內的動作與頂層動作相同。沒有帶位置的請求仍回傳所有
-  指令名稱。
-* ``textDocument/hover``：停在指令名稱上回傳簽章與說明。
-* ``textDocument/didOpen`` / ``didChange`` 觸發 ``publishDiagnostics`` 跑 action
-  linter。每個發現標在它所指的動作或引數那一行（包含巢狀動作），並以規則名稱作為
-  ``code``；``didClose`` 會清除診斷。
-* ``textDocument/codeAction``：只有一個新別名的 ``legacy_name`` 發現可一鍵替換。
-* ``textDocument/formatting``：清單形式的文件回傳一個改成標準排版的編輯；物件形式
-  或不合法的 JSON 不回傳編輯。
-* 訊息透過串流的 buffer 以 UTF-8 位元組讀寫，所以不論主控台使用何種編碼，含非 ASCII
-  文字時 ``Content-Length`` 仍然正確。
+Webhook 網址是機密，請從環境變數讀取。
 
+以 AutoControl 控制桌面
+-----------------------
 
-原生基本認證導覽必須使用 HTTPS。只有本機測試伺服器的 localhost 或明確 loopback 位址可使用 HTTP。含內嵌帳密的 URL 會在導覽或輸入前被拒絕。
+有些東西位於頁面之外，例如作業系統的檔案對話框或瀏覽器的密碼對話框。AutoControl（``je_auto_control``）以真實的滑鼠與鍵盤操作它們。
+
+.. code-block:: bash
+
+    pip install je_web_runner[autocontrol]
+
+.. list-table::
+   :header-rows: 1
+   :widths: 36 64
+
+   * - 指令
+     - 用途
+   * - ``WR_ac_available``
+     - 是否已安裝 AutoControl
+   * - ``WR_ac_list_commands``
+     - 可使用的 ``AC_*`` 指令
+   * - ``WR_ac_run``
+     - 執行一個 AutoControl 動作：``["WR_ac_run", [["AC_write", {"write_string": "hello"}]]]``
+   * - ``WR_ac_run_actions``
+     - 執行一份清單，遇到第一個失敗即停止。
+   * - ``WR_ac_fill_native_file_dialog``
+     - 在開啟或儲存對話框中輸入 ``file_path`` 並按 Enter
+   * - ``WR_ac_assert_image_on_screen``
+     - 螢幕上沒有圖片 ``image_path`` 時失敗
+   * - ``WR_ac_click_element_native``
+     - 以真實的滑鼠點擊元素
+   * - ``WR_ac_basic_auth``
+     - 回答瀏覽器的使用者名稱與密碼對話框
+
+瀏覽器視窗必須顯示在這台機器上，而且不能被遮住。無頭與遠端的 Selenium 瀏覽器會被拒絕。Playwright 不會說明自己是否為無頭模式，所以請自行以 ``headless=False`` 啟動。
+
+**點擊。** ``WR_ac_click_element_native`` 接受 ``selector`` 與 ``by``，或使用目前元素。它假設頁面縮放為 100 %。頁面有縮放時，請傳入顯示器的縮放比例，例如 ``"scale": 1.25``。
+
+**基本驗證。** 請傳入兩個環境變數的名稱，不要傳入實際的值：
+
+.. code-block:: json
+
+    [["WR_ac_basic_auth", {"username_env": "SITE_USER", "password_env": "SITE_PASSWORD", "url": "${ENV.SITE}"}]]
+
+頁面請以 ``url`` 傳入，因為一般的 ``WR_to_url`` 會卡在對話框直到逾時。網址必須是 HTTPS 或本機位址，且不能包含帳號密碼。值由 ``AC_write_secret`` 輸入，不會出現在日誌與紀錄中。
+在 Playwright 上，請改用 ``WR_pw_set_context_options`` 的 ``http_credentials`` 選項。
+
+**會被拒絕的指令。** 啟動程式、載入套件、執行動作檔或呼叫回 WebRunner 的指令，在任何巢狀層級都會被拒絕。AutoControl 動作失敗時會拋出 ``AutoControlBridgeError``。
+
+語言模型
+--------
+
+WebRunner 不包含模型，也不包含模型的用戶端。你需要註冊一個接收提示並回傳文字的函式：
+
+.. code-block:: python
+
+    from je_web_runner.utils.ai_assist.llm_assist import set_llm_callable, suggest_locator
+
+    set_llm_callable(my_model)
+    print(suggest_locator("<button id='go'>Go</button>", "the Go button"))
+
+.. list-table::
+   :header-rows: 1
+   :widths: 46 54
+
+   * - 函式
+     - 用途
+   * - ``suggest_locator(html, description)``
+     - 依描述找出元素的定位器
+   * - ``llm_self_heal_locator(name, html_provider)``
+     - 為失效的已存名稱找出新的定位器
+   * - ``generate_actions_from_prompt(request)``
+     - 依描述草擬動作清單
+   * - ``explain_failure(test_name, error_repr)``
+     - 可能的原因、證據與後續步驟
+
+你傳入的內容，包括頁面 HTML，都會送到你註冊的模型。
+
+要讓 AI 用戶端使用 WebRunner，請見 :doc:`../mcp_claude/mcp_claude_doc`。本地瀏覽器代理請見 :doc:`local_agent_doc`。

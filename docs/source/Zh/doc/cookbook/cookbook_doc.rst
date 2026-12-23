@@ -1,42 +1,63 @@
-==========================================
-範例、測試分層、主題式 façade
-==========================================
+範例
+====
 
-Cookbook 範例
-=============
+儲存庫的 ``examples/`` 目錄有可以直接執行的腳本與動作檔。請在儲存庫根目錄執行。
 
-``examples/`` 提供可直接跑的真實 Chrome 範例，每個都剛好揪出一個既有 bug：
+.. list-table::
+   :header-rows: 1
+   :widths: 38 62
 
-* ``counting_stars.{py,json}`` — 開 YouTube 播 OneRepublic Counting Stars
-  （順帶揪出 ``execute_script`` 吞回傳值的 bug）
-* ``google_search.py`` — 處理 GDPR 同意彈窗、抓首個搜尋結果標題
-* ``form_submit.py`` — ``form_autofill`` + ``state_diff`` 串連 httpbin
-* ``smart_wait_demo.py`` — fetch idle / SPA route stable / memory leak
-* ``fanout_demo.py`` — ``run_fan_out`` 平行 HTTP preflight
-* ``pii_redact_demo.py`` — 純邏輯 PII redaction
+   * - 檔案
+     - 示範內容
+   * - ``quick_smoke.json``
+     - 簡短的動作檔
+   * - ``intro/checkout.json``
+     - 介紹影片中的商店測試，頁面是 ``intro/shop.html``
+   * - ``flow/suite.json``
+     - 變數、區塊、``setup`` 與 ``teardown``，以及呼叫 ``flow/steps/`` 中的檔案
+   * - ``google_search.py``
+     - 關閉 cookie 橫幅並讀取搜尋結果
+   * - ``form_submit.py``
+     - 自動填寫表單，並比較前後的瀏覽器狀態
+   * - ``smart_wait_demo.py``
+     - 等待單頁應用程式，並量測記憶體成長
+   * - ``counting_stars.py``、``rescue_me.py`` （以及 ``.json``）
+     - 開啟影音網站並播放歌曲
+   * - ``fanout_demo.py``
+     - 不使用瀏覽器，平行執行 HTTP 檢查
+   * - ``pii_redact_demo.py``
+     - 不使用瀏覽器，找出並移除文字中的個人資料
+   * - ``agent_form.json``、``agent_search.json``、``agent_iframe.json``
+     - 本地代理的任務，頁面在 ``agent_demo/`` （:doc:`../integrations/local_agent_doc`）
+   * - ``managed_readonly_review.py``
+     - 轉為唯讀的受管理瀏覽器工作階段
+   * - ``ci/webrunner-shards.yml``
+     - 使用分片並合併報告的 GitHub Actions 工作流程（:doc:`../ci/ci_doc`）
+   * - ``issue-worker.example.json``、``issue-worker-browser.example.json``
+     - Issue worker 的設定（:doc:`../integrations/issue_worker_doc`）
 
-測試分層
-========
+開啟公開網站的腳本，可能會因網站改版而失效。
 
-* ``test/unit_test/`` — mock-based 單元測試
-* ``test/integration_test/`` — 整合測試，串接真 I/O（SQLite、HTTP
-  server、MCP / LSP 子行程），曾揪出 Windows LSP CRLF framing bug
-* ``test/e2e_test/`` — 六個真瀏覽器 smoke，``WEBRUNNER_E2E_HUB`` 未設定
-  時自動 skip。本機跑：``cd docker && docker compose up -d``。CI 走
-  ``.github/workflows/e2e_browser.yml``，每日 + 手動觸發
+要執行介紹影片中的測試，先在一個終端機提供頁面：
 
-主題式 façade
-=============
+.. code-block:: bash
 
-80+ helpers 除了原本的 ``je_web_runner.utils.<area>`` 路徑，現在也透過
-``je_web_runner.api`` 主題分組重新匯出：
+    python -m http.server 8000 --bind 127.0.0.1 --directory examples/intro
+
+再於另一個終端機執行檔案。第二個指令會加上運費，所以總額的檢查會失敗：
+
+.. code-block:: bash
+
+    webrunner -e examples/intro/checkout.json --report checkout
+    webrunner -e examples/intro/checkout.json --report checkout --var "shop=http://127.0.0.1:8000/shop.html?fee=2"
+
+依主題使用函式庫
+----------------
+
+``je_web_runner.api`` 將輔助函式庫依主題分組，不需要知道每個函式庫的位置：
 
 .. code-block:: python
 
-   from je_web_runner.api import (
-       authoring, debugging, frontend, infra, mobile,
-       networking, observability, quality, reliability,
-       security, test_data,
-   )
+    from je_web_runner.api import networking, quality, security
 
-原本的 Selenium 式頂層 API 不變，舊程式碼可繼續運作。
+主題清單請見 :doc:`../api_reference/api_reference`。

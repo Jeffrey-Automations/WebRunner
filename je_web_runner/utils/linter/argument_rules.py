@@ -36,6 +36,22 @@ def _positional_values(action: list) -> list:
     return list(action[1]) if len(action) > 1 and isinstance(action[1], (list, tuple)) else []
 
 
+def positional_names(command: Callable[..., Any] | None) -> list[str]:
+    """The names ``command`` has for positional values, in order; empty without one, or when it cannot be read."""
+    parameters = _parameters(command) if command is not None else None
+    return [parameter.name for parameter in parameters or [] if parameter.kind in _POSITIONAL]
+
+
+def named_arguments(action: list, commands: Mapping[str, Callable[..., Any]] | None) -> dict[str, Any]:
+    """
+    依參數名稱列出動作的參數
+    The arguments ``action`` gives, by parameter name: its positional values under the names its command has
+    for them, then its keywords. The positional values of a command that is not in ``commands`` are left out.
+    """
+    names = positional_names((commands or {}).get(action[0]))
+    return {**dict(zip(names, _positional_values(action), strict=False)), **keyword_arguments(action)}
+
+
 def _takes(parameters: Parameters, kind: Any) -> bool:
     return any(parameter.kind is kind for parameter in parameters)
 

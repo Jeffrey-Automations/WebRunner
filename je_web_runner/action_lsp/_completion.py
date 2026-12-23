@@ -23,7 +23,7 @@ from je_web_runner.action_lsp._cursor import (
 )
 from je_web_runner.action_lsp._positions import _string_end
 from je_web_runner.action_lsp._text import range_between
-from je_web_runner.utils.flow.structure import defined_variables
+from je_web_runner.utils.flow.structure import action_list, defined_variables
 from je_web_runner.utils.linter.flow_rules import every_action
 
 # LSP CompletionItemKind.
@@ -72,7 +72,7 @@ def document_variables(data: Any) -> list[str]:
     meta = data.get("meta") if isinstance(data, dict) else None
     meta = meta if isinstance(meta, dict) else {}
     names = {str(key) for key in meta["vars"]} if isinstance(meta.get("vars"), dict) else set()
-    blocks = [data.get("webdriver_wrapper") if isinstance(data, dict) else data]
+    blocks: list[Any] = [action_list(data)]
     blocks.extend(meta.get(key) for key in _HOOK_KEYS)
     for block in blocks:
         if isinstance(block, list):

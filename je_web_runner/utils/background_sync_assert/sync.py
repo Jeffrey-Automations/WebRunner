@@ -9,7 +9,7 @@ Catches the two big bugs offline-first apps hit:
   queued action.
 
 The page shim (``INSTALL_SCRIPT``) records each
-``registration.sync.register(tag)`` and each ``sync`` event the service
+``registration.sync.register(tag)`` the browser accepted and each ``sync`` event the service
 worker reports. A ``sync`` event exists only inside the service worker,
 so the worker must include ``SERVICE_WORKER_RELAY_SCRIPT``, which posts
 each event to the page; without it the fired list stays empty. Python
@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import int_field
 
 
 class BackgroundSyncAssertError(WebRunnerException):
@@ -38,8 +39,8 @@ INSTALL_SCRIPT = r"""
       if (reg.sync) {
         const origReg = reg.sync.register.bind(reg.sync);
         reg.sync.register = function (tag) {
-          registered.push(tag);
-          return origReg(tag);
+          // The browser can refuse (no permission, sync disabled); only an accepted tag is registered.
+          return origReg(tag).then((result) => { registered.push(tag); return result; });
         };
       }
     });
@@ -106,7 +107,7 @@ def parse_log(payload: Any) -> SyncLog:
         fired.append(SyncFire(
             tag=str(raw.get("tag") or ""),
             last_chance=bool(raw.get("lastChance")),
-            ts_ms=int(raw.get("ts") or 0),
+            ts_ms=int_field(raw, "ts", BackgroundSyncAssertError),
         ))
     return SyncLog(registered=registered, fired=fired)
 

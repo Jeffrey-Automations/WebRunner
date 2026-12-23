@@ -447,7 +447,9 @@ def _write_reports(base_name: str, formats: Sequence[str]) -> None:
         from je_web_runner.utils.generate_report.interactive_html_report import (
             generate_interactive_html_report,
         )
-        generate_interactive_html_report(base_name + "_interactive")
+        pictures = executor.failure_screenshot_dir
+        generate_interactive_html_report(
+            base_name + "_interactive", screenshot_dir=pictures if pictures and Path(pictures).is_dir() else None)
 
 
 def _merge_reports(names: Sequence[str]) -> None:

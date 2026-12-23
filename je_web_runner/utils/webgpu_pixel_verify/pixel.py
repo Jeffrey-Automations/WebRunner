@@ -180,9 +180,11 @@ def _tile_mean_diff(a: CanvasFrame, b: CanvasFrame,
         row_start = (y * a.width + tx * tw) * 4
         row_end = row_start + tw * 4
         for i in range(row_start, min(row_end, len(a.rgba)), 4):
-            diffs.append(abs(a.rgba[i] - b.rgba[i]))
-            diffs.append(abs(a.rgba[i + 1] - b.rgba[i + 1]))
-            diffs.append(abs(a.rgba[i + 2] - b.rgba[i + 2]))
+            diffs.extend([
+                abs(a.rgba[i] - b.rgba[i]),
+                abs(a.rgba[i + 1] - b.rgba[i + 1]),
+                abs(a.rgba[i + 2] - b.rgba[i + 2]),
+            ])
     if not diffs:
         return 0.0
     return statistics.fmean(diffs)

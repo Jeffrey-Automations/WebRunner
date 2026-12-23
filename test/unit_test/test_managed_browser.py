@@ -326,7 +326,8 @@ def test_managed_download_uses_owned_transport_and_url_filtered_cookies(opened):
 
 def test_managed_download_refuses_blank_page_before_reading_cookies(opened):
     instance, _, _, context, _, _, _ = opened
+    transfer = instance.open_download("https://allowed.test/file")
     with pytest.raises(ManagedBrowserError):
-        with instance.open_download("https://allowed.test/file"):
+        with transfer:
             pytest.fail("blank page yielded a transfer")
     context.cookies.assert_not_called()

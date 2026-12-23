@@ -1,4 +1,4 @@
-"""Cookie、截圖、等待、viewport、網路 route / Cookies, screenshots, waits, viewport, routes."""
+"""頁面斷言、截圖、等待、viewport、網路 route / Page assertion, screenshots, waits, viewport, routes."""
 from __future__ import annotations
 
 import base64
@@ -10,34 +10,11 @@ from je_web_runner.webdriver._playwright_mixins._host import _PlaywrightHost
 
 
 class _StateMixin(_PlaywrightHost):
-    """Cookie、截圖、等待條件、viewport 與網路 route 模擬。
+    """頁面斷言、截圖、等待條件、viewport 與網路 route 模擬。
 
-    Cookies, screenshots, wait conditions, viewport size and network route
+    Page assertion, screenshots, wait conditions, viewport size and network route
     mocking.
     """
-
-    def get_cookies(self) -> list[dict]:
-        """Every cookie of the context, as a list of dicts."""
-        return self.context.cookies()
-
-    @recorded(hidden=("cookies",))
-    def add_cookies(self, cookies: list[dict]) -> None:
-        """Add ``cookies`` (a list of cookie dicts) to the context."""
-        self.context.add_cookies(cookies)
-
-    @recorded()
-    def clear_cookies(self) -> None:
-        """Delete every cookie of the context."""
-        self.context.clear_cookies()
-
-    def get_cookie(self, name: str) -> dict | None:
-        """The first cookie called ``name`` in the context, or None."""
-        return next((cookie for cookie in self.context.cookies() if cookie.get("name") == name), None)
-
-    @recorded()
-    def delete_cookie(self, name: str) -> None:
-        """Delete every cookie called ``name`` (Playwright 1.43+ filters by name)."""
-        self.context.clear_cookies(name=name)
 
     @recorded()
     def check_current_page(self, check_dict: dict[str, Any]) -> None:
@@ -113,6 +90,12 @@ class _StateMixin(_PlaywrightHost):
             self.page.wait_for_url(url)
         else:
             self.page.wait_for_url(url, timeout=timeout)
+
+    @recorded()
+    def wait_for_title(self, pattern: str, timeout: float | None = None) -> None:
+        """Wait until the page's title contains ``pattern``; ``timeout`` is in milliseconds."""
+        options = {} if timeout is None else {"timeout": timeout}
+        self.page.wait_for_function("(part) => document.title.includes(part)", arg=pattern, **options)
 
     # ----- viewport / window ------------------------------------------
 

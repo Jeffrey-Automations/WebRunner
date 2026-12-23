@@ -178,21 +178,25 @@ def plan_fill_actions(
         strategy, value = _locator_for(match.field)
         if strategy is None:
             continue
-        actions.append(["WR_save_test_object", {
-            "test_object_name": value,
-            "object_type": strategy,
-        }])
-        actions.append(["WR_find_recorded_element", {"element_name": value}])
-        actions.append(["WR_element_input", {"input_value": match.value}])
+        actions.extend([
+            ["WR_save_test_object", {
+                "test_object_name": value,
+                "object_type": strategy,
+            }],
+            ["WR_find_recorded_element", {"element_name": value}],
+            ["WR_element_input", {"input_value": match.value}],
+        ])
     if submit_locator:
-        actions.append(["WR_save_test_object", {
-            "test_object_name": submit_locator.get("value", ""),
-            "object_type": submit_locator.get("strategy", "CSS_SELECTOR"),
-        }])
-        actions.append(["WR_find_recorded_element", {
-            "element_name": submit_locator.get("value", "")
-        }])
-        actions.append(["WR_element_click"])
+        actions.extend([
+            ["WR_save_test_object", {
+                "test_object_name": submit_locator.get("value", ""),
+                "object_type": submit_locator.get("strategy", "CSS_SELECTOR"),
+            }],
+            ["WR_find_recorded_element", {
+                "element_name": submit_locator.get("value", "")
+            }],
+            ["WR_element_click"],
+        ])
     return actions
 
 

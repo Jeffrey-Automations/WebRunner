@@ -26,5 +26,6 @@ def test_canaries_do_not_depend_on_the_hash_seed():
 def test_canaries_are_two_distinct_names_per_test():
     first, second = make_canaries("checkout")
     assert first != second
-    assert first.startswith("WRXSS-checkout-A-") and second.startswith("WRXSS-checkout-B-")
+    assert first.startswith("WRXSS-checkout-A-")
+    assert second.startswith("WRXSS-checkout-B-")
     assert make_canaries("login")[0] != first.replace("checkout", "login")

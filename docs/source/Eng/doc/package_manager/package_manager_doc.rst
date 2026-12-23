@@ -1,111 +1,79 @@
-Package Manager
-===============
+Loading packages
+================
 
-Overview
---------
+``WR_add_package_to_executor`` imports a Python package and registers its functions, built-ins and classes as commands
+named ``<package>_<member>``. After loading ``math``, for example, ``math_sqrt`` is a command.
 
-The Package Manager dynamically loads external Python packages into the executor at runtime.
-This allows you to extend the executor's capabilities without modifying the source code.
+Allow a package first
+---------------------
 
-When a package is added, all its public functions and classes are extracted and
-registered in the executor's event dictionary with the naming convention ``{package}_{function}``.
-
-Usage via Action Executor
--------------------------
+An action file that could load ``os`` or ``subprocess`` could run anything. WebRunner therefore refuses every package
+until the program that runs the file allows it:
 
 .. code-block:: python
 
     from je_web_runner import execute_action
-
-    actions = [
-        # Load the 'time' package into executor
-        ["WR_add_package_to_executor", {"package": "time"}],
-
-        # Now you can use time.sleep as "time_sleep"
-        ["time_sleep", [2]],
-    ]
-
-    execute_action(actions)
-
-Package gate
-------------
-
-Loading a package registers its functions as commands, so an action file that
-can name ``os`` or ``subprocess`` can run anything. The host program decides
-which packages an action file may load:
-
-.. code-block:: python
-
     from je_web_runner.utils.executor.action_executor import executor
 
-    executor.allow_packages("my_helpers")          # these, and their submodules
-    executor.set_allow_arbitrary_packages(False)   # refuse every other package
+    executor.allow_packages("math")      # and its submodules
 
-A refused package raises ``WebRunnerExecuteException`` before it is imported,
-and the action records the error. ``set_allow_arbitrary_packages(True)`` loads
-any package without a warning. Neither switch is an action command, so an
-action file cannot open its own gate.
+    execute_action([
+        ["WR_add_package_to_executor", ["math"]],
+        ["math_sqrt", [16]],
+    ])
 
-Refusing is the default: until the host lists a package, or calls
-``set_allow_arbitrary_packages(True)``, ``WR_add_package_to_executor`` refuses it.
+* A refused package is not imported. The action fails with ``WebRunnerExecuteException``.
+* ``executor.set_allow_arbitrary_packages(True)`` allows every package. Use it only when you wrote all the action files
+  yourself.
+* Neither function is a command, so an action file cannot allow a package for itself.
 
-Direct API Usage
-----------------
+For a few functions of your own, ``add_command_to_executor`` is simpler and needs no permission
+(:doc:`../action_executor/action_executor_doc`).
+
+In Python
+---------
 
 .. code-block:: python
 
     from je_web_runner.utils.package_manager.package_manager_class import package_manager
 
-    # Check if a package exists and import it
-    module = package_manager.check_package("os")
-
-    # Add all functions from a package to the executor
+    package_manager.allow_packages("math")
     package_manager.add_package_to_executor("math")
-
-    # Add to callback executor instead
-    package_manager.add_package_to_callback_executor("time")
-
-Methods
--------
+    package_manager.add_package_to_callback_executor("math")
 
 .. list-table::
    :header-rows: 1
-   :widths: 30 30 40
+   :widths: 45 55
 
    * - Method
-     - Parameters
-     - Description
-   * - ``check_package()``
-     - ``package: str``
-     - Check and import a package, returns the module or None
-   * - ``add_package_to_executor()``
-     - ``package: str``
-     - Add package members to the Executor's event_dict
-   * - ``add_package_to_callback_executor()``
-     - ``package: str``
-     - Add package members to the CallbackExecutor's event_dict
-   * - ``get_member()``
-     - ``package, predicate, target``
-     - Extract and add specific members from a package
-   * - ``add_package_to_target()``
-     - ``package: str, target``
-     - Add functions/classes to a target executor
+     - Use
+   * - ``allow_packages(*packages)``
+     - Allow packages and their submodules
+   * - ``set_allow_arbitrary_packages(enabled)``
+     - Allow or refuse packages that are not listed
+   * - ``add_package_to_executor(package)``
+     - Add a package's members to the action executor
+   * - ``add_package_to_callback_executor(package)``
+     - Add them to the callback executor
+   * - ``check_package(package)``
+     - Import a package and return it, or ``None`` when it is not installed. This does not ask for permission.
 
-Naming Convention
------------------
-
-When a package is added, functions are registered with the prefix ``{package_name}_``.
-
-For example, adding the ``time`` package registers:
-
-* ``time_sleep`` -> ``time.sleep``
-* ``time_time`` -> ``time.time``
-* ``time_monotonic`` -> ``time.monotonic``
-* etc.
-
-Package Caching
+Command plugins
 ---------------
 
-The ``installed_package_dict`` attribute caches imported packages to avoid
-re-importing them. If a package has already been loaded, subsequent calls
-to ``check_package()`` return the cached module.
+To share commands between projects, publish them as an installable package with an entry point:
+
+.. code-block:: toml
+
+    # pyproject.toml of the plugin
+    [project.entry-points."je_web_runner.commands"]
+    my_checks = "my_package.webrunner_commands:COMMANDS"
+
+``COMMANDS`` is a dict from ``WR_*`` names to functions, or a function that returns one. Installing a plugin does not load
+it. Name it where you run the tests:
+
+* ``webrunner --plugin my_checks``
+* ``plugins = ["my_checks"]`` in the project configuration
+* ``load_command_plugins(["my_checks"])`` from ``je_web_runner.utils.package_manager.entry_point_commands``
+
+``webrunner --list-plugins`` prints the installed ones. A plugin that repeats an existing command name is refused.

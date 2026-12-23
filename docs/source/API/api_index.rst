@@ -1,49 +1,18 @@
-====================================
-WebRunner API Documentation
-====================================
+API reference
+=============
 
-Auto-generated reference for the public Python surface, split into two
-chapters: the **utility package** (action executor, reports, helpers)
-and the **wrapper package** (Selenium-facing classes).
+These pages are generated from the source code. They cover the core: the browser, action files, records and reports. The
+helper libraries are in :doc:`Libraries by theme <../Eng/doc/api_reference/api_reference>`.
 
-.. contents:: On this page
-   :local:
-   :depth: 1
-
-----
-
-Chapter A — Utilities (``je_web_runner.utils``)
-===============================================
-
-Action authoring, reporting, sockets, and supporting utilities.
+Names that ``je_web_runner`` itself exports, and the paths listed under "Public API & Deprecation Policy" in the README,
+stay stable between releases.
 
 .. toctree::
-    :maxdepth: 2
-    :caption: Utilities
+   :maxdepth: 2
 
-    utils/assert.rst
-    utils/callback.rst
-    utils/executor.rst
-    utils/file_process.rst
-    utils/generate_report.rst
-    utils/json.rst
-    utils/package_manager.rst
-    utils/project.rst
-    utils/socket_server.rst
-    utils/test_object.rst
-    utils/test_record.rst
-    utils/xml.rst
-
-Chapter B — Wrappers (``je_web_runner.wrapper``)
-================================================
-
-The Selenium facade — drivers, elements, manager, and shared helpers.
-
-.. toctree::
-    :maxdepth: 2
-    :caption: Wrappers
-
-    wrapper/element.rst
-    wrapper/manager.rst
-    wrapper/utils.rst
-    wrapper/webdriver.rst
+   core/browser
+   core/playwright
+   core/executor
+   core/records
+   core/reports
+   core/helpers

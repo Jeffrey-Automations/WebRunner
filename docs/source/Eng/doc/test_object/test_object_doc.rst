@@ -1,90 +1,95 @@
-Test Object
-===========
+Test objects and saved names
+============================
 
-Overview
---------
-
-``TestObject`` encapsulates element locator information (strategy + value) for reusable element definitions.
-``TestObjectRecord`` stores ``TestObject`` instances by name for later retrieval by the ``_with_test_object`` methods.
-
-Creating Test Objects
----------------------
+A ``TestObject`` holds how to find an element: a value and a strategy.
 
 .. code-block:: python
 
-    from je_web_runner import TestObject, create_test_object, get_test_object_type_list
+    from je_web_runner import TestObject, create_test_object, webdriver_wrapper_instance
 
-    # Constructor: TestObject(test_object_name, test_object_type)
-    obj1 = TestObject("search", "name")
+    login = TestObject("#login", "css selector")
+    webdriver_wrapper_instance.find_element(login)
 
-    # Factory function: create_test_object(object_type, test_object_name)
-    obj2 = create_test_object("id", "submit-btn")
-
-Available Locator Types
------------------------
-
-.. code-block:: python
-
-    print(get_test_object_type_list())
-    # ['ID', 'NAME', 'XPATH', 'CSS_SELECTOR', 'CLASS_NAME',
-    #  'TAG_NAME', 'LINK_TEXT', 'PARTIAL_LINK_TEXT']
-
-These map directly to Selenium's ``By`` class constants.
-
-TestObject Attributes
----------------------
+    # the same with the arguments the other way round
+    login = create_test_object("css selector", "#login")
 
 .. list-table::
    :header-rows: 1
-   :widths: 30 30 40
+   :widths: 30 34 36
 
-   * - Attribute
-     - Type
-     - Description
-   * - ``test_object_type``
-     - ``str``
-     - Locator strategy (e.g., ``"name"``, ``"xpath"``)
-   * - ``test_object_name``
-     - ``str``
-     - Locator value (e.g., ``"search"``, ``"//div[@id='main']"``)
+   * - Strategy
+     - Name in capitals
+     - Example value
+   * - ``css selector``
+     - ``CSS_SELECTOR``
+     - ``form button.primary``
+   * - ``id``
+     - ``ID``
+     - ``user``
+   * - ``name``
+     - ``NAME``
+     - ``q``
+   * - ``xpath``
+     - ``XPATH``
+     - ``//button[text()='Buy']``
+   * - ``class name``
+     - ``CLASS_NAME``
+     - ``primary``
+   * - ``tag name``
+     - ``TAG_NAME``
+     - ``h1``
+   * - ``link text``
+     - ``LINK_TEXT``
+     - ``Read more``
+   * - ``partial link text``
+     - ``PARTIAL_LINK_TEXT``
+     - ``Read``
 
-TestObjectRecord
-----------------
+Both spellings work everywhere. Another strategy raises ``TypeError``. ``get_test_object_type_list()`` returns the names.
 
-``TestObjectRecord`` stores ``TestObject`` instances by name. This is used by the Action Executor
-to reference elements by string names (e.g., ``WR_SaveTestObject`` and ``WR_find_element``).
+.. note::
+
+   In 0.0.99 and earlier, only ``id``, ``name`` and ``xpath`` in lower case worked on Selenium. Use
+   ``find_element_by(selector, by="css selector")`` there.
+
+Saved names
+-----------
+
+Give a locator a name once, and use the name in the actions:
+
+.. code-block:: json
+
+    [
+      ["WR_save_locator", {"name": "login_button", "value": "#login"}],
+      ["WR_find_recorded_element", {"element_name": "login_button"}],
+      ["WR_element_click"]
+    ]
+
+``WR_save_locator`` takes ``by``, which is a CSS selector by default. To keep all names in one file, use
+``WR_load_locators`` or ``--locators`` (:doc:`../action_executor/action_executor_doc`).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 60
+
+   * - Command
+     - Use
+   * - ``WR_save_locator``
+     - Save a locator under a name of your choice
+   * - ``WR_save_test_object``
+     - Save a locator under its own value: ``{"test_object_name": "q", "object_type": "name"}``
+   * - ``WR_find_recorded_element``, ``WR_find_recorded_elements``
+     - Find by the saved name
+   * - ``WR_clear_test_objects``
+     - Forget all names. ``WR_quit_all`` does this too.
+
+From Python, ``save_locator(name, value, by)`` is in ``je_web_runner.utils.test_object.locator_file``, and the table of
+saved names is ``test_object_record``:
 
 .. code-block:: python
 
     from je_web_runner.utils.test_object.test_object_record.test_object_record_class import test_object_record
 
-    # Save a test object
-    test_object_record.save_test_object("search_box", "name")
-
-    # Remove a test object
-    test_object_record.remove_test_object("search_box")
-
-    # Clear all records
+    test_object_record.save_test_object("q", "name")
+    test_object_record.remove_test_object("q")
     test_object_record.clean_record()
-
-Usage in Action Executor
-------------------------
-
-.. code-block:: python
-
-    from je_web_runner import execute_action
-
-    execute_action([
-        # Save a test object with name "search" and locator type "name"
-        ["WR_SaveTestObject", {"test_object_name": "search", "object_type": "name"}],
-
-        # Find the element by its saved name
-        ["WR_find_element", {"element_name": "search"}],
-
-        # Interact with the found element
-        ["WR_click_element"],
-        ["WR_input_to_element", {"input_value": "hello"}],
-
-        # Clean all saved test objects
-        ["WR_CleanTestObject"],
-    ])

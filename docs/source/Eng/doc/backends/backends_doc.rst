@@ -1,36 +1,93 @@
-========
-Backends
-========
+Browser backends
+================
 
-Selenium (default)
-==================
+WebRunner drives browsers with Selenium, the default, or with Playwright. You choose by the commands you write: Selenium
+commands start with ``WR_``, Playwright commands with ``WR_pw_``.
 
-The original ``WebDriverWrapper`` plus ``WebElementWrapper``. All commands
-without a more specific prefix dispatch here.
+.. contents:: On this page
+   :local:
+   :depth: 1
 
-Playwright
-==========
+Which one to use
+----------------
 
-The Playwright backend lives under ``WR_pw_*`` and is opt-in: existing
-scripts keep running on Selenium. It covers most everyday operations, but it
-is not a one-to-one copy of the Selenium surface. The tables below list the
-equivalent commands and how they differ, then what exists on one backend only.
+.. list-table::
+   :header-rows: 1
+   :widths: 50 50
 
-* Lifecycle / pages / navigation. Pages the site opens itself (popups,
-  ``window.open``) are tracked, so ``WR_pw_switch_to_page`` can reach them.
-* Find (with ``TestObject`` translation) and direct page-level shortcuts. The
-  shortcuts pass extra Playwright options through (``button``,
-  ``modifiers``, ``timeout``, ``force``, ``wait_until`` …).
-* Element-level wrapper
-* Mobile emulation, locale, timezone, geolocation, permissions, clock
-* HAR recording, route mocking, console + network event capture
-* Network throttling presets via CDP
+   * - Selenium
+     - Playwright
+   * - Installed with WebRunner
+     - Installed separately
+   * - Chrome, Edge, Firefox, Safari, Internet Explorer
+     - Chromium, Firefox, WebKit
+   * - Selenium Grid, and phones through Appium
+     - Traces and video of a run
+   * - You wait for elements yourself
+     - Waits before every action until the element can be used
 
-Page-level actions are added to the test record, so they appear in the
-generated reports like Selenium steps.
+Using Playwright
+----------------
+
+.. code-block:: bash
+
+    pip install playwright
+    python -m playwright install chromium
+
+.. code-block:: json
+
+    [
+      ["WR_pw_launch", {"browser": "chromium", "headless": true}],
+      ["WR_pw_to_url", {"url": "https://www.selenium.dev/selenium/web/web-form.html"}],
+      ["WR_pw_check_current_page", {"check_dict": {"title": "Web form"}}],
+      ["WR_pw_fill", {"selector": "#my-text-id", "value": "hello"}],
+      ["WR_pw_click", {"selector": "button"}],
+      ["WR_pw_find_element_by", {"selector": "#message"}],
+      ["WR_pw_element_assert", {"check_dict": {"text": "Received!"}}],
+      ["WR_pw_quit"]
+    ]
+
+From Python, use ``playwright_wrapper_instance`` and ``playwright_element_wrapper``:
+
+.. code-block:: python
+
+    from je_web_runner import playwright_wrapper_instance as page
+
+    page.launch("chromium", headless=True)
+    page.to_url("https://example.com")
+    page.screenshot("page.png")
+    page.quit()
+
+Running the same file on the other backend
+------------------------------------------
+
+.. code-block:: bash
+
+    webrunner -e hello.json --backend playwright
+
+``--backend`` translates every action before the file runs. A command without a faithful equivalent makes WebRunner refuse the
+whole file, and the message lists every such command. ``--backend selenium`` translates ``WR_pw_*`` commands the other way.
+Commands that use no browser stay as they are. A list or file that another command runs is translated when that command runs,
+so a refusal in it comes at that point.
+
+Where the two backends have different defaults, the translation sets the option that keeps the meaning of the file, such as
+``current_page_only`` or ``all_sites`` for cookies. A value the translation depends on has to be written out: a time to wait, a
+switch such as ``from_top``, or text that is typed key by key (``WR_send_keys``, ``WR_pw_keyboard_type``). A file with a
+``${variable}`` in such a place is refused; to type a variable, use ``WR_element_input`` or ``WR_pw_element_type_text``.
+
+Three differences remain:
+
+* The window. A headless Selenium browser and a Playwright page start with different sizes. Set the size in the file when the
+  layout matters.
+* New tabs. On Selenium, extra headers and the other DevTools settings belong to the tab in which they were set. On Playwright
+  they apply to every page of the context.
+* Selectors. Playwright's own selectors (``text=``, ``role=``, ``>>``, ``:visible``) have no Selenium form, so a file that uses
+  them is refused. CSS and XPath work on both.
 
 Equivalent commands
 -------------------
+
+Timeouts are seconds on Selenium and milliseconds on Playwright.
 
 .. list-table::
    :header-rows: 1
@@ -41,7 +98,7 @@ Equivalent commands
      - Playwright
      - Difference
    * - Start / stop
-     - ``WR_get_webdriver_manager`` (``WR_new_driver``), ``WR_quit``
+     - ``WR_new_driver``, ``WR_quit_all``
      - ``WR_pw_launch``, ``WR_pw_quit``
      - Playwright runs Chromium, Firefox or WebKit, with one context per
        browser.
@@ -52,7 +109,8 @@ Equivalent commands
        ``WR_pw_close_browser``, ``WR_pw_browser_count``
      - Each Playwright browser keeps its own pages and settings; one
        Playwright runtime serves them all, and ``WR_pw_quit`` closes every
-       one.
+       one. After one is closed, the indexes of the others stay on Selenium
+       and move down on Playwright, so ``--backend`` refuses a later switch.
    * - Attach, profile, remote
      - ``WR_attach_to_existing_browser``, ``WR_chrome_options_with_extension``,
        ``WR_start_remote_driver``
@@ -126,18 +184,21 @@ Equivalent commands
    * - Select an option
      - ``WR_element_select_by_value`` / ``_by_index`` / ``_by_visible_text``
      - ``WR_pw_select_option``, ``WR_pw_element_select_option``
-     - ``WR_pw_element_select_option`` takes a value. ``WR_pw_select_option``
-       takes a selector and a value, or the keywords ``index`` / ``label``.
+     - Both Playwright commands take a value, or the keywords ``index`` /
+       ``label``; ``WR_pw_select_option`` takes a selector first. In a
+       ``<select multiple>`` Selenium adds to the choice and Playwright
+       replaces it, unless ``keep_selected`` is true.
    * - Wait
      - ``WR_implicitly_wait``, ``WR_wait_for_element`` (``present`` /
        ``visible`` / ``clickable`` / ``hidden``), ``WR_wait_for_url``,
        ``WR_wait_for_title``, ``WR_wait_for_ready_state``
      - ``WR_pw_wait_for_selector`` / ``_url`` / ``_load_state`` /
-       ``_timeout``
+       ``_timeout``, ``WR_pw_wait_for_title``
      - Playwright also waits for an element to be actionable before every
        action. Selenium's wait timeouts are in seconds. ``WR_wait_for_element``
-       makes the element current; ``WR_pw_wait_for_selector`` does so with
-       ``make_current``.
+       makes the element current unless ``make_current`` is false;
+       ``WR_pw_wait_for_selector`` does so only when it is true. A timeout of
+       0 checks once on Selenium and waits without limit on Playwright.
    * - Timeouts
      - ``WR_set_page_load_timeout``, ``WR_set_script_timeout``
      - ``WR_pw_set_default_timeout``,
@@ -163,15 +224,22 @@ Equivalent commands
        ``WR_load_cookies``
      - ``WR_pw_get_cookies``, ``WR_pw_get_cookie``, ``WR_pw_add_cookies``
        (a list), ``WR_pw_delete_cookie``, ``WR_pw_clear_cookies``,
+       ``WR_pw_save_cookies``, ``WR_pw_load_cookies``,
        ``WR_pw_save_storage_state`` (load it back with the ``storage_state``
        context option)
-     - Playwright's saved state holds cookies and localStorage together.
-   * - Submit, CSS value, DOM attribute
+     - Selenium's commands act on the cookies of the current page, or with
+       ``all_sites`` on those of every site (Chromium only). Playwright's act
+       on the whole context, or with ``current_page_only`` on the current page.
+       Both backends read each other's cookie files. The storage state holds
+       cookies and localStorage together.
+   * - Submit, CSS value, attributes
      - ``WR_element_submit``, ``WR_element_value_of_css_property``,
-       ``WR_element_get_dom_attribute``
+       ``WR_element_get_dom_attribute``, ``WR_element_get_attribute``
      - ``WR_pw_element_submit``, ``WR_pw_element_value_of_css_property``,
        ``WR_pw_element_get_attribute``
-     - Playwright's ``get_attribute`` already reads the DOM attribute.
+     - Playwright's ``get_attribute`` reads the DOM attribute. With
+       ``or_property`` it answers like ``WR_element_get_attribute``: the
+       property first, so the full address of a link or the typed value.
        ``WR_pw_element_submit`` uses the form's ``requestSubmit``, so its
        submit event and validation run.
    * - Assertions
@@ -269,7 +337,9 @@ Equivalent commands
        ``WR_pw_set_context_options`` (any ``browser.new_context`` option),
        ``WR_pw_launch`` with ``context_options``
      - Selenium's are Chromium-only. Playwright keeps one merged set of
-       context options, so each setting leaves the others in place.
+       context options, so each setting leaves the others in place. Extra
+       headers replace the ones before on Selenium unless ``merge`` is true,
+       and add to them on Playwright unless ``replace`` is true.
    * - Downloads, cache
      - ``WR_set_download_directory`` + ``WR_wait_for_download``,
        ``WR_set_cache_disabled`` (CDP)
@@ -330,74 +400,68 @@ Equivalent commands
 Only on Selenium
 ----------------
 
-Not possible on Playwright:
-
-* Internet Explorer and the real Safari browser; Playwright's WebKit is not
-  Safari.
-* Selenium Grid (``WR_start_remote_driver``): it speaks the WebDriver
-  protocol, which Playwright does not.
-* Appium mobile sessions (``WR_appium_*``).
-* Window geometry (``WR_maximize_window``, ``WR_minimize_window``,
-  ``WR_fullscreen_window``, ``WR_set_window_position``,
-  ``WR_set_window_rect``): Playwright controls the viewport, not the OS
-  window. ``WR_pw_set_viewport_size`` is the nearest equivalent.
+* Internet Explorer and the real Safari. Playwright's WebKit is not Safari.
+* Selenium Grid (``WR_start_remote_driver``)
+* Appium sessions (``WR_appium_*``)
+* The position and size of the window (``WR_maximize_window``, ``WR_minimize_window``, ``WR_fullscreen_window``,
+  ``WR_set_window_position``, ``WR_set_window_rect``). Playwright sets the size of the page instead, with
+  ``WR_pw_set_viewport_size``.
 
 Only on Playwright
 ------------------
 
-Not possible on Selenium:
-
-* WebKit.
-* The trace viewer and native video recording (``WR_pw_tracing_start`` /
-  ``WR_pw_tracing_stop``, ``WR_pw_video_start`` / ``WR_pw_video_stop``).
-* Waiting for actionability before every action; Selenium only has implicit
-  and explicit waits.
-
-Only approximated on Selenium: finding elements the way a user would,
-``WR_pw_find_by`` (``role``, ``text``, ``label``, ``placeholder``,
-``alt_text``, ``title``, ``test_id``). Selenium can only express these as
-XPath.
-
-Self-hosted Grid
-================
-
-Use ``WR_start_remote_driver`` with a self-hosted HTTP(S) Selenium Grid.
-
-Appium (mobile)
-===============
-
-``start_appium_session`` builds an Appium WebDriver and registers it on the
-shared Selenium wrapper so existing ``WR_*`` commands keep working against a
-mobile session. Capability builders cover both Android (UiAutomator2) and
-iOS (XCUITest).
-
-``appium_integration.gestures`` adds higher-level mobile gestures —
-``swipe`` / ``scroll`` / ``long_press`` / ``pinch`` / ``double_tap``
-prefer Appium's ``mobile:`` named extensions and fall back to W3C Actions
-sequences.
+* WebKit
+* Traces and video (``WR_pw_tracing_start`` / ``WR_pw_tracing_stop``, ``WR_pw_video_start`` / ``WR_pw_video_stop``)
+* Finding elements as a user would, with ``WR_pw_find_by``: by ``role``, ``text``, ``label``, ``placeholder``,
+  ``alt_text``, ``title`` or ``test_id``
 
 Commands for either backend
 ---------------------------
 
-The commands that come from the ``utils`` libraries and read or change the page (the audits, the
-``_install`` / ``_harvest`` pairs, the budgets, the device and API mocks) are not tied to a backend. Each
-takes the browser that is open:
+Library commands that read or change the page, such as audits, budgets and mocks, use the browser that is open. When both are
+open, they use Selenium, or Playwright if the run was started with ``--backend playwright``.
 
-* only a Selenium browser is open: that one, as before;
-* only a Playwright page is open: that page;
-* both are open: the Playwright page when the run was started with ``--backend playwright`` (or
-  ``Executor.set_backend("playwright")``), otherwise the Selenium browser.
+A few need Selenium and say so when only a Playwright page is open: ``WR_multi_tab_*``, ``WR_bidi_backend_subscribe``,
+``WR_cdp_tap_start``, ``WR_console_error_budget_page``, ``WR_dismiss_cookie_consent``, and the ``WR_ac_*`` commands that act on
+the browser window.
 
-On Playwright they work through a stand-in that offers the part of the Selenium driver they use
-(``execute_script`` with ``arguments[i]``, ``execute_async_script``, the page source, URL and title, cookies,
-screenshots, DevTools calls, ``get`` and ``set_window_size``) on the current page and frame. Differences
-to know: an async script has no 30-second timeout there, ``set_window_size`` sets the viewport, and the
-commands built on DevTools are Chromium only, as they are on Selenium.
+On Playwright, ``set_window_size`` inside such a command sets the size of the page, and asynchronous scripts have no 30-second
+limit. Commands that use DevTools need Chromium on both backends.
 
-A command that needs something only Selenium has fails on Playwright with a message that says so, never
-by doing nothing: either ``<command> uses the Selenium driver's '<member>', which the Playwright backend
-does not have; run it with a Selenium browser`` or ``<command> needs the Selenium backend (<what>); start a
-Selenium browser first``. Those are the ``WR_multi_tab_*`` commands (they name Selenium window handles),
-``WR_bidi_backend_subscribe``, ``WR_cdp_tap_start``, ``WR_console_error_budget_page`` (the browser log),
-``WR_dismiss_cookie_consent`` and the ``WR_ac_*`` commands that act on the real Selenium window.
+Selenium Grid
+-------------
 
+.. code-block:: json
+
+    [
+      ["WR_start_remote_driver", {"hub_url": "http://grid.example:4444", "capabilities": {"browserName": "chrome"}}],
+      ["WR_to_url", {"url": "https://example.com"}],
+      ["WR_quit_all"]
+    ]
+
+The browser becomes the current one, and the other ``WR_*`` commands use it. ``docker/docker-compose.yml`` starts a Grid for
+trying this (:doc:`../ci/ci_doc`).
+
+Phones and tablets with Appium
+------------------------------
+
+Install ``Appium-Python-Client`` and start an Appium server. ``WR_appium_start`` takes its address and the capabilities:
+
+.. code-block:: json
+
+    [
+      ["WR_appium_start", {
+        "server_url": "http://127.0.0.1:4723",
+        "capabilities": {
+          "platformName": "Android",
+          "appium:automationName": "UiAutomator2",
+          "appium:deviceName": "Pixel 8",
+          "browserName": "Chrome"
+        }
+      }],
+      ["WR_to_url", {"url": "https://example.com"}],
+      ["WR_appium_quit"]
+    ]
+
+``WR_appium_android_caps`` and ``WR_appium_ios_caps`` build capabilities. ``appium_integration.gestures`` in
+``je_web_runner.utils`` has ``swipe``, ``scroll``, ``long_press``, ``pinch`` and ``double_tap``.

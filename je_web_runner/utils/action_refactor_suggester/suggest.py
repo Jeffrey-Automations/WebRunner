@@ -10,7 +10,8 @@ Pure-Python rule engine that spots common test-code smells and emits
 * Repeated click → wait → click bursts (extract a helper).
 * Magic-string assertions that look like English copy (use translation key).
 
-An action is read in the shape the executor runs, ``["WR_name", {keyword arguments}]``
+An action is read in the shape the executor runs, ``["WR_name", {keyword arguments}]`` or
+``["WR_name", [positional values]]``, whose values get the names the command has for them
 (``WR_``, a backend prefix and ``element_`` are dropped from the name; ``selector`` /
 ``test_object_name`` is the locator, ``by`` / ``object_type`` its strategy), the
 actions inside blocks included. The list may also be an object document with
@@ -26,7 +27,9 @@ from enum import Enum
 from typing import Any, Iterable, Sequence
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
-from je_web_runner.utils.flow.structure import keyword_arguments
+from je_web_runner.utils.flow.structure import action_list
+from je_web_runner.utils.linter.action_linter import known_commands
+from je_web_runner.utils.linter.argument_rules import named_arguments
 from je_web_runner.utils.linter.flow_rules import every_action
 
 
@@ -58,7 +61,6 @@ class Suggestion:
 
 _POSITIONAL_XPATH = re.compile(r"\[\d+\]")
 _ENGLISH_SENTENCE = re.compile(r"^[A-Z][\w\s\.,!?:'-]{15,}$")
-_ACTION_LIST_KEY = "webdriver_wrapper"
 _NAME_PREFIX = re.compile(r"^WR_(?:a?pw_)?(?:element_)?")
 _SLEEP_NAMES = frozenset({"sleep", "time_sleep", "wait_for_timeout"})
 _LOCATOR_ARGUMENTS = ("selector", "test_object_name")
@@ -70,9 +72,9 @@ def _text(value: Any) -> str:
     return value.lower() if isinstance(value, str) else ""
 
 
-def _step_of(action: list[Any]) -> dict[str, Any]:
-    """A ``["WR_name", {...}]`` action as the step object the rules read."""
-    arguments = keyword_arguments(action)
+def _step_of(action: list[Any], commands: dict[str, Any] | None) -> dict[str, Any]:
+    """An action list entry as the step object the rules read; ``commands`` names its positional values."""
+    arguments = named_arguments(action, commands)
     locator = next((arguments[key] for key in _LOCATOR_ARGUMENTS if isinstance(arguments.get(key), str)), None)
     return {
         "action_name": _NAME_PREFIX.sub("", action[0]),
@@ -88,16 +90,16 @@ def _steps(actions: Any) -> list[Step]:
     ``(index, step)`` for every action of ``actions``. An action inside a block (``WR_if``, a loop …)
     carries the index of the top-level action that holds it.
     """
-    if isinstance(actions, dict) and _ACTION_LIST_KEY in actions:
-        actions = actions[_ACTION_LIST_KEY]
-    if not isinstance(actions, (list, tuple)):
+    entries = actions if isinstance(actions, tuple) else action_list(actions)
+    if entries is None:
         raise ActionRefactorSuggesterError("actions must be a sequence")
+    commands = known_commands()
     steps: list[Step] = []
-    for index, action in enumerate(actions):
+    for index, action in enumerate(entries):
         if isinstance(action, dict):
             steps.append((index, action))
         elif isinstance(action, list) and action and isinstance(action[0], str):
-            steps.extend((index, _step_of(nested)) for _, nested in every_action([action]))
+            steps.extend((index, _step_of(nested, commands)) for _, nested in every_action([action]))
         else:
             raise ActionRefactorSuggesterError(f"action #{index} is not an action list or a step object")
     return steps

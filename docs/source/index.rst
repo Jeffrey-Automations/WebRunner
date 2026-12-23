@@ -1,25 +1,29 @@
-==================
+=========
 WebRunner
-==================
+=========
 
-**A cross-platform web automation framework built on Selenium**
-
-WebRunner (``je_web_runner``) simplifies browser automation with
-multi-browser support, parallel execution, automatic driver
-management, JSON-driven action scripts, and detailed report
-generation.
+WebRunner (``je_web_runner``) runs browser tests and automation from Python or from JSON action files.
+Selenium is the default backend and Playwright is optional.
 
 * **PyPI**: https://pypi.org/project/je-web-runner/
-* **GitHub**: https://github.com/Integration-Automation/WebRunner
+* **Source**: https://github.com/Jeffrey-Automations/WebRunner
 * **License**: MIT
 
-----
+.. raw:: html
 
-The documentation is split by language and by content type. Each
-language manual is organised into chapters (Getting Started, Core
-Wrappers, Actions, Backends, Reporting, Orchestration, Quality,
-Tooling, Integrations, Reference); the API book holds the
-auto-generated Python reference.
+    <video controls preload="none" width="100%" poster="_static/intro/poster_en.png" aria-label="WebRunner introduction">
+      <source src="_static/intro/intro_en.mp4" type="video/mp4">
+    </video>
+
+The video lasts 70 seconds and has captions but no sound. Its test and page are in ``examples/intro/``.
+
+The manual is written in English and in Traditional Chinese, with the same chapters. The API reference is
+generated from the source code.
+
+New here? Start with :doc:`Eng/doc/installation/installation_doc` and
+:doc:`Eng/doc/quick_start/quick_start_doc`.
+
+第一次使用？從 :doc:`Zh/doc/installation/installation_doc` 和 :doc:`Zh/doc/quick_start/quick_start_doc` 開始。
 
 .. toctree::
    :maxdepth: 2
@@ -38,10 +42,3 @@ auto-generated Python reference.
    :caption: API reference
 
    API/api_index.rst
-
-----
-
-RoadMap
--------
-
-* Project Kanban: https://github.com/orgs/Integrated-Testing-Environment/projects/4/views/1

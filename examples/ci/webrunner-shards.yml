@@ -1,7 +1,7 @@
 # Example: run a directory of WebRunner action files in three shards, then merge the shard reports.
 #
 # Copy this file to .github/workflows/ of your project and adjust `actions-dir`.
-# - The action is referenced as Integration-Automation/WebRunner@main so the example reads easily.
+# - The action is referenced as Jeffrey-Automations/WebRunner@main so the example reads easily.
 #   In a real workflow replace `main` with the full commit SHA of the release you use, like the
 #   other actions below.
 # - ubuntu-latest already has Chrome. The action files start it themselves, headless:
@@ -31,7 +31,7 @@ jobs:
 
       # Uploads reports/shard-<n>* as the artifact webrunner-reports-shard-<n>-of-3.
       - name: Run the action files of this shard
-        uses: Integration-Automation/WebRunner@main
+        uses: Jeffrey-Automations/WebRunner@main
         with:
           actions-dir: actions
           shard: ${{ matrix.shard }}/3

@@ -15,7 +15,7 @@ from selenium.webdriver.common.by import By
 from je_web_runner.element.web_element_wrapper import web_element_wrapper
 from je_web_runner.utils.exception.exceptions import WebRunnerException
 from je_web_runner.utils.logging.loggin_instance import web_runner_logger
-from je_web_runner.utils.test_object.test_object_class import TestObject
+from je_web_runner.utils.test_object.test_object_class import TestObject, normalise_strategy
 from je_web_runner.utils.test_object.test_object_record.test_object_record_class import (
     test_object_record,
 )
@@ -82,7 +82,7 @@ def _candidates(name: str) -> list[tuple[str, str]]:
 
 def _by_for(strategy: str):
     """Map a strategy string to the Selenium ``By`` constant."""
-    attr = (strategy or "").upper()
+    attr = normalise_strategy(strategy or "")
     if not hasattr(By, attr):
         raise HealingError(f"unsupported strategy for Selenium: {strategy!r}")
     return getattr(By, attr)

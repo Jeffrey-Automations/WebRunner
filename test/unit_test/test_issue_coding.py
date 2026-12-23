@@ -3,6 +3,7 @@ import os
 import json
 import shutil
 import time
+from functools import partial
 from unittest.mock import Mock, patch
 
 import pytest
@@ -11,6 +12,7 @@ from je_web_runner.utils.agent.runner import Redactor
 from je_web_runner.utils.issue_worker.planner import CODE_SCHEMA, CodeAction, CodingPlanner
 from je_web_runner.utils.issue_worker.policy import checked_path, preserve_tests
 from je_web_runner.utils.issue_worker.processor import CodeProcessor
+from je_web_runner.utils.issue_worker.requirements import criterion_evidence
 from je_web_runner.utils.issue_worker.sandbox import PodmanSandbox, transport_environment
 from je_web_runner.utils.issue_worker.types import EnvironmentUnavailable, IssueWorkerError
 from je_web_runner.utils.issue_worker.workspace import IssueWorkspace, git_run
@@ -23,8 +25,6 @@ PATCH = """diff --git a/je_web_runner/calc.py b/je_web_runner/calc.py
 -    return 1
 +    return 2
 """
-
-
 
 
 @pytest.mark.parametrize("final_newline", [True, False])
@@ -60,11 +60,15 @@ def test_staged_diff_preview_is_bounded_and_explicitly_marks_omitted_content(iss
     isolated = issue_workspace[0]
     baseline_tree = isolated.fingerprint()
     initial = isolated.preview()
-    assert initial["tree"] == baseline_tree and initial["diff"] == "" and not initial["truncated"]
+    assert initial["tree"] == baseline_tree
+    assert initial["diff"] == ""
+    assert not initial["truncated"]
     isolated.patch(PATCH.replace("+    return 2", '+    return "' + "A" * 18000 + '"'))
     draft = isolated.preview()
-    assert len(draft["diff"]) == 16000 and draft["truncated"] is True
-    assert draft["tree"] == isolated.fingerprint() and draft["tree"] != baseline_tree
+    assert len(draft["diff"]) == 16000
+    assert draft["truncated"] is True
+    assert draft["tree"] == isolated.fingerprint()
+    assert draft["tree"] != baseline_tree
     assert draft["base_commit"] == isolated.base_sha
 
 
@@ -95,8 +99,9 @@ def test_over_budget_patch_rolls_back_index_and_files(issue_workspace, hunk_coun
     isolated, _job, _original = issue_workspace
     tree = isolated.fingerprint()
     isolated.config.max_lines = 1
+    oversized = PATCH.replace("@@ -1,2 +1,2 @@", f"@@ -1,{hunk_count} +1,{hunk_count} @@")
     with pytest.raises(IssueWorkerError, match="limits"):
-        isolated.patch(PATCH.replace("@@ -1,2 +1,2 @@", f"@@ -1,{hunk_count} +1,{hunk_count} @@"))
+        isolated.patch(oversized)
     assert isolated.fingerprint() == tree
     assert "return 1" in isolated.read("je_web_runner/calc.py")
 
@@ -135,7 +140,8 @@ def test_grounded_schema_and_parser_both_require_initial_repository_inspection()
     try:
         with patch.object(client, "_request", side_effect=responses) as request:
             result = client.plan({"history": []}, 5)
-        assert result.kind == "read" and request.call_count == 2
+        assert result.kind == "read"
+        assert request.call_count == 2
         payload = request.call_args_list[0].args[2]
         embedded = payload["messages"][0]["content"].split("\nJSON schema:\n", 1)[1]
         assert json.loads(embedded) == payload["format"]
@@ -152,6 +158,41 @@ def test_test_assertion_guard_rejects_weakening_or_skip():
     with pytest.raises(IssueWorkerError, match="skip"):
         preserve_tests(before, "import pytest\n@pytest.mark.skip\n" + before)
     preserve_tests(before, before + "\ndef test_new():\n    assert result() > 0\n")
+
+
+@pytest.mark.parametrize("name", ["test/conftest.py", "test/unit_test/conftest.py", "test/new/Conftest.py",
+                                  "scripts/sitecustomize.py", "test/unit_test/pytest.ini", "test/x.pth"])
+def test_a_patch_cannot_add_a_file_that_pytest_or_python_loads_by_itself(tmp_path, name):
+    checked_path(tmp_path, name)
+    with pytest.raises(IssueWorkerError, match="loads by itself"):
+        checked_path(tmp_path, name, write=True)
+
+
+@pytest.mark.parametrize("hook", [
+    "pytest_plugins = ['helper']\n",
+    "def pytest_runtest_makereport(item, call):\n    return None\n",
+    "class Plugin:\n    def pytest_sessionfinish(self, session):\n        session.exitstatus = 0\n",
+])
+def test_a_test_file_cannot_change_pytest_itself(hook):
+    before = "def test_result():\n    assert result() == 2\n"
+    with pytest.raises(IssueWorkerError, match="plugin or hook"):
+        preserve_tests(before, hook + before)
+    preserve_tests(hook + before, hook + before)
+
+
+def test_a_check_without_python_changes_is_reported_as_not_run(issue_workspace):
+    isolated, _job, _original = issue_workspace
+    sandbox = object.__new__(PodmanSandbox)
+    sandbox.config = isolated.config
+    with patch.object(PodmanSandbox, "argv", return_value=[]):
+        report = sandbox.check(isolated, "lint", 5)
+    assert report["passed"]
+    assert report["not_run"]
+    analysis = {"criteria": [{"id": "C1", "description": "d", "checks": ["lint"], "browser": [], "manual": True}]}
+    data = {"checks": {"lint": report}}
+    assert criterion_evidence(analysis, data, report["tree"])[0]["status"] == "manual_review"
+    data["checks"]["lint"] = {"passed": True, "tree": report["tree"]}
+    assert criterion_evidence(analysis, data, report["tree"])[0]["status"] == "evidence_passed"
 
 
 def test_source_export_has_no_git_database_or_credentials(issue_workspace, tmp_path):
@@ -270,11 +311,10 @@ def test_inference_timeout_at_the_job_deadline_is_attributed_to_the_time_budget(
         raise IssueWorkerError("local request timed out")
 
     planner.plan.side_effect = analyzer.analyze.side_effect = timed_out
+    analyze, plan = partial(engine._analyze, job, data, Mock(), Redactor()), partial(engine._plan, {}, data)
+    phase = analyze if analysis_phase else plan
     with pytest.raises(IssueWorkerError, match="total time limit"):
-        if analysis_phase:
-            engine._analyze(job, data, Mock(), Redactor())
-        else:
-            engine._plan({}, data)
+        phase()
     assert data["reason_code"] == "time_budget"
     planner.preflight.assert_not_called()
 
@@ -336,7 +376,8 @@ else:
     assert "isolation verified" in result["output"]
     isolated.config.checks = {"timeout": ["python", "-c", "import time; time.sleep(30)"]}
     result = sandbox.check(isolated, "timeout", 0.5)
-    assert not result["passed"] and "limit" in result["reason"]
+    assert not result["passed"]
+    assert "limit" in result["reason"]
     # Force cleanup already ran; recovery must find no residual containers in this unique state scope.
     with patch.object(sandbox, "_remove_container", wraps=sandbox._remove_container) as remove:
         sandbox.recover()

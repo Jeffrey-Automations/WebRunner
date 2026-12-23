@@ -3,13 +3,16 @@
 Validate action JSON structure to surface errors before execution.
 
 Action format accepted by the executor:
+
 - top-level value is either a ``list`` of actions, or a ``dict`` with key
   ``"webdriver_wrapper"`` whose value is a list of actions.
 - each action is itself a list of length 1, 2, or 3:
+
   - ``[command_name]``                              -- no-argument call
   - ``[command_name, {kwargs}]``                    -- keyword-argument call
   - ``[command_name, [positional]]``                -- positional-argument call
   - ``[command_name, [positional], {kwargs}]``      -- mixed positional + kwargs
+
 - the actions a block command holds (``WR_if`` ``then`` / ``otherwise``, the ``do`` of the loops,
   ``WR_try`` …) and those of ``meta.setup`` / ``meta.teardown`` have the same shape.
 """
@@ -19,11 +22,9 @@ from typing import Iterable
 
 from je_web_runner.utils.exception.exception_tags import executor_data_error, executor_list_error
 from je_web_runner.utils.exception.exceptions import WebRunnerExecuteException
-from je_web_runner.utils.flow.structure import misshapen_blocks, nested_actions
+from je_web_runner.utils.flow.structure import ACTION_LIST_KEY, misshapen_blocks, nested_actions
 from je_web_runner.utils.json.json_file.json_file import read_action_json
 from je_web_runner.utils.logging.loggin_instance import web_runner_logger
-
-ACTION_LIST_KEY = "webdriver_wrapper"
 
 
 def _extract_action_list(data: list | dict) -> list:

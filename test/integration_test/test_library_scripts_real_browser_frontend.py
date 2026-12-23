@@ -88,7 +88,8 @@ def test_viewport_audit(page):
 
 def test_virtual_keyboard(page):
     snapshot = keyboard.parse_snapshot(_both_ways(page, keyboard.HARVEST_SCRIPT))
-    assert snapshot.viewport_width > 0 and snapshot.viewport_height > 0
+    assert snapshot.viewport_width > 0
+    assert snapshot.viewport_height > 0
     assert snapshot.scale == 1
 
 

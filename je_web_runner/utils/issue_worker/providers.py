@@ -18,6 +18,10 @@ MANAGED = {"automation-running", "automation-review", "automation-needs-info",
            "automation-failed", "automation-cancelled"}
 LABELS = {"awaiting_review": "automation-review", "needs_info": "automation-needs-info",
           "failed": "automation-failed", "cancelled": "automation-cancelled"}
+_ISSUES = "/issues/"
+_COMMENTS = "/comments"
+_JIRA_ISSUE = "/rest/api/3/issue/"
+_JIRA_COMMENT = "/comment"
 
 
 def safe_snapshot(snapshot: IssueSnapshot, config: IssueWorkerConfig) -> IssueSnapshot:
@@ -109,11 +113,11 @@ class GitHubIssues:
     def fetch(self, external_id: str) -> IssueSnapshot:
         """Read an issue and up to its last twenty human comments as requirements."""
         IssueSnapshot("github", external_id, "", "", "")
-        path = self.prefix + "/issues/" + external_id
+        path = self.prefix + _ISSUES + external_id
         item = self.client.request("GET", path)
         if "pull_request" in item:
             raise IssueWorkerError("pull requests are not eligible issues")
-        comments = deque((row.get("body", "") for row in self._pages(path + "/comments")
+        comments = deque((row.get("body", "") for row in self._pages(path + _COMMENTS)
                           if row.get("user", {}).get("login", "").casefold() != self.bot.casefold()), maxlen=20)
         owners = [row["login"] for row in item.get("assignees", [])]
         return safe_snapshot(IssueSnapshot(
@@ -128,7 +132,7 @@ class GitHubIssues:
         current = self.fetch(snapshot.external_id)
         if not claimable(current, snapshot, self.bot):
             raise IssueWorkerError("issue eligibility or requirements changed before claim")
-        path = self.prefix + "/issues/" + snapshot.external_id
+        path = self.prefix + _ISSUES + snapshot.external_id
         self.client.request("POST", path + "/assignees", payload={"assignees": [self.bot]})
         self.client.request("POST", path + "/labels", payload={"labels": ["automation-running"]})
         return self.fetch(snapshot.external_id)
@@ -137,16 +141,16 @@ class GitHubIssues:
         """Update one bot-owned progress comment and only managed labels."""
         self.authorize()
         current = self.fetch(snapshot.external_id)
-        path = self.prefix + "/issues/" + snapshot.external_id
+        path = self.prefix + _ISSUES + snapshot.external_id
         marker = f"<!-- webrunner-issue:{snapshot.key} -->"
         payload = {"body": marker + "\n" + message}
-        comments = list(self._pages(path + "/comments"))
+        comments = list(self._pages(path + _COMMENTS))
         existing = next((row for row in comments if marker in (row.get("body") or "")
                          and row.get("user", {}).get("login", "").casefold() == self.bot.casefold()), None)
         if existing:
             self.client.request("PATCH", self.prefix + f"/issues/comments/{existing['id']}", payload=payload)
         else:
-            self.client.request("POST", path + "/comments", payload=payload)
+            self.client.request("POST", path + _COMMENTS, payload=payload)
         if current.assignee != self.bot or current.closed:
             return
         target = LABELS.get(status, "automation-running")
@@ -210,9 +214,9 @@ class JiraIssues:
         IssueSnapshot("jira", external_id, "", "", "")
         if external_id.rsplit("-", 1)[0] not in self.config.jira_projects:
             raise IssueWorkerError("Jira issue is outside the project allowlist")
-        path = "/rest/api/3/issue/" + external_id
+        path = _JIRA_ISSUE + external_id
         item = self.client.request("GET", path)
-        comments = self.client.request("GET", path + "/comment", params={"orderBy": "-created", "maxResults": 20})
+        comments = self.client.request("GET", path + _JIRA_COMMENT, params={"orderBy": "-created", "maxResults": 20})
         human = [adf_text(row.get("body")) for row in reversed(comments.get("comments", []))
                  if row.get("author", {}).get("accountId") != self.bot]
         fields = item["fields"]
@@ -230,7 +234,7 @@ class JiraIssues:
         current = self.fetch(snapshot.external_id)
         if not claimable(current, snapshot, self.bot):
             raise IssueWorkerError("issue eligibility or requirements changed before claim")
-        self.client.request("PUT", "/rest/api/3/issue/" + snapshot.external_id, payload={
+        self.client.request("PUT", _JIRA_ISSUE + snapshot.external_id, payload={
             "fields": {"assignee": {"accountId": self.bot}},
             "update": {"labels": [{"add": "automation-running"}]},
         })
@@ -240,7 +244,7 @@ class JiraIssues:
         """Update one bot-owned comment with Jira's paginated comment API."""
         self.authorize()
         current = self.fetch(snapshot.external_id)
-        path = "/rest/api/3/issue/" + snapshot.external_id
+        path = _JIRA_ISSUE + snapshot.external_id
         marker = f"[webrunner-issue:{snapshot.key}]"
         rows = self._comments(path)
         existing = next((row for row in rows if marker in adf_text(row.get("body"))
@@ -249,7 +253,7 @@ class JiraIssues:
         if existing:
             self.client.request("PUT", path + f"/comment/{existing['id']}", payload=payload)
         else:
-            self.client.request("POST", path + "/comment", payload=payload)
+            self.client.request("POST", path + _JIRA_COMMENT, payload=payload)
         if current.assignee == self.bot and not current.closed:
             target = LABELS.get(status, "automation-running")
             remove = set(current.labels) & (MANAGED - {target})
@@ -261,7 +265,7 @@ class JiraIssues:
     def _comments(self, path: str) -> list[dict[str, Any]]:
         rows: list[dict[str, Any]] = []
         while True:
-            page = self.client.request("GET", path + "/comment", params={"startAt": len(rows), "maxResults": 100})
+            page = self.client.request("GET", path + _JIRA_COMMENT, params={"startAt": len(rows), "maxResults": 100})
             batch = page.get("comments", [])
             rows.extend(batch)
             if not batch or len(rows) >= page.get("total", len(rows)):

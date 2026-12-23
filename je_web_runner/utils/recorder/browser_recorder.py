@@ -55,6 +55,7 @@ from typing import Any, Callable, Iterable, Mapping, Optional
 from je_web_runner.utils.exception.exceptions import WebRunnerException
 from je_web_runner.utils.json.json_file.json_file import write_action_json
 from je_web_runner.utils.logging.loggin_instance import web_runner_logger
+from je_web_runner.utils.logging.redaction import MASKED_VALUE, SENSITIVE_WORDS, mask_url
 
 
 class RecorderError(WebRunnerException):
@@ -253,15 +254,11 @@ _DRAIN_JS = (
 
 _RESET_JS = "window.__wr_recorder_installed = false; window.__wr_events = [];"
 
-MASKED_VALUE = "***MASKED***"
 BACKEND_SELENIUM = "selenium"
 BACKEND_PLAYWRIGHT = "playwright"
 
-_SENSITIVE_WORDS = r"passw(?:or)?d|card[-_]?number|cvv|cvc|ssn|secret|token|api[-_]?key|otp|passcode"
-_SENSITIVE_NAME_RE = re.compile(f"({_SENSITIVE_WORDS})", re.IGNORECASE)
+_SENSITIVE_NAME_RE = re.compile(SENSITIVE_WORDS, re.IGNORECASE)
 _LONG_DIGIT_RE = re.compile(r"^\d{13,19}$")
-_URL_SECRET_RE = re.compile(f"([?&#;][^=&#;]*(?:{_SENSITIVE_WORDS})[^=&#;]*=)[^&#;]*", re.IGNORECASE)
-_URL_USERINFO_RE = re.compile(r"(//[^/@:?#]*:)[^/@?#]*@")
 _VALUE_EVENT_TYPES = frozenset({"input", "select"})
 
 # The named keys the script records, with the name ``WR_press_keys`` knows each by
@@ -346,16 +343,6 @@ def emitted_commands(backend: str = BACKEND_SELENIUM) -> frozenset[str]:
     return frozenset(_backend(backend).commands.values())
 
 
-def mask_url(url: str) -> str:
-    """
-    遮罩 URL 中的密碼與敏感參數值
-    Mask the password of ``user:password@host`` and the value of every query or
-    fragment parameter whose name looks sensitive (``token``, ``api_key`` …).
-    """
-    without_password = _URL_USERINFO_RE.sub(rf"\g<1>{MASKED_VALUE}@", url)
-    return _URL_SECRET_RE.sub(rf"\g<1>{MASKED_VALUE}", without_password)
-
-
 def _looks_sensitive(selector: str, value: str) -> bool:
     if not isinstance(value, str):
         return False
@@ -375,25 +362,27 @@ def mask_sensitive_events(events: Iterable[dict]) -> list[dict]:
     event's ``url``, and the ``key`` of a ``key`` event that is not a named key
     (a typed character must never be kept).
     """
-    masked: list[dict] = []
-    for event in events:
-        copy = dict(event)
-        if copy.get("type") in _VALUE_EVENT_TYPES and not copy.get("masked"):
-            value = copy.get("value", "")
-            if _looks_sensitive(copy.get("selector", ""), value):
-                copy["value"] = MASKED_VALUE
-                copy["masked"] = True
-        if copy.get("type") == "assert" and not copy.get("masked"):
-            if _looks_sensitive(copy.get("selector", ""), copy.get("text", "")):
-                copy["text"] = MASKED_VALUE
-                copy["masked"] = True
-        if copy.get("type") == "key" and _named_key(copy.get("key"), _KEY_NAMES) is None:
-            copy["key"] = MASKED_VALUE
-            copy["masked"] = True
-        if isinstance(copy.get("url"), str):
-            copy["url"] = mask_url(copy["url"])
-        masked.append(copy)
-    return masked
+    return [_masked_event(event) for event in events]
+
+
+def _typed_field(kind: Any) -> str | None:
+    """The field of an event of type ``kind`` that holds what the page shows or the user typed."""
+    if kind in _VALUE_EVENT_TYPES:
+        return "value"
+    return "text" if kind == "assert" else None
+
+
+def _masked_event(event: dict) -> dict:
+    """A copy of ``event`` without the secrets it holds."""
+    copy = dict(event)
+    field = _typed_field(copy.get("type"))
+    if field and not copy.get("masked") and _looks_sensitive(copy.get("selector", ""), copy.get(field, "")):
+        copy.update({field: MASKED_VALUE, "masked": True})
+    if copy.get("type") == "key" and _named_key(copy.get("key"), _KEY_NAMES) is None:
+        copy.update({"key": MASKED_VALUE, "masked": True})
+    if isinstance(copy.get("url"), str):
+        copy["url"] = mask_url(copy["url"])
+    return copy
 
 
 def _resolve_driver(driver_or_wrapper) -> Any:

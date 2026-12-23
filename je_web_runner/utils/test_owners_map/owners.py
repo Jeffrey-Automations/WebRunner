@@ -100,14 +100,19 @@ def load_codeowners_file(path: str | Path) -> OwnersFile:
     return parse_codeowners(p.read_text(encoding="utf-8"))
 
 
+_ABSOLUTE_PATH_RE = re.compile(r"/|[A-Za-z]:/")
+
+
 def pattern_matches(pattern: str, path: str) -> bool:
     """
     Whether the CODEOWNERS ``pattern`` owns the ``/``-separated ``path``, as GitHub reads it.
 
     ``*`` stays inside one path segment and ``**`` crosses them (``**/`` also matches no directory);
-    a leading ``/`` anchors the pattern at the root, otherwise it may start at any directory. A
-    pattern that ends in ``/``, or whose last segment has no ``*``, names a file or a directory and
-    owns everything below it (``/apps/github`` owns ``apps/github/hook.py``); one whose last segment
+    a ``/`` at the start or in the middle anchors the pattern at the root (``apps/web/`` does not own
+    ``old/apps/web/x.py``), otherwise it may start at any directory. The root of an absolute ``path``
+    is not known here, so there an anchored pattern may start at any directory too. A pattern that
+    ends in ``/``, or whose last segment has no ``*``, names a file or a directory and owns everything
+    below it (``/apps/github`` owns ``apps/github/hook.py``); one whose last segment
     has a ``*`` owns only what that segment matches (``docs/*`` does not own ``docs/guide/intro.md``).
     """
     if pattern == "*":
@@ -117,10 +122,8 @@ def pattern_matches(pattern: str, path: str) -> bool:
              .replace(r"\*\*/", "(?:.*/)?")
              .replace(r"\*\*", ".*")
              .replace(r"\*", "[^/]*"))
-    if pat.startswith("/"):
-        regex = "^" + regex[1:]
-    else:
-        regex = "(^|/)" + regex
+    anchored = "/" in pat and _ABSOLUTE_PATH_RE.match(path) is None
+    regex = ("^" if anchored else "(^|/)") + regex.removeprefix("/")
     names_a_directory = pattern.endswith("/") or "*" not in pat.rsplit("/", 1)[-1]
     regex += "(/|$)" if names_a_directory else "$"
     return re.search(regex, path) is not None

@@ -90,10 +90,8 @@ def _in_package(function: Any) -> bool:
     return isinstance(function, FunctionType) and str(function.__module__).startswith(_PACKAGE)
 
 
-def _referenced(function: FunctionType) -> Iterator[tuple[str, Any]]:
-    """``(name, value)`` for what ``function`` refers to: globals, attributes of package modules, closure."""
-    names = set(_code_names(function.__code__))
-    scope = function.__globals__
+def _named_values(names: set[str], scope: dict[str, Any]) -> Iterator[tuple[str, Any]]:
+    """What each of ``names`` is in ``scope``; for one that is no global, ``None`` and the package modules' own."""
     modules = [scope[name] for name in names
                if isinstance(scope.get(name), ModuleType) and scope[name].__name__.startswith(_PACKAGE)]
     for name in names:
@@ -101,9 +99,12 @@ def _referenced(function: FunctionType) -> Iterator[tuple[str, Any]]:
             yield name, scope[name]
             continue
         yield name, None
-        for module in modules:
-            if name in vars(module):
-                yield name, vars(module)[name]
+        yield from ((name, vars(module)[name]) for module in modules if name in vars(module))
+
+
+def _referenced(function: FunctionType) -> Iterator[tuple[str, Any]]:
+    """``(name, value)`` for what ``function`` refers to: globals, attributes of package modules, closure."""
+    yield from _named_values(set(_code_names(function.__code__)), function.__globals__)
     for default in (*(function.__defaults__ or ()), *(function.__kwdefaults__ or {}).values()):
         yield "", default
     for cell in function.__closure__ or ():

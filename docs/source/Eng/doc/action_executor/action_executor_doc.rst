@@ -1,424 +1,121 @@
-Action Executor
-===============
+Action files
+============
 
-Overview
---------
+An action file is a list of commands that the executor runs in order. This page describes the format, variables,
+control flow, reuse, and what happens when something fails.
 
-The Action Executor is a powerful engine that maps command strings to callable functions.
-It allows you to define automation scripts as JSON action lists, enabling data-driven automation workflows.
+Every command, with its arguments, is in ``docs/reference/command_reference.md`` in the repository, and in
+``webrunner --list-commands``.
 
-The executor also registers an allowlist of Python built-in functions (``SAFE_BUILTINS``: ``print``, ``len``, ``sorted``, ``sum`` …), so you can call them from action lists; ``eval``, ``exec``, ``open`` and the like are not registered.
+.. contents:: On this page
+   :local:
+   :depth: 1
 
-Action Format
--------------
+Actions
+-------
 
-Each action is a list with the command name and optional parameters:
-
-.. code-block:: python
-
-    ["command_name"]                        # No parameters
-    ["command_name", {"key": "value"}]      # Keyword arguments
-    ["command_name", [arg1, arg2]]          # Positional arguments
-
-Basic Usage
------------
+An action is a list: the command name, then its arguments.
 
 .. code-block:: python
 
-    from je_web_runner import execute_action
+    ["command"]                              # no arguments
+    ["command", {"key": "value"}]            # keyword arguments
+    ["command", [arg1, arg2]]                # positional arguments
+    ["command", [arg1], {"key": "value"}]    # both
 
-    actions = [
-        ["WR_get_webdriver_manager", {"webdriver_name": "chrome"}],
-        ["WR_to_url", {"url": "https://www.google.com"}],
-        ["WR_implicitly_wait", {"time_to_wait": 2}],
-        ["WR_SaveTestObject", {"test_object_name": "q", "object_type": "name"}],
-        ["WR_find_element", {"element_name": "q"}],
-        ["WR_click_element"],
-        ["WR_input_to_element", {"input_value": "WebRunner"}],
-        ["WR_quit"]
-    ]
-
-    result = execute_action(actions)
-
-The ``execute_action()`` function returns a dict mapping each action
-(``"execute: <action>"``) to its return value. A repeated identical action
-gets ``#2``, ``#3`` … appended to its key, so every step's outcome is kept.
-
-A failed action is recorded in that dict and the next one runs. To run one action and
-get its value back instead, use ``execute_one``: it goes through the same command gates,
-retry policy and failure screenshots, prints nothing, and raises
-``WebRunnerExecuteException`` (the original error is its ``__cause__``) when the action
-fails:
-
-.. code-block:: python
-
-    from je_web_runner import execute_one
-
-    url = execute_one(["WR_get_current_url"])
-
-A failed Selenium wrapper call (``WR_to_url``, ``WR_element_click``,
-``WR_element_assert`` …) is recorded and then fails its action, as the
-Playwright commands do. ``executor.set_raise_wrapper_errors(False)`` (or
-``WR_set_raise_wrapper_errors`` with ``[false]`` first in an action file) lets it
-pass again, the behaviour before the default changed.
-
-Available Commands
-------------------
-
-**WebDriver Manager:**
-
-.. list-table::
-   :header-rows: 1
-   :widths: 40 60
-
-   * - Command
-     - Description
-   * - ``WR_get_webdriver_manager``
-     - Create a new WebDriver (params: ``webdriver_name``, ``options``)
-   * - ``WR_change_index_of_webdriver``
-     - Switch to a WebDriver by index
-   * - ``WR_quit``
-     - Quit all WebDrivers
-   * - ``WR_single_quit``
-     - Quit the current single WebDriver
-
-**Navigation:**
-
-.. list-table::
-   :header-rows: 1
-   :widths: 40 60
-
-   * - Command
-     - Description
-   * - ``WR_to_url``
-     - Navigate to URL (param: ``url``)
-   * - ``WR_forward``
-     - Go forward
-   * - ``WR_back``
-     - Go back
-   * - ``WR_refresh``
-     - Refresh the page
-
-**Element Finding:**
-
-.. list-table::
-   :header-rows: 1
-   :widths: 40 60
-
-   * - Command
-     - Description
-   * - ``WR_find_element``
-     - Find single element by saved test object name (param: ``element_name``)
-   * - ``WR_find_elements``
-     - Find multiple elements by saved test object name
-
-**Wait:**
-
-.. list-table::
-   :header-rows: 1
-   :widths: 40 60
-
-   * - Command
-     - Description
-   * - ``WR_implicitly_wait``
-     - Set implicit wait (param: ``time_to_wait``)
-   * - ``WR_explict_wait``
-     - Explicit wait with condition
-   * - ``WR_set_script_timeout``
-     - Set script timeout
-   * - ``WR_set_page_load_timeout``
-     - Set page load timeout
-
-**Mouse Actions:**
-
-.. list-table::
-   :header-rows: 1
-   :widths: 40 60
-
-   * - Command
-     - Description
-   * - ``WR_left_click``
-     - Left click (on saved test object or current position)
-   * - ``WR_right_click``
-     - Right click
-   * - ``WR_left_double_click``
-     - Double click
-   * - ``WR_left_click_and_hold``
-     - Click and hold
-   * - ``WR_release``
-     - Release held button
-   * - ``WR_drag_and_drop``
-     - Drag from source to target (test object names)
-   * - ``WR_drag_and_drop_offset``
-     - Drag to offset
-   * - ``WR_move_to_element``
-     - Hover over element (test object name)
-   * - ``WR_move_to_element_with_offset``
-     - Hover with offset
-   * - ``WR_move_by_offset``
-     - Move mouse by offset
-
-**Keyboard:**
-
-.. list-table::
-   :header-rows: 1
-   :widths: 40 60
-
-   * - Command
-     - Description
-   * - ``WR_press_key``
-     - Press a key
-   * - ``WR_release_key``
-     - Release a key
-   * - ``WR_send_keys``
-     - Send keys globally
-   * - ``WR_send_keys_to_element``
-     - Send keys to saved test object
-
-**Action Chain:**
-
-.. list-table::
-   :header-rows: 1
-   :widths: 40 60
-
-   * - Command
-     - Description
-   * - ``WR_perform``
-     - Execute queued actions
-   * - ``WR_reset_actions``
-     - Clear action queue
-   * - ``WR_pause``
-     - Pause in chain
-   * - ``WR_scroll``
-     - Scroll page
-
-**Cookies:**
-
-.. list-table::
-   :header-rows: 1
-   :widths: 40 60
-
-   * - Command
-     - Description
-   * - ``WR_get_cookies``
-     - Get all cookies
-   * - ``WR_get_cookie``
-     - Get a specific cookie
-   * - ``WR_add_cookie``
-     - Add a cookie
-   * - ``WR_delete_cookie``
-     - Delete a cookie
-   * - ``WR_delete_all_cookies``
-     - Delete all cookies
-
-**JavaScript:**
-
-.. list-table::
-   :header-rows: 1
-   :widths: 40 60
-
-   * - Command
-     - Description
-   * - ``WR_execute``
-     - Execute JavaScript
-   * - ``WR_execute_script``
-     - Execute script
-   * - ``WR_execute_async_script``
-     - Execute async script
-
-**Window:**
-
-.. list-table::
-   :header-rows: 1
-   :widths: 40 60
-
-   * - Command
-     - Description
-   * - ``WR_maximize_window``
-     - Maximize window
-   * - ``WR_minimize_window``
-     - Minimize window
-   * - ``WR_fullscreen_window``
-     - Full screen
-   * - ``WR_set_window_size``
-     - Set window size
-   * - ``WR_set_window_position``
-     - Set window position
-   * - ``WR_get_window_position``
-     - Get window position
-   * - ``WR_get_window_rect``
-     - Get window rect
-   * - ``WR_set_window_rect``
-     - Set window rect
-
-**Screenshot & Logging:**
-
-.. list-table::
-   :header-rows: 1
-   :widths: 40 60
-
-   * - Command
-     - Description
-   * - ``WR_get_screenshot_as_png``
-     - Get screenshot as PNG bytes
-   * - ``WR_get_screenshot_as_base64``
-     - Get screenshot as base64
-   * - ``WR_get_log``
-     - Get browser logs
-
-**Element Interaction:**
-
-.. list-table::
-   :header-rows: 1
-   :widths: 40 60
-
-   * - Command
-     - Description
-   * - ``WR_click_element``
-     - Click the current element
-   * - ``WR_input_to_element``
-     - Type text into element
-   * - ``WR_element_clear``
-     - Clear element content
-   * - ``WR_element_submit``
-     - Submit form
-   * - ``WR_element_get_attribute``
-     - Get element attribute
-   * - ``WR_element_get_property``
-     - Get element property
-   * - ``WR_element_get_dom_attribute``
-     - Get DOM attribute
-   * - ``WR_element_is_displayed``
-     - Check if element is visible
-   * - ``WR_element_is_enabled``
-     - Check if element is enabled
-   * - ``WR_element_is_selected``
-     - Check if element is selected
-   * - ``WR_element_value_of_css_property``
-     - Get CSS property
-   * - ``WR_element_screenshot``
-     - Take element screenshot
-   * - ``WR_element_change_web_element``
-     - Switch active element
-   * - ``WR_element_check_current_web_element``
-     - Validate element properties
-   * - ``WR_element_get_select``
-     - Get Select for dropdown
-
-**Test Object:**
-
-.. list-table::
-   :header-rows: 1
-   :widths: 40 60
-
-   * - Command
-     - Description
-   * - ``WR_SaveTestObject``
-     - Save a test object (params: ``test_object_name``, ``object_type``)
-   * - ``WR_CleanTestObject``
-     - Clear all saved test objects
-
-**Report:**
-
-.. list-table::
-   :header-rows: 1
-   :widths: 40 60
-
-   * - Command
-     - Description
-   * - ``WR_generate_html``
-     - Generate HTML report string
-   * - ``WR_generate_html_report``
-     - Save HTML report to file
-   * - ``WR_generate_json``
-     - Generate JSON report dicts
-   * - ``WR_generate_json_report``
-     - Save JSON report to file
-   * - ``WR_generate_xml``
-     - Generate XML report
-   * - ``WR_generate_xml_report``
-     - Save XML report to file
-
-**Other:**
-
-.. list-table::
-   :header-rows: 1
-   :widths: 40 60
-
-   * - Command
-     - Description
-   * - ``WR_switch``
-     - Switch context (frame, window, alert)
-   * - ``WR_check_current_webdriver``
-     - Validate WebDriver properties
-   * - ``WR_set_record_enable``
-     - Enable/disable test recording
-   * - ``WR_execute_action``
-     - Nested execute action list
-   * - ``WR_execute_files``
-     - Execute from JSON files
-   * - ``WR_add_package_to_executor``
-     - Add a Python package to executor
-   * - ``WR_add_package_to_callback_executor``
-     - Add a Python package to callback executor
-
-Execute from JSON Files
------------------------
-
-.. code-block:: python
-
-    from je_web_runner import execute_files
-
-    # Execute actions from multiple JSON files
-    results = execute_files(["actions1.json", "actions2.json"])
-
-JSON file format:
+A file holds a list of actions, or an object with the actions under ``webdriver_wrapper`` and settings under
+``meta`` (see `File Settings`_). Both are JSON.
 
 .. code-block:: json
 
     [
-        ["WR_get_webdriver_manager", {"webdriver_name": "chrome"}],
-        ["WR_to_url", {"url": "https://example.com"}],
-        ["WR_quit"]
+      ["WR_new_driver", {"webdriver_name": "chrome"}],
+      ["WR_to_url", {"url": "https://example.com"}],
+      ["WR_find_element_by", {"selector": "a"}],
+      ["WR_element_click"],
+      ["WR_quit_all"]
     ]
 
-Dict Format Input
------------------
+Check a file without running it with ``webrunner --lint FILE``. It finds unknown commands, misspelt or missing
+arguments, legacy names and more.
 
-The executor also accepts a dict with a ``"webdriver_wrapper"`` key:
+Running actions
+---------------
 
-.. code-block:: python
-
-    execute_action({
-        "webdriver_wrapper": [
-            ["WR_get_webdriver_manager", {"webdriver_name": "chrome"}],
-            ["WR_quit"]
-        ]
-    })
-
-Add Custom Commands
--------------------
-
-Register your own functions as executor commands:
+From the command line, ``webrunner -e FILE`` runs one file and ``webrunner -d DIR`` a directory
+(:doc:`../cli/cli_doc`). From Python:
 
 .. code-block:: python
 
-    from je_web_runner import add_command_to_executor
+    from je_web_runner import execute_action, execute_files, execute_one
 
-    def my_custom_function(param1, param2):
-        print(f"Custom: {param1}, {param2}")
+    results = execute_action([["WR_to_url", {"url": "https://example.com"}], ["WR_get_title"]])
+    url = execute_one(["WR_get_current_url"])
+    execute_files(["login.json", "checkout.json"])
 
-    add_command_to_executor({"my_command": my_custom_function})
+* ``execute_action`` runs a list and returns a dict from ``"execute: <action>"`` to the action's result. A repeated
+  action gets ``#2``, ``#3`` and so on after its key. A failed action is recorded with its error and the next
+  one runs.
+* ``execute_one`` runs one action and returns its value. It raises ``WebRunnerExecuteException`` when the action
+  fails, with the original error as its cause. It prints nothing.
+* ``execute_files`` runs several files and returns their results in a list.
 
-    # Now use it in action lists
-    execute_action([
-        ["my_command", {"param1": "hello", "param2": "world"}]
-    ])
+Commands you will use most
+--------------------------
 
-.. note::
+.. list-table::
+   :header-rows: 1
+   :widths: 22 78
 
-   Only ``types.MethodType`` and ``types.FunctionType`` are accepted.
-   Passing other callable types will raise ``WebRunnerAddCommandException``.
+   * - Task
+     - Commands
+   * - Browser
+     - ``WR_new_driver``, ``WR_change_index_of_webdriver``, ``WR_attach_to_existing_browser``, ``WR_quit_current``,
+       ``WR_quit_all``
+   * - Navigation
+     - ``WR_to_url``, ``WR_back``, ``WR_forward``, ``WR_refresh``, ``WR_get_current_url``, ``WR_get_title``
+   * - Find
+     - ``WR_find_element_by`` (``selector``, ``by``), ``WR_find_elements_by``, ``WR_find_recorded_element``
+   * - Wait
+     - ``WR_wait_for_element`` (``state``: ``present``, ``visible``, ``clickable``, ``hidden``), ``WR_wait_for_url``,
+       ``WR_wait_for_title``, ``WR_wait_for_ready_state``, ``WR_sleep``
+   * - Act on the current element
+     - ``WR_element_click``, ``WR_element_input``, ``WR_element_clear``, ``WR_element_check``,
+       ``WR_element_uncheck``, ``WR_element_hover``, ``WR_element_select_by_value``,
+       ``WR_element_select_by_visible_text``, ``WR_element_submit``
+   * - Read the current element
+     - ``WR_element_inner_text``, ``WR_element_get_attribute``, ``WR_element_is_displayed``
+   * - Keyboard and mouse
+     - ``WR_press_keys``; ``WR_left_click``, ``WR_drag_and_drop`` and the other queued mouse commands, then
+       ``WR_perform``
+   * - Check
+     - ``WR_assert_title``, ``WR_element_assert``, ``WR_check_current_webdriver``, ``WR_assert_var``
+   * - Windows, frames, dialogs
+     - ``WR_new_window``, ``WR_switch_to_window_by_url``, ``WR_close_window``, ``WR_iframe_switch_chain``,
+       ``WR_switch``, ``WR_alert_accept``, ``WR_alert_dismiss``
+   * - Screenshots and PDF
+     - ``WR_save_screenshot``, ``WR_save_full_page_screenshot``, ``WR_print_page``
+   * - Cookies
+     - ``WR_get_cookies``, ``WR_add_cookie``, ``WR_save_cookies``, ``WR_load_cookies``, ``WR_delete_all_cookies``
+   * - Files
+     - ``WR_upload_file``, ``WR_set_download_directory``, ``WR_wait_for_download``
+   * - JavaScript
+     - ``WR_execute_script``, ``WR_execute_async_script``
+   * - HTTP
+     - ``WR_http_get``, ``WR_http_post``, ``WR_http_assert_status``, ``WR_http_assert_json_contains``
+   * - Reports
+     - ``WR_set_record_enable``, ``WR_generate_all_reports``
+
+The Playwright commands start with ``WR_pw_``. :doc:`../backends/backends_doc` lists them next to these.
+
+``WR_sleep`` waits a fixed number of seconds. Prefer a wait command: it returns as soon as the page is ready and
+fails with a clear message when it is not.
+
+The executor also registers harmless Python built-ins such as ``print``, ``len`` and ``sorted``. ``eval``, ``exec``
+and ``open`` are not available.
+
+Older names such as ``WR_get_webdriver_manager``, ``WR_SaveTestObject`` and ``WR_quit`` still work.
+``webrunner --migrate PATH`` rewrites them.
 
 Variables
 ---------
@@ -542,7 +239,7 @@ in place, so a shared flow is written once.
         ["WR_find_element_by", {"selector": "#user"}],
         ["WR_element_input", {"input_value": "${user}"}],
     ]
-    
+
     # flows/checkout.json
     [
         ["WR_call_file", {"path": "login.json", "params": {"base": "${ENV.BASE_URL}", "user": "alice"}}],
@@ -565,7 +262,37 @@ in place, so a shared flow is written once.
   no parameters, resolves paths from the working directory, and records a
   failure without failing its own action.
 
-File ``meta``
+Shared Locators
+---------------
+
+A locator file names the elements of a project in one place, so a change to the page is one edit:
+
+.. code-block:: json
+
+    {
+      "login_button": {"by": "css selector", "value": "#login"},
+      "user_field": {"by": "id", "value": "user"}
+    }
+
+.. code-block:: json
+
+    [
+      ["WR_load_locators", {"path": "locators.json"}],
+      ["WR_find_recorded_element", {"element_name": "user_field"}],
+      ["WR_element_input", {"input_value": "alice"}],
+      ["WR_find_recorded_element", {"element_name": "login_button"}],
+      ["WR_element_click"]
+    ]
+
+* ``by`` is a Selenium strategy: ``css selector`` (the default), ``id``, ``name``, ``xpath``, ``class name``,
+  ``tag name``, ``link text`` or ``partial link text``.
+* ``path`` is relative to the action file. ``--locators FILE`` or ``locators = ["locators.json"]`` in the project
+  configuration loads a file for the whole run.
+* ``WR_save_locator`` (``name``, ``value``, ``by``) stores one locator.
+* The recorded-name commands of both backends take the name: ``WR_find_recorded_element``,
+  ``WR_pw_find_element_with_test_object_record``.
+
+File Settings
 -------------
 
 An object document carries its actions under ``webdriver_wrapper`` and settings
@@ -638,6 +365,62 @@ kept per context with ``contextvars``: every thread of ``--parallel`` and every 
 ``--parallel-mode async`` has its own, and a worker thread the async executor starts for
 a sync command sees the state of the list that started it.
 
+Retries and Failure Evidence
+----------------------------
+
+.. code-block:: python
+
+    from je_web_runner.utils.executor.action_executor import executor
+
+    executor.set_retry_policy(retries=2, backoff=0.5)
+    executor.set_failure_screenshot_dir("failures")
+    executor.set_failure_bundle_dir("bundles")
+
+* A retry policy repeats a failed action up to ``retries`` times. The pause grows with each attempt: ``backoff``
+  seconds, then twice that, and so on.
+* A screenshot directory receives one PNG for each failed action, and a Playwright trace while one is recording.
+* A bundle directory receives one zip for each failed action, with the action, the error, a screenshot and the page's
+  HTML.
+
+``retries``, ``retry_backoff``, ``failure_screenshot_dir`` and ``failure_bundle_dir`` in the project configuration do
+the same for a command-line run.
+
+A failed Selenium call such as ``WR_to_url`` or ``WR_element_assert`` fails its action.
+``executor.set_raise_wrapper_errors(False)``, or ``["WR_set_raise_wrapper_errors", [false]]`` first in a file, restores
+the old behaviour of recording the error and letting the action pass.
+
+Gates for Untrusted Files
+-------------------------
+
+.. code-block:: python
+
+    executor.set_allow_arbitrary_script(False)
+    executor.allow_packages("my_helpers")
+
+* With the script gate closed, commands that run JavaScript or raw CDP are refused: ``WR_execute_script``,
+  ``WR_execute_async_script``, ``WR_pw_evaluate``, ``WR_cdp``, ``WR_pw_cdp`` and the init-script commands. It is
+  open by default.
+* ``WR_add_package_to_executor`` refuses every package that ``allow_packages`` does not list. This is the default,
+  because a file that can load ``os`` can run anything. An action file cannot change it.
+
+See :doc:`../package_manager/package_manager_doc`.
+
+Your Own Commands
+-----------------
+
+.. code-block:: python
+
+    from je_web_runner import add_command_to_executor, execute_action
+
+    def greet(name: str) -> str:
+        return f"hello {name}"
+
+    add_command_to_executor({"greet": greet})
+    execute_action([["greet", {"name": "alice"}]])
+
+Only functions and methods are accepted; anything else raises ``WebRunnerAddCommandException``. To share commands
+between projects, publish them as a command plugin (:doc:`../package_manager/package_manager_doc`).
+
 Library Commands
 ----------------
 
@@ -672,5 +455,3 @@ with ``WR_capture``, ``WR_if`` and ``WR_assert_var``.
 * ``_adapter_commands.NETWORK_COMMANDS`` (commands that contact a host an argument
   names) and ``PROCESS_COMMANDS`` (commands that start a local process) are refused
   by the MCP run tools unless ``WEBRUNNER_MCP_ALLOW_UNSAFE_COMMANDS=1``.
-* Adapters were tested with mocked browsers and recorded data, not in a real
-  browser.

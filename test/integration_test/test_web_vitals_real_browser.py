@@ -5,7 +5,9 @@ The page shifts its layout once and has a button whose click handler blocks for 
 so CLS, INP and their diagnostics have something to report. The click waits for the shift:
 a shift within 500 ms of input does not count towards CLS, and LCP stops at the first
 input, so the page flags when its observers have seen both and the click waits for that
-flag (a fixed sleep was too short under load). Each backend skips when it cannot start.
+flag (a fixed sleep was too short under load). The banner in turn waits for the first paint:
+text that was never painted in its old place does not shift, and the first page of a new
+browser can take over half a second to paint. Each backend skips when it cannot start.
 """
 import threading
 import unittest
@@ -23,12 +25,15 @@ _PAGE = b"""<html><body style='margin:0;font:16px sans-serif'>
 <button id='slow' onclick='const end = performance.now() + 250; while (performance.now() < end) {}'>slow</button>
 <script>
 new PerformanceObserver(() => { window.__shifted = true; }).observe({type: 'layout-shift', buffered: true});
-new PerformanceObserver(() => { window.__painted = true; }).observe({type: 'largest-contentful-paint', buffered: true});
-setTimeout(() => {
-  const banner = document.getElementById('spacer');
-  banner.className = 'banner';
-  banner.style.height = '200px';
-}, 150);</script>
+new PerformanceObserver((list, observer) => {
+  observer.disconnect();
+  window.__painted = true;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const banner = document.getElementById('spacer');
+    banner.className = 'banner';
+    banner.style.height = '200px';
+  }));
+}).observe({type: 'largest-contentful-paint', buffered: true});</script>
 </body></html>"""
 
 

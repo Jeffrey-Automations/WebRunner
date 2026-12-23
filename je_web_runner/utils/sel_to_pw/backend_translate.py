@@ -30,6 +30,8 @@ Some translations depend on the actions around them, and are done per list of ac
   command (``WR_scroll``, ``WR_send_keys``, ``WR_left_click`` …) is therefore placed where its
   ``WR_perform`` is, and ``WR_reset_actions`` forgets the ones before it. One that no ``WR_perform``
   follows in the same list is reported.
+* After one of several browsers was closed the indexes of the others differ, so a switch that comes later
+  in the file is reported.
 * Selenium names the HAR file when recording stops, Playwright when it starts, so the path moves between
   the two actions; they have to be in the same list.
 
@@ -51,17 +53,19 @@ from typing import Any, Callable, Mapping
 
 from je_web_runner.utils.flow.structure import (
     ACTION_ARGUMENTS,
+    ACTION_LIST_KEY,
     BLOCK_ARGUMENTS,
     CONDITION_ARGUMENTS,
     keyword_arguments,
 )
 from je_web_runner.utils.sel_to_pw import backend_rules as rules
 from je_web_runner.utils.sel_to_pw.backend_binding import NEUTRAL, PLAYWRIGHT, SELENIUM, backend_of, registered_command
+from je_web_runner.utils.sel_to_pw.backend_inverse import PLAYWRIGHT_TO_SELENIUM
+from je_web_runner.utils.sel_to_pw.backend_refusals import CANNOT_TRANSLATE_TO_SELENIUM
 from je_web_runner.utils.sel_to_pw.backend_rules import Action, Builder, Conversion, Rule, Untranslatable
 from je_web_runner.utils.sel_to_pw.translator import SelToPwError
 
 _VARIADIC = (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD)
-_ACTIONS_KEY = "webdriver_wrapper"
 _HOOKS = ("setup", "teardown")
 _EMPTY = inspect.Parameter.empty
 
@@ -169,6 +173,7 @@ def _accepts(target: str, parameter: str, renamed: bool) -> bool:
 def _apply_rule(source: str, rule: Rule, args: dict[str, Any]) -> Action:
     """The target action of a :class:`Rule` for the bound ``args`` of the command ``source``."""
     result: dict[str, Any] = {}
+    given = set()
     for name, value in args.items():
         default = _default(source, name)
         if value is None and default is None:
@@ -178,10 +183,12 @@ def _apply_rule(source: str, rule: Rule, args: dict[str, Any]) -> Action:
             if value == default:
                 continue
             raise Untranslatable(f"{rule.target} has no equivalent of {name}={value!r}")
+        given.add(target_name)
         conversion = rule.convert.get(name)
-        result[target_name] = conversion.forward(value) if conversion else value
-    for name, value in rule.defaults.items():
-        result.setdefault(name, value)
+        converted = conversion.forward(value) if conversion else value
+        if conversion is None or converted != _default(rule.target, target_name):
+            result[target_name] = converted
+    result.update({name: value for name, value in rule.defaults.items() if name not in given})
     result.update(rule.add)
     return [rule.target, result] if result else [rule.target]
 
@@ -252,6 +259,7 @@ class _Translator:
     def __init__(self, direction: _Direction) -> None:
         self.direction = direction
         self.problems: list[TranslationProblem] = []
+        self.closed_a_browser = False
 
     def _problem(self, location: str, command: str, reason: str) -> None:
         self.problems.append(TranslationProblem(location, command, reason))
@@ -286,6 +294,10 @@ class _Translator:
 
     def _translated(self, action: Action, where: tuple[str, str], state: _ListState) -> list[Any]:
         """Translate ``action`` (under its table name); ``where`` is its location and the name the file uses."""
+        if self.closed_a_browser and action[0] in rules.SWITCHES_BROWSER:
+            raise Untranslatable("a browser was closed before it: Selenium keeps the index of the others and "
+                                 "Playwright moves them down, so the index means another browser")
+        self.closed_a_browser = self.closed_a_browser or action[0] in rules.CLOSES_ONE_BROWSER
         handler = self.direction.sequence.get(action[0])
         if handler is not None:
             was_recording = state.har is not None
@@ -419,6 +431,10 @@ def _to_selenium_candidates() -> dict[str, tuple[_Candidate, ...]]:
         inverted = _inverted(name, rule) if isinstance(rule, Rule) else None
         if inverted is not None and isinstance(rule, Rule):
             found.setdefault(rule.target, []).append(_Candidate(inverted, rule.add))
+            if not rule.inverse_needs_add:
+                found[rule.target].append(_Candidate(inverted))
+    for name, builder in PLAYWRIGHT_TO_SELENIUM.items():
+        found.setdefault(name, []).append(_Candidate(builder))
     # The rule that asks for more comes first; the first of the table is the fallback.
     return {name: tuple(sorted(items, key=lambda item: len(item.requires) == 0)) for name, items in found.items()}
 
@@ -433,7 +449,7 @@ def _directions() -> dict[str, _Direction]:
             rules.HAR_START: _har_start_for_playwright,
             rules.HAR_STOP: _har_stop_for_playwright,
         }),
-        SELENIUM: _Direction(PLAYWRIGHT, SELENIUM, _to_selenium_candidates(), {}, {
+        SELENIUM: _Direction(PLAYWRIGHT, SELENIUM, _to_selenium_candidates(), CANNOT_TRANSLATE_TO_SELENIUM, {
             rules.PW_HAR_START: _har_start_for_selenium,
             rules.PW_HAR_STOP: _har_stop_for_selenium,
         }),
@@ -474,8 +490,8 @@ def translate_for_backend(actions: list[Any] | dict[str, Any], backend: str = PL
 
 def _translate_document(translator: _Translator, document: dict[str, Any]) -> dict[str, Any]:
     result = copy.deepcopy(document)
-    if isinstance(result.get(_ACTIONS_KEY), list):
-        result[_ACTIONS_KEY] = translator.actions(result[_ACTIONS_KEY], "action")
+    if isinstance(result.get(ACTION_LIST_KEY), list):
+        result[ACTION_LIST_KEY] = translator.actions(result[ACTION_LIST_KEY], "action")
     meta = result.get("meta")
     if isinstance(meta, dict):
         for hook in _HOOKS:

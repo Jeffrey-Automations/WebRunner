@@ -27,25 +27,28 @@ class PlatformClient:
         """Return JSON or raise a sanitized failure. Only GET receives a bounded retry."""
         if not path.startswith("/") or path.startswith("//"):
             raise ProviderError("API path must stay within the configured origin", permanent=True)
-        attempts = 2 if method == "GET" else 1
-        for attempt in range(attempts):
+        response = self._send(method, path, payload, params)
+        if response.status_code == 404 and missing_ok:
+            return None
+        self._check(response)
+        if response.status_code == 204:
+            return None
+        try:
+            return response.json()
+        except ValueError as error:
+            raise ProviderError("platform returned invalid JSON", retry_after=60) from error
+
+    def _send(self, method: str, path: str, payload: Any, params: dict[str, Any] | None) -> requests.Response:
+        """Send once; a GET that finds no connection is sent a second time."""
+        retries = 1 if method == "GET" else 0
+        while True:
             try:
-                response = self.session.request(method, self.base_url + path, json=payload, params=params,
-                                                timeout=30, allow_redirects=False)
+                return self.session.request(method, self.base_url + path, json=payload, params=params,
+                                            timeout=30, allow_redirects=False)
             except requests.RequestException as error:
-                if attempt + 1 < attempts:
-                    continue
-                raise ProviderError("platform connection failed", retry_after=60) from error
-            if response.status_code == 404 and missing_ok:
-                return None
-            self._check(response)
-            if response.status_code == 204:
-                return None
-            try:
-                return response.json()
-            except ValueError as error:
-                raise ProviderError("platform returned invalid JSON", retry_after=60) from error
-        raise ProviderError("platform request exhausted", retry_after=60)
+                if not retries:
+                    raise ProviderError("platform connection failed", retry_after=60) from error
+                retries -= 1
 
     @staticmethod
     def _check(response: requests.Response) -> None:

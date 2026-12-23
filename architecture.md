@@ -1,7 +1,7 @@
 # WebRunner Architecture
 
 > Short overview for people and agents.
-> Last verified: 2026-11-16 on dev (action-file language, project configuration, CLI flags, language server).
+> Last verified: 2026-12-22 on dev (gates, records and masking, local servers).
 
 ## 1. Purpose
 
@@ -21,7 +21,7 @@ has a `WR_*` command or a stated reason for having none (`utils/executor/_adapte
 | --- | --- |
 | `je_web_runner/__init__.py` | Facade: the original Selenium-flavoured public API plus selected helpers, listed in `__all__`. |
 | `je_web_runner/api/` | Thematic re-export facade (`accessibility_i18n`, `ai`, `api_testing`, `audit`, `authoring`, `debugging`, `diagnostics`, `frontend`, `governance`, `infra`, `messaging`, `mobile`, `mobile_pwa`, `networking`, `observability`, `orchestration`, `performance`, `platform`, `quality`, `reliability`, `security`, `test_data`, `tooling`, `web_platform`); every `utils` subpackage outside the core engine is in exactly one theme (`test/unit_test/test_api_facade.py` fails otherwise); no logic of its own. |
-| `je_web_runner/webdriver/` | `webdriver_wrapper.py` (`WebDriverWrapper`, singleton `webdriver_wrapper_instance`) composed from `_wrapper_mixins/` (`_base.py` is the typing-only description of the wrapper the mixins are mixed into, as `_playwright_mixins/_host.py` is for Playwright; actions, cookies, media, navigation, scripting, parity: JSON waits / raw selectors / dialogs / CDP emulation; the Selenium event capture, HAR and response mocks live in `utils/bidi/selenium_events.py`, over W3C BiDi); `webdriver_with_options.py`; Playwright backend `playwright_wrapper.py` (`PlaywrightWrapper`: launch, context, quit, plus the `pw_*` module functions) composed from `_playwright_mixins/` (context, page, interaction, state, recording, scope: current frame / user-facing lookup / dialogs, connect: CDP attach / browser server / persistent profile, sessions: several browsers switched by index), `playwright_element_wrapper.py`, `playwright_locator.py`. |
+| `je_web_runner/webdriver/` | `webdriver_wrapper.py` (`WebDriverWrapper`, singleton `webdriver_wrapper_instance`) composed from `_wrapper_mixins/` (`_base.py` is the typing-only description of the wrapper the mixins are mixed into, as `_playwright_mixins/_host.py` is for Playwright; actions, cookies, media, navigation, scripting, parity: JSON waits / raw selectors / dialogs / CDP emulation; the Selenium event capture, HAR and response mocks live in `utils/bidi/selenium_events.py`, over W3C BiDi); `webdriver_with_options.py`; `devtools.py` (every DevTools command of both backends goes through `send_devtools`, which enables the `Network` domain for the settings Chrome ignores without it); `cookie_fields.py` (cookie names of Selenium, Playwright and DevTools, and the cookie file both backends read); Playwright backend `playwright_wrapper.py` (`PlaywrightWrapper`: finds the runtime, plus the `pw_*` module functions) composed from `_playwright_mixins/` (lifecycle: launch / open context / quit, context, cookies, page, interaction, state, recording, scope: current frame / user-facing lookup / dialogs, connect: CDP attach / browser server / persistent profile, sessions: several browsers switched by index), `playwright_element_wrapper.py`, `playwright_locator.py`. |
 | `je_web_runner/element/` | `web_element_wrapper.py`: operations on the currently selected Selenium element. |
 | `je_web_runner/manager/` | `webrunner_manager.py`: `WebdriverManager` (singleton `web_runner`) for multiple live drivers. |
 | `je_web_runner/utils/executor/` | `action_executor.py`: `Executor`, a `je_action_core.ActionExecutor` (WebRunner's action parser and list rules, command gate, retry and span through `attempt`, failure screenshots in the failure record), and the `executor` singleton; its `event_dict` is built by `_event_table.build_event_dict()` from `COMMANDS`, which merges `_playwright_commands.PLAYWRIGHT_COMMANDS`, `_adapter_commands.ADAPTER_COMMANDS` (the `_commands_<theme>.py` adapters that give the libraries written for Python callers `WR_<library>_<verb>` commands taking and returning JSON values, each importing its library only when called), `_flow_commands.FLOW_COMMANDS` (variables and the control-flow blocks of `utils/flow/blocks.py`, whose actions run through `Executor.run_nested`, and `WR_call_file` of `utils/flow/subflow.py`), `_authoring_commands.AUTHORING_COMMANDS` (what `md_authoring` and the action templates emit) and the async stand-ins; `_bound.Bound` marks an entry that needs the executor. |
@@ -30,7 +30,7 @@ has a `WR_*` command or a stated reason for having none (`utils/executor/_adapte
 | `je_web_runner/pytest_plugin/`, `je_web_runner_pytest.py` | pytest plugin that collects action files as tests. The hooks are the top-level module `je_web_runner_pytest` (standard library and pytest only), so the `pytest11` entry point does not import `je_web_runner`; `pytest_plugin/nodes.py` runs the files and is imported only once a project has opted in. |
 | `je_web_runner/utils/` | One flat level of subpackages; functional areas below. |
 | `test/` | `unit_test/` (mock-based), `integration_test/` (real I/O, MCP / LSP / CLI subprocesses), `e2e_test/` (Selenium Grid). |
-| `docs/` | Sphinx sources (`docs/source/Eng`, `Zh`, `API`; longer architecture chapter in `docs/source/Eng/doc/architecture/architecture_doc.rst`), generated `docs/reference/command_reference.md` and `webrunner-action-schema.json`, IDE samples in `docs/ide/`. |
+| `docs/` | Sphinx sources: the manual in `docs/source/Eng` and `Zh`, nine chapters with the same pages in both, and `docs/source/API`, generated from the docstrings of the core modules when the manual is built, generated `docs/reference/command_reference.md` and `webrunner-action-schema.json`, IDE samples in `docs/ide/`. |
 | `examples/`, `docker/`, `web_runner_driver/` | Example scripts and action files, Selenium Grid compose file for e2e, driver build script. |
 
 **`utils/` functional areas** (examples, not exhaustive; `docs/reference/utils_index.md` lists every subpackage by layer):
@@ -65,7 +65,7 @@ has a `WR_*` command or a stated reason for having none (`utils/executor/_adapte
 | PyPI packages | `je_web_runner` (stable), `je_web_runner_dev` (dev channel) | Stable: a push to `main` runs `publish_stable.yml`, which bumps `pyproject.toml`, tags and uploads. Dev: the `publish-dev` job of `test_dev.yml` runs after the tests on a push to `dev`, builds from `dev.toml` and uploads when the commit is still the tip of `dev` and the wheel differs from the newest published one; `scripts/dev_release.py` takes the version from PyPI (newest release plus one patch), so nothing is committed back. Both jobs install only the hash-locked `.github/requirements/publish.txt` and build with `python -m build --no-isolation`, so the build backend is the locked `setuptools` too. |
 | pytest plugin | entry point `pytest11` `webrunner = je_web_runner_pytest` | Inert unless the project sets the ini option `webrunner_action_paths` or passes `--webrunner-actions`; then one test per action file, `meta.skip` → skip, `meta.tags` → markers, marker `webrunner`, `--webrunner-fail-fast`. |
 | Command plugins | entry-point group `je_web_runner.commands` | Loaded only by name: `--plugin`, `plugins` in the project configuration, `load_command_plugins` (`utils/package_manager/entry_point_commands.py`). |
-| GitHub Action, runner image | `action.yml` (composite), `docker/Runner.Containerfile` | The action installs the package and runs a directory; the image is not published by this repository (`k8s_runner.RUNNER_IMAGE` is only its intended name). |
+| GitHub Action, runner image | `action.yml` (composite), `docker/Runner.Containerfile` | The action installs the package and runs a directory. `publish_runner_image.yml` publishes the image of each stable release as `k8s_runner.RUNNER_IMAGE` (`latest`) and under its version, after `docker/check_runner_image.sh` passed; `runner_distribution.yml` does the same by hand for one version. |
 | GUI | none | GUI access is provided by consumers (AutoControlGUI `gui/webrunner_tab.py`, PyBreeze menus). |
 
 ## 4. Main flows
@@ -149,10 +149,10 @@ in this repository substitutes for that consumer integration or native evidence.
 - pytest: the entry point `pytest11` `webrunner = je_web_runner_pytest`, the ini option `webrunner_action_paths`, the options `--webrunner-actions` and `--webrunner-fail-fast`, the marker `webrunner`, and that the plugin collects nothing and imports nothing of `je_web_runner` without the opt-in. Every environment with this package and pytest loads `je_web_runner_pytest`, the sibling repositories included.
 - Command plugins: the entry-point group `je_web_runner.commands` and the shape of its value (a dict of `WR_*` name to function, or a function returning one).
 - `action.yml`: its input names (`actions-dir`, `python-version`, `channel`, `package-version`, `report`, `report-format`, `shard`, `parallel`, `parallel-mode`, `tag`, `exclude-tag`, `fail-fast`, `extra-args`, `artifact-name`) and outputs (`exit-code`, `artifact-name`).
-- Runner image: working directory `/work`, uid 65532, entry point `webrunner`, and the name `k8s_runner.RUNNER_IMAGE`.
+- Runner image: working directory `/work`, uid 65532, entry point `webrunner`, and the published name `k8s_runner.RUNNER_IMAGE` with the tags `latest` and `<version>`.
 - Project configuration: the keys of `webrunner.toml` / `[tool.webrunner]`; an unknown key is an error, so removing one breaks the projects that set it.
 - Action files: the `meta` keys, the block commands' argument names and the `${name}` syntax.
-- Backend translation: `--backend`, `executor.set_backend`, `sel_to_pw.translate_for_backend` and the reserved locator name `sel_to_pw.selector`. What translates is the equivalents table of `docs/source/Eng/doc/backends/backends_doc.rst`, which `test_sel_to_pw_backend_doc.py` holds against `utils/sel_to_pw/backend_rules.py`; `Executor.document_actions` is the one place every list passes before it runs (top-level lists, called files, the async executor), so the translation lives there.
+- Backend translation: `--backend`, `executor.set_backend`, `sel_to_pw.translate_for_backend` and the reserved locator name `sel_to_pw.selector`. What translates is the equivalents table of `docs/source/Eng/doc/backends/backends_doc.rst`, which `test_sel_to_pw_backend_doc.py` holds against `utils/sel_to_pw/backend_rules.py`; a rule is read in both directions, `backend_inverse.py` holds the Playwright commands that need more than that, and `backend_refusals.py` the reason for every command that is refused; `Executor.document_actions` is the one place every list passes before it runs (top-level lists, called files, the async executor), so the translation lives there.
 
 **Outbound (required):** `je_action_core>=0.0.3` (PyPI), the executor core shared with APITestka, LoadDensity,
 MailThunder and FileAutomation. `utils/executor/action_executor.py` relies on `ActionExecutor` (its loop,
@@ -181,7 +181,7 @@ anywhere in an action. `test/integration_test/test_autocontrol_bridge_real.py` c
 package and skips without it.
 
 **Public promise (README):** the top-level `webdriver_wrapper_instance`, `execute_action`, `TestObject` and the
-original CLI entry points (`-e`, `-d`, `--execute_str`) stay unchanged; README › Advanced WebDriverWrapper also keeps
+original CLI entry points (`-e`, `-d`, `--execute_str`) stay unchanged; README › Public API & Deprecation Policy also keeps
 `WebDriverWrapper` and the `_options_dict` / `_webdriver_dict` / `_webdriver_manager_dict` patch targets stable.
 
 **Supported module paths (public, README › Public API & Deprecation Policy):**
@@ -207,10 +207,11 @@ process share one driver (`--parallel-mode process` exists for isolation).
 - `WR_add_package_to_executor` / `WR_add_package_to_callback_executor` pass the package gate in
   `utils/package_manager/package_manager_class.py` before importing: `executor.allow_packages(...)` and
   `executor.set_allow_arbitrary_packages(...)` are Python-only, never `WR_*` commands, so an action file cannot open
-  its own gate. Unconfigured, any package loads with a `DeprecationWarning` (progress #22 flips the default).
+  its own gate. Unconfigured, no package loads: the call raises before the import.
 - MCP calls run inside `executor.restricted(...)`, which refuses the package-loading commands and
   `WR_set_allow_arbitrary_script` in nested action lists too, and the adapter commands that contact a host an
-  argument names or start a local process (`_adapter_commands.NETWORK_COMMANDS`, `PROCESS_COMMANDS`)
+  argument names or start a local process (`_adapter_commands.NETWORK_COMMANDS`, `PROCESS_COMMANDS`), and
+  `WR_lighthouse_run`
   (`mcp_server/_policy.py`;
   `WEBRUNNER_MCP_ALLOW_UNSAFE_COMMANDS=1` lifts it, `WEBRUNNER_MCP_ROOT` fences the file tools).
 - `${name}` placeholders are expanded in the arguments only, after the gates looked at the command name, so a
@@ -223,7 +224,7 @@ process share one driver (`--parallel-mode process` exists for isolation).
   `_document_run` (`utils/flow/document.py`). A document without those keys runs as before. Fail-fast
   (`utils/flow/failfast.py`, off by default) skips the actions of a list after a failed one, never `teardown`.
 - Tools that read an action file without running it (linter, validator) find the actions inside blocks through
-  `utils/flow/structure.py`. A new block command must be added there as well as to `DEFERRED_EXPANSION`.
+  `utils/flow/structure.py`, whose `action_list` also reads both forms of an action file. A new block command must be added there as well as to `DEFERRED_EXPANSION`.
 - State of one run is per context (`contextvars`), not per process: `Executor.isolated_variables`, `executor.files`,
   the fail-fast run, a file's `meta.retries` (`Executor.document_run`) and the record tracking of
   `test_record_class`. A thread of `--parallel`, a list of the async executor and the worker thread it starts for a
@@ -313,15 +314,15 @@ Cross-project contract: AutoControlGUI managed browser adapters use these WebRun
 
 `managed_browser.py` exposes `ManagedBrowserSession`/`ManagedBrowserError` through Python/root/AI facades. `_managed_owner.py` reuses the existing wrapper lifecycle with a fresh element wrapper; its context hook installs `_managed_guard.py` restrictions and fixed monitoring before the first page. One page and typed actions are allowed; unreviewed UI retires network access. Explicit form readback is bounded and excludes secret controls. HTTP/2/QUIC are disabled to keep the owned HTTP(S) transport contract narrow; TLS validation and Chromium sandbox stay enabled. Failed effects are uncertain, not retried; browser cleanup failure is sticky and transport retirement retains its listener until proof. The host must run this synchronous SDK on its owning helper thread and provide process lifetime enforcement. No native acceptance is claimed.
 
-AutoControlGUI consumer binding: feature branch feat/agent-task-runtime at 1f9c79a8 uses root/AI ManagedBrowserSession and AgentAction inside its owned helper, exact profile/task origins and observation-local DOM indexes. Fake Chromium source-to-source tests exercise the real SDK lifecycle, helper cleanup ACK and hung-effect retirement without installing into shared environments or launching a browser. Deployment and native acceptance remain open.
+AutoControlGUI consumer binding (on its `dev`) uses root/AI ManagedBrowserSession and AgentAction inside its owned helper, exact profile/task origins and observation-local DOM indexes. Fake Chromium source-to-source tests exercise the real SDK lifecycle, helper cleanup ACK and hung-effect retirement without installing into shared environments or launching a browser. Deployment and native acceptance remain open.
 
 ManagedBrowserSession.contract_version=1 identifies complete bounded readback. Fixed DOM text/value scripts reject results beyond 8,000 UTF-16 code units before IPC; the Python boundary rechecks length and Unicode validity. No substring is returned for exact comparison. Fill/select reject unsupported values before effect. Text reads refuse marked secret ancestry/descendants; observation previews remain independently bounded. An installed Node executes the fixed scripts with synthetic element objects in unit tests, with no browser/DOM/network process. AutoControl browser compiler consumer is at 988bcbef; deployment and native acceptance remain open.
 
 Managed transfer contract version 1 delegates bounded downloads to `_browser_download.py` and byte-only file inputs to `_browser_upload.py`. TLS validation and each redirect use the retained transport owner and origin policy; no filesystem publication is accepted in the SDK. AutoControl owns rooted file grants and publication. Browser-triggered downloads/file pickers remain blocked; explicit methods are the only transfer seam.
 
-AutoControlGUI consumer 26bfea43 now binds managed transfer version 1: rooted immutable upload snapshots, atomic complete downloads, independent archive manifests and cancellation preserved through foreign SDK context cleanup. Python/root/api.core/AC/MCP/REST/CLI/Builder/GUI share the AutoControl commands while all browser/network operations remain in this SDK. Deployment and real browser evidence remain open (#22).
+AutoControlGUI consumer 26bfea43 now binds managed transfer version 1: rooted immutable upload snapshots, atomic complete downloads, independent archive manifests and cancellation preserved through foreign SDK context cleanup. Python/root/api.core/AC/MCP/REST/CLI/Builder/GUI share the AutoControl commands while all browser/network operations remain in this SDK. Its `test/integrated_test/agent_browser/` checks completion and skill review on the original page of a real Chromium; deployment remains open (#22).
 
-Cross-project dependency inspection contract: AutoControlGUI 2fff8c88 probes an installed isolated helper through ManagedBrowserSession readback/transfer markers and webdriver.playwright_wrapper._require_playwright(). The existing private hook returns sync_playwright without starting its factory or a browser. Do not rename/remove/change this behavior without updating the consumer and its source-to-source loader contracts. Probe metadata never establishes native/browser execution readiness. Installed environment evidence and wheel hashes are retained by the AutoControl consumer; production setup and paused acceptance remain open.
+Cross-project dependency inspection contract: AutoControlGUI 2fff8c88 probes an installed isolated helper through ManagedBrowserSession readback/transfer markers and webdriver.playwright_wrapper._require_playwright(). The existing private hook returns sync_playwright without starting its factory or a browser. The consumer's contract tests also replace the hook at that path and expect `PlaywrightWrapper` to use the replacement, so the method that calls it stays in the same module. Do not rename/remove/change this behavior without updating the consumer and its source-to-source loader contracts. Probe metadata never establishes native/browser execution readiness. Installed environment evidence and wheel hashes are retained by the AutoControl consumer; production setup and paused acceptance remain open.
 
 Permanent read-only lifecycle: `_managed_lifecycle.py` holds the six-field host state (opaque ID,
 monotonic mode, session/page/URL anchor, issued view, active count and actual owning Thread).

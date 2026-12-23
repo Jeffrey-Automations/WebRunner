@@ -13,6 +13,7 @@ from typing import Any, cast
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
 from je_web_runner.utils.logging.loggin_instance import web_runner_logger
+from je_web_runner.utils.socket_server.host_check import FOREIGN_HOST_BODY, FOREIGN_HOST_STATUS, is_foreign_host
 from je_web_runner.utils.test_record.test_record_class import test_record_instance
 
 
@@ -83,6 +84,8 @@ def _records_payload() -> dict:
 
 class _Handler(BaseHTTPRequestHandler):
 
+    bound_host = "127.0.0.1"  # the host the server was started with; each server binds its own
+
     def _send(self, status: int, body: bytes, content_type: str) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
@@ -91,7 +94,11 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):  # pylint: disable=invalid-name  # the name http.server dispatches GET requests to
-        """Serve the dashboard page on ``/`` and the recorded actions as JSON on ``/records``; 404 otherwise."""
+        """Serve the dashboard page on ``/`` and the recorded actions as JSON on ``/records``; 404 otherwise.
+        A request addressed to a name that is not this machine's gets 403."""
+        if is_foreign_host(self.headers.get("Host"), self.bound_host):
+            self._send(FOREIGN_HOST_STATUS, FOREIGN_HOST_BODY, "text/plain")
+            return
         if self.path in ("/", "/index.html"):
             self._send(200, _INDEX_HTML.encode("utf-8"), "text/html; charset=utf-8")
             return
@@ -130,7 +137,8 @@ class LiveDashboard:
     def start(self) -> str:
         """Start the HTTP server on a daemon thread and return its URL."""
         web_runner_logger.info(f"LiveDashboard.start {self._host}:{self._port}")
-        self._server = ThreadingHTTPServer((self._host, self._port), _Handler)
+        handler = type("_BoundHandler", (_Handler,), {"bound_host": self._host})
+        self._server = ThreadingHTTPServer((self._host, self._port), handler)
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
         self._thread.start()
         return self.address

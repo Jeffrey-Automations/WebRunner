@@ -142,6 +142,8 @@ PLAYWRIGHT_COMMANDS: dict[str, Any] = {
     "WR_pw_get_cookies": _pw.pw_get_cookies,
     "WR_pw_add_cookies": _pw.pw_add_cookies,
     "WR_pw_clear_cookies": _pw.pw_clear_cookies,
+    "WR_pw_save_cookies": _pw.pw_save_cookies,
+    "WR_pw_load_cookies": _pw.pw_load_cookies,
     # screenshots
     "WR_pw_screenshot": _pw.pw_screenshot,
     "WR_pw_screenshot_bytes": _pw.pw_screenshot_bytes,
@@ -150,6 +152,7 @@ PLAYWRIGHT_COMMANDS: dict[str, Any] = {
     "WR_pw_wait_for_load_state": _pw.pw_wait_for_load_state,
     "WR_pw_wait_for_timeout": _pw.pw_wait_for_timeout,
     "WR_pw_wait_for_url": _pw.pw_wait_for_url,
+    "WR_pw_wait_for_title": _pw.pw_wait_for_title,
     # viewport
     "WR_pw_set_viewport_size": _pw.pw_set_viewport_size,
     "WR_pw_viewport_size": _pw.pw_viewport_size,

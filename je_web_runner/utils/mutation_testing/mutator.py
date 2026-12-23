@@ -426,9 +426,11 @@ def render_mutation_markdown(score: MutationScore) -> str:
     ]
     survivors = [r for r in score.results if not r.killed]
     if survivors:
-        pieces.append("### Surviving mutations (the test couldn't detect these)")
-        pieces.append("| Type | Index | Description |")
-        pieces.append("|------|-------|-------------|")
+        pieces.extend([
+            "### Surviving mutations (the test couldn't detect these)",
+            "| Type | Index | Description |",
+            "|------|-------|-------------|",
+        ])
         for r in survivors:
             pieces.append(
                 f"| `{r.mutation.type.value}` | {r.mutation.action_index} | "

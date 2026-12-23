@@ -1,25 +1,24 @@
 """Action lists written as the keyword JSON files of a generated project."""
 
 template_keyword_1: list = [
-    ["WR_get_webdriver_manager", {"webdriver_name": "firefox"}],
-    ["WR_add_package_to_executor", ["time"]],
-    ["time_sleep", [1]],
+    ["WR_new_driver", {"webdriver_name": "firefox"}],
+    ["WR_sleep", {"seconds": 1}],
     ["WR_minimize_window"],
-    ["time_sleep", [1]],
+    ["WR_sleep", {"seconds": 1}],
     ["WR_maximize_window"],
-    ["WR_quit"]
+    ["WR_quit_all"]
 ]
 
 template_keyword_2: list = [
-    ["WR_get_webdriver_manager", {"webdriver_name": "firefox"}],
+    ["WR_new_driver", {"webdriver_name": "firefox"}],
     ["WR_maximize_window"],
-    ["WR_add_package_to_executor", ["time"]],
-    ["WR_SaveTestObject", {"test_object_name": "q", "object_type": "name"}],
-    ["WR_find_element", {"element_name": "q"}],
-    ["WR_click_element"],
-    ["WR_input_to_element", {"input_value": "test 123 test"}],
-    ["time_sleep", [3]],
-    ["WR_quit"]
+    ["WR_to_url", {"url": "https://www.google.com"}],
+    ["WR_save_test_object", {"test_object_name": "q", "object_type": "name"}],
+    ["WR_find_recorded_element", {"element_name": "q"}],
+    ["WR_element_click"],
+    ["WR_element_input", {"input_value": "test 123 test"}],
+    ["WR_sleep", {"seconds": 3}],
+    ["WR_quit_all"]
 ]
 
 bad_template_1 = [

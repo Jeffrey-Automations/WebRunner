@@ -114,7 +114,8 @@ def test_optional_live_task_registration_and_removal(tmp_path):
                                    timeout=30, check=False)
         assert installed.returncode == 0, installed.stderr
         status = subprocess.run([*base, "-Action", "Status"], capture_output=True, timeout=30, check=False)
-        assert status.returncode == 0 and b"WebRunner-IssueWorker-" in status.stdout
+        assert status.returncode == 0
+        assert b"WebRunner-IssueWorker-" in status.stdout
     finally:
         removed = subprocess.run([*base, "-Action", "Remove"], capture_output=True, timeout=30, check=False)
         assert removed.returncode == 0, removed.stderr

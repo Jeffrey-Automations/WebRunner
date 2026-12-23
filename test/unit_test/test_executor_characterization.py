@@ -28,7 +28,7 @@ class _Collect(logging.Handler):
         self.lines.append((record.levelname, record.getMessage()))
 
 
-@pytest.fixture()
+@pytest.fixture
 def log_lines():
     handler = _Collect()
     previous = web_runner_logger.level
@@ -41,7 +41,7 @@ def log_lines():
         web_runner_logger.setLevel(previous)
 
 
-@pytest.fixture()
+@pytest.fixture
 def runner():
     executor = Executor()
     executor.event_dict["WR_t_add"] = lambda a, b=0: a + b

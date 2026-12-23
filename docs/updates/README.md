@@ -58,6 +58,25 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261223-02 | 2026-12-23 | Settle the SonarCloud findings of the release pull request | #fix #ci #security #quality #done | [2026-12](2026-12.md) |
+| U-20261223-01 | 2026-12-23 | Record what is left when Firefox loses its window, and let the executor script fail | #test #ci #firefox #incident | [2026-12](2026-12.md) |
+| U-20261222-17 | 2026-12-22 | The runner image can be pulled without a login | #docker #kubernetes #release #decision #done | [2026-12](2026-12.md) |
+| U-20261222-16 | 2026-12-22 | Let two integration scripts fail when their browser commands do | #fix #test #ci #done | [2026-12](2026-12.md) |
+| U-20261222-15 | 2026-12-22 | Translate files between the backends without a silent change of meaning, in both directions | #done #fix #backends #selenium #playwright | [2026-12](2026-12.md) |
+| U-20261222-14 | 2026-12-22 | Publish the runner image of every stable release | #ci #docker #kubernetes #release #done | [2026-12](2026-12.md) |
+| U-20261222-13 | 2026-12-22 | Make the network settings work on Selenium; same cookie and header scope on both backends | #fix #backends #selenium #playwright #cdp #done | [2026-12](2026-12.md) |
+| U-20261222-12 | 2026-12-22 | Settle the remaining SonarCloud findings of the tests and a test that expired | #fix #test #quality #done | [2026-12](2026-12.md) |
+| U-20261222-11 | 2026-12-22 | Stop the watch-process test from losing its worker to a half-second lease | #done #tests #ci | [2026-12](2026-12.md) |
+| U-20261222-10 | 2026-12-22 | Add an introduction video and pictures to the READMEs and the manual | #docs #media #done | [2026-12](2026-12.md) |
+| U-20261222-09 | 2026-12-22 | Put the failure picture and the compared values at the failed step | #fix #report #done | [2026-12](2026-12.md) |
+| U-20261222-08 | 2026-12-22 | Fix the issue worker after the rename, a flaky browser test and the SonarCloud findings | #fix #quality #test #done | [2026-12](2026-12.md) |
+| U-20261222-07 | 2026-12-22 | Close the open findings of the code review | #security #fix #test #done | [2026-12](2026-12.md) |
+| U-20261222-06 | 2026-12-22 | Put every step in the reports | #fix #test #done | [2026-12](2026-12.md) |
+| U-20261222-05 | 2026-12-22 | Rewrite the manual and the three READMEs | #docs #done | [2026-12](2026-12.md) |
+| U-20261222-04 | 2026-12-22 | Make every locator spelling work on Selenium | #fix #test #done | [2026-12](2026-12.md) |
+| U-20261222-03 | 2026-12-22 | Move the Playwright lifecycle into a mixin and clear the type errors | #refactor #quality #test #done | [2026-12](2026-12.md) |
+| U-20261222-02 | 2026-12-22 | Fix the page scripts that failed in a real browser | #fix #test #done | [2026-12](2026-12.md) |
+| U-20261222-01 | 2026-12-22 | Fix the library functions that gave a wrong answer or a wrong error | #fix #security #refactor #done | [2026-12](2026-12.md) |
 | U-20261216-03 | 2026-12-16 | Keep the --report base and the --lint and --format targets inside the working directory | #fix #security | [2026-12](2026-12.md) |
 | U-20261216-02 | 2026-12-16 | Settle the SonarCloud findings left on the dev to main pull request | #fix #quality | [2026-12](2026-12.md) |
 | U-20261216-01 | 2026-12-16 | Keep file paths of config, init, schema and report merge inside the working directory | #fix #security #quality | [2026-12](2026-12.md) |

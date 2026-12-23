@@ -6,8 +6,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from je_web_runner.mcp_server._policy import UNSAFE_COMMANDS
 from je_web_runner.utils.lighthouse.lighthouse_runner import (
     LighthouseError,
+    _launcher,
     assert_scores,
     run_lighthouse,
 )
@@ -112,6 +114,68 @@ class TestAssertScores(unittest.TestCase):
     def test_missing_scores_dict_raises(self):
         with self.assertRaises(LighthouseError):
             assert_scores({}, {"performance": 0.8})
+
+
+class TestWhatMayBeStarted(unittest.TestCase):
+    """An action file chooses the arguments, so it must not be able to choose the program."""
+
+    def _refused(self, **kwargs):
+        with patch("je_web_runner.utils.lighthouse.lighthouse_runner.subprocess.run") as run_mock:
+            with self.assertRaises(LighthouseError):
+                run_lighthouse("https://example.com", **kwargs)
+        run_mock.assert_not_called()
+
+    def test_another_program_is_refused(self):
+        for path in ("calc.exe", "C:\\Windows\\System32\\cmd.exe", "/bin/sh", "/tmp/lighthouse/sh", "", None):
+            with self.subTest(path=path):
+                self._refused(lighthouse_path=path)
+
+    def test_extra_args_that_load_code_are_refused(self):
+        for value in ("--config-path=evil.js", "--plugins", "--cli-flags-path=f.json", "--output-path=x",
+                      "--chrome-flags=--gpu-launcher=calc", "https://other.example", 5):
+            with self.subTest(value=value):
+                self._refused(extra_args=[value])
+
+    def test_chrome_flags_that_start_a_program_are_refused(self):
+        for value in ("--renderer-cmd-prefix=calc", "--gpu-launcher=calc", "--browser-subprocess-path=x", "url"):
+            with self.subTest(value=value):
+                self._refused(chrome_flags=[value])
+
+    def test_mcp_clients_cannot_run_it(self):
+        self.assertIn("WR_lighthouse_run", UNSAFE_COMMANDS)
+
+
+class TestLauncher(unittest.TestCase):
+    """On Windows npm installs a batch file; the script behind it is started with node."""
+
+    def _install(self, folder, modules):
+        script = Path(folder, *modules, "lighthouse", "cli", "index.js")
+        script.parent.mkdir(parents=True)
+        script.write_text("", encoding="utf-8")
+        return script
+
+    def _launcher(self, batch):
+        found = {"lighthouse": str(batch), "node": "node.exe"}
+        with patch("je_web_runner.utils.lighthouse.lighthouse_runner.shutil.which", side_effect=found.get):
+            return _launcher("lighthouse")
+
+    def test_global_install(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            script = self._install(root, ["node_modules"])
+            self.assertEqual(self._launcher(root / "lighthouse.cmd"), ["node.exe", str(script)])
+
+    def test_project_install(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            script = self._install(root, ["node_modules"])
+            self.assertEqual(self._launcher(root / "node_modules" / ".bin" / "lighthouse.CMD"),
+                             ["node.exe", str(script)])
+
+    def test_a_batch_file_without_its_package_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaises(LighthouseError):
+                self._launcher(Path(folder) / "lighthouse.cmd")
 
 
 if __name__ == "__main__":

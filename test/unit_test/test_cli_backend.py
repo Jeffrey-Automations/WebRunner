@@ -116,8 +116,9 @@ class TestBackendSettings(_BackendCase):
         self.assertEqual(executor.backend, "playwright")
 
     def test_flag_rejects_another_name(self):
+        parser = _build_parser()
         with self.assertRaises(SystemExit):
-            _build_parser().parse_args(["--backend", "puppeteer"])
+            parser.parse_args(["--backend", "puppeteer"])
 
 
 class TestBackendCli(_BackendCase):

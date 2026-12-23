@@ -217,9 +217,11 @@ def estimate_markdown(estimate: CostEstimate, *, top_tests: int = 5) -> str:
         f"- Estimated CO₂: **{estimate.total_grams_co2 / 1000:.2f} kg**",
     ]
     if estimate.by_runner:
-        lines.append("")
-        lines.append("| Runner | Runs | Min | USD | CO₂ g |")
-        lines.append("|--------|------|-----|-----|-------|")
+        lines.extend([
+            "",
+            "| Runner | Runs | Min | USD | CO₂ g |",
+            "|--------|------|-----|-----|-------|",
+        ])
         for name, bucket in sorted(estimate.by_runner.items()):
             lines.append(
                 f"| {name} | {bucket.runs} | {bucket.billed_minutes:.1f} | "
@@ -227,14 +229,16 @@ def estimate_markdown(estimate: CostEstimate, *, top_tests: int = 5) -> str:
             )
     if estimate.by_test and top_tests:
         biggest = sorted(estimate.by_test.items(), key=lambda kv: -kv[1])[:top_tests]
-        lines.append("")
-        lines.append(f"**Top {len(biggest)} costliest tests:**")
+        lines.extend([
+            "",
+            f"**Top {len(biggest)} costliest tests:**",
+        ])
         for test_id, usd in biggest:
             lines.append(f"- `{test_id}`: ${usd:.2f}")
     if estimate.unknown_runners:
-        lines.append("")
-        lines.append(
+        lines.extend([
+            "",
             "_Runners without rate cards skipped: "
-            + ", ".join(estimate.unknown_runners) + "._"
-        )
+            + ", ".join(estimate.unknown_runners) + "._",
+        ])
     return "\n".join(lines) + "\n"

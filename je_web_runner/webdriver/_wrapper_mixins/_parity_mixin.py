@@ -56,19 +56,19 @@ class _ParityMixin(_WrapperBase):
     # ----- waits ---------------------------------------------------------
 
     @recorded
-    def wait_for_element(self, selector: str, by: str = "css selector", timeout: float = 10.0,
-                         state: str = "visible") -> Any:
+    def wait_for_element(self, selector: str, by: str = By.CSS_SELECTOR, timeout: float = 10.0,
+                         state: str = "visible", make_current: bool = True) -> Any:
         """
         等元素出現（``present`` / ``visible`` / ``clickable``）或消失（``hidden``）
         Wait up to ``timeout`` seconds for the element to reach ``state``. For
-        ``present``, ``visible`` and ``clickable`` the element becomes the current
-        element (for the ``WR_element_*`` commands) and is returned.
+        ``present``, ``visible`` and ``clickable`` the element is returned and, unless
+        ``make_current`` is false, becomes the current element (for the ``WR_element_*`` commands).
         """
         if state not in _WAIT_STATES:
             raise WebRunnerException(f"wait state must be one of {sorted(_WAIT_STATES)}, not {state!r}")
         condition = _WAIT_STATES[state]((resolve_by(by), selector))
         result = WebDriverWait(self.current_webdriver, timeout).until(condition)
-        if state != "hidden":
+        if make_current and state != "hidden":
             web_element_wrapper.current_web_element = result
         return result
 
@@ -92,14 +92,14 @@ class _ParityMixin(_WrapperBase):
     # ----- raw selectors -------------------------------------------------
 
     @recorded
-    def find_element_by(self, selector: str, by: str = "css selector") -> Any:
+    def find_element_by(self, selector: str, by: str = By.CSS_SELECTOR) -> Any:
         """Find by a raw selector (no saved ``TestObject``) and make it the current element."""
         element = self.current_webdriver.find_element(resolve_by(by), selector)
         web_element_wrapper.current_web_element = element
         return element
 
     @recorded
-    def find_elements_by(self, selector: str, by: str = "css selector") -> list[Any]:
+    def find_elements_by(self, selector: str, by: str = By.CSS_SELECTOR) -> list[Any]:
         """Find every match of a raw selector; they become the current element list."""
         elements = self.current_webdriver.find_elements(resolve_by(by), selector)
         web_element_wrapper.current_web_element_list = elements

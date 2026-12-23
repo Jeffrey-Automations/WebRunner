@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import float_field
 
 
 class RtlLayoutVerifyError(WebRunnerException):
@@ -86,8 +87,8 @@ def _parse_box(raw: dict[str, Any]) -> ElementBox:
     return ElementBox(
         tag=str(raw.get("tag") or ""),
         text=str(raw.get("text") or ""),
-        left=float(raw.get("left") or 0),
-        right=float(raw.get("right") or 0),
+        left=float_field(raw, "left", RtlLayoutVerifyError),
+        right=float_field(raw, "right", RtlLayoutVerifyError),
         direction=str(raw.get("direction") or "ltr"),
         writing_mode=str(raw.get("writingMode") or "horizontal-tb"),
         margin_left=str(raw.get("marginLeft") or "0px"),

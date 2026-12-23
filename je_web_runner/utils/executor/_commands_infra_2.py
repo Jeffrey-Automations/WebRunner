@@ -250,8 +250,8 @@ def k8s_runner_render_manifests(config: dict[str, Any]) -> list[dict[str, Any]]:
     Render one Kubernetes ``batch/v1`` Job per shard, each running ``--shard i/N`` of an action directory.
 
     ``config`` needs ``name_prefix``, ``total_shards`` and ``actions_dir``; optional are ``image`` (default
-    ``k8s_runner.RUNNER_IMAGE``, a name this project does not publish: build ``docker/Runner.Containerfile``
-    and push it there, or name your own image), ``namespace``, ``command``, ``env``, ``resources``,
+    ``k8s_runner.RUNNER_IMAGE``, the published image of the newest stable release; name a version or your
+    own image to pin it), ``namespace``, ``command``, ``env``, ``resources``,
     ``backoff_limit``, ``parallelism``, ``completions``, ``labels`` and ``extra_args``. Only renders: nothing
     is sent to a cluster.
     """

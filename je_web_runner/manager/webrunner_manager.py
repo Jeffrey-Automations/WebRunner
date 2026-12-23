@@ -97,17 +97,18 @@ class WebdriverManager:
 
     def close_current_webdriver(self) -> None:
         """
-        關閉當前 WebDriver
-        Close the current WebDriver
+        結束當前的瀏覽器與它的 driver 程序，並不再追蹤它
+        End the current browser with its driver process, and stop tracking it
         """
         web_runner_logger.info("WebdriverManager close_current_webdriver")
         try:
             if self.current_webdriver is None:
                 raise WebRunnerWebDriverIsNoneException(selenium_wrapper_web_driver_not_found_error)
-            # Close first, then drop the reference: if close() raises, the
-            # driver stays tracked so a later quit() can still reclaim it.
+            # End it first, then drop the reference: if quit() raises, the driver stays
+            # tracked so a later quit() can still reclaim it. Its close() would end one
+            # window only and leave the driver process, which nothing tracks any more.
             closed = self.current_webdriver
-            closed.close()
+            closed.quit()
             if closed in self._current_webdriver_list:
                 self._current_webdriver_list.remove(closed)
             # Never leave ``current_webdriver`` pointing at a closed session —
@@ -122,8 +123,8 @@ class WebdriverManager:
 
     def close_choose_webdriver(self, webdriver_index: int) -> None:
         """
-        關閉指定索引的 WebDriver
-        Close a WebDriver by index
+        結束指定索引的瀏覽器與它的 driver 程序
+        End a browser by index, with its driver process
 
         :param webdriver_index: WebDriver 清單中的索引 / index in WebDriver list
         """
@@ -131,7 +132,7 @@ class WebdriverManager:
         param = locals()
         try:
             chosen = self._current_webdriver_list[webdriver_index]
-            chosen.close()
+            chosen.quit()
             self._current_webdriver_list.pop(webdriver_index)
             if self.current_webdriver is chosen:
                 self.current_webdriver = None

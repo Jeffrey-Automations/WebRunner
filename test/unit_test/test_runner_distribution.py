@@ -30,7 +30,7 @@ _PINNED = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
 _VERSION_COMMENT = re.compile(r"^\s+#\s*v\d+(\.\d+)*\s*$")
 _KEY = re.compile(r"^(\s*)(?:-\s+)?([\w-]+):(.*)$")
 _FLAG = re.compile(r"(?<![\w-])(--[a-z][\w-]*|-[a-z])(?![\w-])")
-_OWN_ACTION = re.compile(r"^(\./|Integration-Automation/WebRunner@)")
+_OWN_ACTION = re.compile(r"^(\./|Jeffrey-Automations/WebRunner@)")
 _EXPRESSION_IN_SCRIPT = re.compile(r"\$\{\{\s*(inputs\.|github\.event)")
 
 
@@ -250,7 +250,8 @@ def test_containerfile_names_only_cli_flags_that_exist():
 def test_runner_image_constant_is_the_image_the_containerfile_documents():
     repository = RUNNER_IMAGE.rsplit(":", 1)[0]
     assert repository.rsplit("/", 1)[-1] in _CONTAINERFILE.read_text(encoding="utf-8")
-    assert repository == repository.lower() and repository.startswith("ghcr.io/")
+    assert repository == repository.lower()
+    assert repository.startswith("ghcr.io/")
 
 
 # ---------- examples/ci --------------------------------------------------
@@ -268,7 +269,8 @@ def test_example_pins_the_other_actions_and_passes_known_inputs(path):
     lines = _lines(path)
     start = next(i for i, line in enumerate(lines) if _USES.match(line) and _OWN_ACTION.match(_USES.match(line)[1]))
     given = _children(_block(lines, start + 1))
-    assert given and set(given) <= set(_action_inputs())
+    assert given
+    assert set(given) <= set(_action_inputs())
 
 
 @pytest.mark.parametrize("path", _EXAMPLES, ids=lambda p: p.name)
@@ -279,3 +281,40 @@ def test_example_runs_shards_and_merges_their_reports(path):
     assert merge.group(2).split() == [f"reports/shard-{shard}" for shard in shards]
     assert "--merge-reports" in _cli_flags()
     assert re.search(r"^\s+needs:\s*run\s*$", text, re.MULTILINE)
+
+
+# ---------- publication of the image ---------------------------------------
+
+_PUBLISH = _ROOT / ".github" / "workflows" / "publish_runner_image.yml"
+
+
+def test_the_published_image_is_the_one_kubernetes_jobs_use():
+    text = _PUBLISH.read_text(encoding="utf-8")
+    repository, tag = RUNNER_IMAGE.rsplit(":", 1)
+    assert re.search(rf"^  IMAGE: {re.escape(repository)}$", text, re.MULTILINE)
+    assert f'docker push "$IMAGE:{tag}"' in text
+
+
+def test_the_image_is_checked_before_it_is_pushed():
+    text = _PUBLISH.read_text(encoding="utf-8")
+    check = 'docker/check_runner_image.sh "$IMAGE:$VERSION"'
+    assert text.index("docker build") < text.index(check) < text.index("docker login") < text.index("docker push")
+    assert (_ROOT / "docker" / "check_runner_image.sh").is_file()
+
+
+def test_only_the_publishing_jobs_may_write_packages():
+    granted = {path.name: len(re.findall(r"^\s+packages: write$", path.read_text(encoding="utf-8"), re.MULTILINE))
+               for path in _WORKFLOWS}
+    assert {name for name, count in granted.items() if count} == {
+        "publish_runner_image.yml", "publish_stable.yml", "runner_distribution.yml"}
+    for name in ("publish_stable.yml", "runner_distribution.yml"):
+        assert granted[name] == 1
+        text = (_ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+        job = text[text.index("packages: write"):]
+        assert "uses: ./.github/workflows/publish_runner_image.yml" in job
+
+
+def test_every_stable_release_gets_its_image():
+    text = (_ROOT / ".github" / "workflows" / "publish_stable.yml").read_text(encoding="utf-8")
+    assert "version: ${{ needs.publish.outputs.version }}" in text
+    assert "version: ${{ steps.bump.outputs.new_version }}" in text

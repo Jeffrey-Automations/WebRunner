@@ -19,6 +19,7 @@ from enum import Enum
 from typing import Any, Iterable, Sequence
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import float_field
 
 
 class GraphqlNPlus1Error(WebRunnerException):
@@ -78,7 +79,7 @@ def parse_rows(payload: Any) -> list[QueryRow]:
         out.append(QueryRow(
             operation=str(raw.get("operation") or ""),
             sql=str(raw.get("sql") or ""),
-            ms=float(raw.get("ms") or 0),
+            ms=float_field(raw, "ms", GraphqlNPlus1Error),
             parent_field=str(raw.get("parent_field") or raw.get("field") or ""),
         ))
     return out

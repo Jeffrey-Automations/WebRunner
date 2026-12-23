@@ -110,7 +110,8 @@ def test_every_redirect_destination_is_checked_before_connecting(origin, monkeyp
         assert status == 302
         location = next(value for key, value in headers if key.lower() == "location")
         assert request(proxy, location)[0] == 403
-        assert len(connections) == 1 and len(seen) == 1
+        assert len(connections) == 1
+        assert len(seen) == 1
 
 
 def test_proxy_preserves_cookies_and_payload_but_strips_proxy_credentials(origin):
@@ -119,7 +120,8 @@ def test_proxy_preserves_cookies_and_payload_but_strips_proxy_credentials(origin
     url, seen = origin
     with ScopedBrowserProxy(BrowserOriginPolicy((url,))) as proxy:
         status, headers, body = request(proxy, url + "/read", headers={"Host": "wrong.invalid"})
-        assert status == 200 and body == b"fixture"
+        assert status == 200
+        assert body == b"fixture"
         assert len([value for key, value in headers if key.lower() == "set-cookie"]) == 2
         assert "Proxy-Authorization" not in seen[0][1]
         assert seen[0][1]["Host"] == urlsplit(url).netloc
@@ -238,7 +240,8 @@ def test_close_fences_a_late_connect_and_does_not_reuse_its_credential_generatio
         proxy.close()
         release.set()
         thread.join(1)
-        assert not thread.is_alive() and len(errors) == 1
+        assert not thread.is_alive()
+        assert len(errors) == 1
         assert left.fileno() == -1
         with pytest.raises(AgentError, match="retired"):
             proxy.start()

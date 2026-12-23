@@ -73,7 +73,8 @@ class ReviewAPI:
             assert payload["parents"] == [self.parent]
             return {"sha": self.target}
         if "/git/refs/heads/" in path:
-            assert method == "PATCH" and payload["force"] is False
+            assert method == "PATCH"
+            assert payload["force"] is False
             self.ref = payload["sha"]
             self.pr["head"]["sha"] = self.ref
             if self.lose_ref:
@@ -210,7 +211,8 @@ def test_review_workspace_uses_exact_parent_and_preserves_cumulative_scope(issue
     job["data"] = {"base_sha": parent, "branch": branch, "original_base_sha": original_workspace.base_sha,
                    "review": {"round": 1, "parent": parent}}
     revised = IssueWorkspace.prepare(original_workspace.config, job, str(original))
-    assert revised.base_sha == parent and revised.scope_sha == original_workspace.base_sha
+    assert revised.base_sha == parent
+    assert revised.scope_sha == original_workspace.base_sha
     assert "return 2" in revised.read("je_web_runner/calc.py")
     revised.patch(PATCH.replace("return 1", "return 2").replace("+    return 2", "+    return 3"))
     assert "return 1" in (original / "je_web_runner/calc.py").read_text()
@@ -239,7 +241,8 @@ def test_same_pr_revision_recovers_lost_writes_without_force_or_duplicate_delive
         with pytest.raises(ProviderError):
             publisher.revise(workspace, job, checkpoint)
     result = publisher.revise(workspace, job, checkpoint)
-    assert result["number"] == 40 and result["head"] == api.target
+    assert result["number"] == 40
+    assert result["head"] == api.target
     assert len(api.comments) == 1
     assert sum(method == "PATCH" for method, _path, _data in api.calls) == 1
     assert not any(path.endswith("/pulls") for _method, path, _data in api.calls)
@@ -326,7 +329,8 @@ def test_explicit_review_retry_preserves_pr_and_enforces_host_guards(review_setu
             return
         worker.retry_review(job["key"])
         refreshed = store.status()[0]
-        assert refreshed["status"] == "awaiting_review" and refreshed["run"] == 1
+        assert refreshed["status"] == "awaiting_review"
+        assert refreshed["run"] == 1
         assert refreshed["data"]["pr"]["number"] == 40
         assert refreshed["snapshot"]["body"] == "Clarified acceptance"
         with store.lease():

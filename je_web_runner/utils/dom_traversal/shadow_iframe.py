@@ -68,17 +68,18 @@ def playwright_query_in_shadow(host_chain: Sequence[str], inner_selector: str):
     )
 
 
-def selenium_switch_iframe_chain(selectors: Sequence[str]) -> None:
+def selenium_switch_iframe_chain(selectors: Sequence[str], from_top: bool = True) -> None:
     """
     依序切換進入多層 iframe（每層用 CSS selector 指定）
-    Walk ``selectors`` and switch into each iframe in turn. Call
-    ``selenium_back_to_default`` to return to the top frame.
+    Walk ``selectors`` and switch into each iframe in turn, starting at the top document, or with
+    ``from_top`` false in the current frame. Call ``selenium_back_to_default`` to return to the top frame.
     """
     web_runner_logger.info(f"selenium_switch_iframe_chain: {list(selectors)}")
     driver = webdriver_wrapper_instance.current_webdriver
     if driver is None:
         raise DOMTraversalError(_NO_SELENIUM_DRIVER)
-    driver.switch_to.default_content()
+    if from_top:
+        driver.switch_to.default_content()
     for selector in selectors:
         frame = driver.find_element("css selector", selector)
         driver.switch_to.frame(frame)

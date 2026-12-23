@@ -36,8 +36,9 @@ class TestRating(unittest.TestCase):
         self.assertFalse(result["passed"])
         self.assertEqual({row["metric"]: row["status"] for row in result["metrics"]}["lcp"], "fail")
         self.assertTrue(evaluate(_measurement(lcp=3000.0), {"lcp": 3500})["passed"])
+        measured = _measurement()
         with self.assertRaises(WebVitalsError):
-            evaluate(_measurement(), {"ttfb": 100})
+            evaluate(measured, {"ttfb": 100})
 
     def test_an_unmeasured_metric_is_reported_not_failed(self):
         result = evaluate(_measurement(inp=None))
@@ -97,15 +98,11 @@ class TestPageSource(unittest.TestCase):
 class TestOtherSources(unittest.TestCase):
 
     def test_no_backend_running(self):
-        previous = webdriver_wrapper_instance.current_webdriver
-        try:
-            webdriver_wrapper_instance.current_webdriver = None
-            with patch.object(vitals, "playwright_wrapper_instance") as playwright:
-                type(playwright).page = PropertyMock(side_effect=vitals.PlaywrightBackendError("no page"))
-                with self.assertRaisesRegex(WebVitalsError, "no Selenium driver or Playwright page"):
-                    vitals.measure_page()
-        finally:
-            webdriver_wrapper_instance.current_webdriver = previous
+        with patch.object(webdriver_wrapper_instance, "current_webdriver", None), \
+                patch.object(vitals, "playwright_wrapper_instance") as playwright:
+            type(playwright).page = PropertyMock(side_effect=vitals.PlaywrightBackendError("no page"))
+            with self.assertRaisesRegex(WebVitalsError, "no Selenium driver or Playwright page"):
+                vitals.measure_page()
 
     def test_playwright_page_runs_the_same_scripts_as_functions(self):
         page = MagicMock(url="https://pw.test/")

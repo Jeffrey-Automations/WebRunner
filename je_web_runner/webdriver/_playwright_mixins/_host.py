@@ -11,7 +11,7 @@ class _HostDeclarations:
     """The attributes and methods the mixins use on each other and on ``PlaywrightWrapper``.
 
     ``PlaywrightWrapper`` is composed from mixins, and each one reads state that
-    ``PlaywrightWrapper._reset_state`` sets and calls methods another mixin defines.
+    ``_LifecycleMixin._reset_state`` sets and calls methods another mixin defines.
     This lists those names with their types and nothing else; it is never a base
     class at runtime (see ``_PlaywrightHost``). Being a protocol, a type checker also
     reports ``PlaywrightWrapper`` if a method listed here is no longer defined.
@@ -25,7 +25,7 @@ class _HostDeclarations:
     _session_index: int
     element_wrapper: PlaywrightElementWrapper
 
-    # Set by PlaywrightWrapper._reset_state (one browser session; see _SESSION_FIELDS).
+    # Set by _LifecycleMixin._reset_state (one browser session; see _SESSION_FIELDS).
     _browser: Any
     _context: Any
     _pages: list[Any]
@@ -42,7 +42,7 @@ class _HostDeclarations:
     _dialog_pages: list[Any]
     _last_dialog: dict[str, Any] | None
 
-    # ----- PlaywrightWrapper ---------------------------------------------
+    # ----- _LifecycleMixin ------------------------------------------------
 
     @property
     def page(self) -> Any:
@@ -73,16 +73,18 @@ class _HostDeclarations:
     def _register_session(self) -> None:
         """Count the first browser as session 0."""
 
-    def _browser_type(self, browser: str) -> Any:
-        """The runtime's ``chromium`` / ``firefox`` / ``webkit``."""
-
     def _stop_runtime(self) -> None:
         """Stop the Playwright runtime."""
 
-    # PlaywrightWrapper._open_context(storage_state=None): creates a context with the merged
+    # _LifecycleMixin._open_context(storage_state=None): creates a context with the merged
     # options. Declared as an attribute because pylint reads a body-less method as one that
     # returns None and then reports every ``self._context = self._open_context()``.
     _open_context: Callable[..., Any]
+
+    # ----- PlaywrightWrapper ---------------------------------------------
+
+    def _browser_type(self, browser: str) -> Any:
+        """The runtime's ``chromium`` / ``firefox`` / ``webkit``."""
 
     # ----- _ContextMixin -------------------------------------------------
 

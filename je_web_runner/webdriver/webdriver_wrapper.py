@@ -5,8 +5,8 @@ WebDriverWrapper: Selenium wrapper assembled from theme-specific mixins.
 各主題方法分散在 ``_wrapper_mixins/`` 下，本檔保留：
 This file keeps only:
 
-* 瀏覽器 / Options / webdriver_manager 對應表 (測試會 ``patch.dict`` 這幾個名稱)
-  Browser / Options / webdriver_manager dicts (test code ``patch.dict``s these)
+* 瀏覽器 / Options / webdriver_manager 對應表 (測試會以 ``patch.dict`` 替換這幾個名稱)
+  Browser / Options / webdriver_manager dicts (test code patches these with ``patch.dict``)
 * ``WebDriverWrapper`` 類別本體 (__init__ + 生命週期 + 元素 + 等待 + quit)
   The ``WebDriverWrapper`` class itself (lifecycle + element finding + waits + quit)
 * ``webdriver_wrapper_instance`` 全域單例 / module-level singleton
@@ -17,14 +17,15 @@ import importlib
 import typing
 from functools import partial
 from pathlib import Path
+from weakref import WeakKeyDictionary
 
 from selenium import webdriver
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.chrome.options import Options as ChromeOptions
+from selenium.webdriver.common.options import ArgOptions
 from selenium.webdriver.edge.options import Options as EdgeOptions
 from selenium.webdriver.firefox.options import Options as FirefoxOptions
 from selenium.webdriver.ie.options import Options as IEOptions
-from selenium.webdriver.ie.options import Options  # pylint: disable=reimported  # the name annotations use
 from selenium.webdriver.remote.webdriver import WebDriver
 from selenium.webdriver.remote.webelement import WebElement
 from selenium.webdriver.safari.options import Options as SafariOptions
@@ -204,6 +205,8 @@ class WebDriverWrapper(
         self.current_webdriver = None
         self._webdriver_name: str | None = None
         self._action_chain = None
+        # The extra HTTP headers set in each tab, by driver and window handle.
+        self._extra_headers: WeakKeyDictionary[WebDriver, dict[str, dict[str, str]]] = WeakKeyDictionary()
 
     def set_active_driver(self, driver: WebDriver | None) -> None:
         """
@@ -312,14 +315,14 @@ class WebDriverWrapper(
             settle_wrapper_failure(error)
             raise WebRunnerException(f"set_driver failed: {error!r}") from error
 
-    def set_webdriver_options_capability(self, key_and_vale_dict: dict) -> Options | None:
+    def set_webdriver_options_capability(self, key_and_vale_dict: dict) -> ArgOptions | None:
         """
         設定 WebDriver 的 capabilities
         Set WebDriver capabilities
 
         :param key_and_vale_dict: 要設定的 capabilities (dict)
                                   capabilities to set
-        :return: 當前 WebDriver / current webdriver
+        :return: 對應的 Options 物件 / corresponding Options object
         """
         web_runner_logger.info(
             f"WebDriverWrapper set_webdriver_options_capability, "
@@ -329,8 +332,9 @@ class WebDriverWrapper(
         try:
             if self._webdriver_name is None:
                 raise WebRunnerWebDriverIsNoneException(selenium_wrapper_web_driver_not_found_error)
+            value = set_webdriver_options_capability_wrapper(self._webdriver_name, key_and_vale_dict)
             record_action_to_list("webdriver wrapper set_webdriver_options_capability", param, None)
-            return set_webdriver_options_capability_wrapper(self._webdriver_name, key_and_vale_dict)
+            return value
         except Exception as error:
             web_runner_logger.error(
                 f"WebDriverWrapper set_webdriver_options_capability, "
@@ -397,7 +401,7 @@ class WebDriverWrapper(
             if self.current_webdriver is None:
                 raise WebRunnerWebDriverIsNoneException(selenium_wrapper_web_driver_not_found_error)
             web_element_wrapper.current_web_element = self.current_webdriver.find_element(
-                test_object.test_object_type, test_object.test_object_name
+                test_object.by, test_object.test_object_name
             )
             record_action_to_list("webdriver wrapper find_element", param, None)
             return web_element_wrapper.current_web_element
@@ -424,7 +428,7 @@ class WebDriverWrapper(
             if self.current_webdriver is None:
                 raise WebRunnerWebDriverIsNoneException(selenium_wrapper_web_driver_not_found_error)
             web_element_wrapper.current_web_element_list = self.current_webdriver.find_elements(
-                test_object.test_object_type, test_object.test_object_name
+                test_object.by, test_object.test_object_name
             )
             record_action_to_list("webdriver wrapper find_elements", param, None)
             return web_element_wrapper.current_web_element_list
@@ -455,7 +459,7 @@ class WebDriverWrapper(
             if record is None:
                 raise WebRunnerException(f"TestObject '{element_name}' not found in record")
             web_element_wrapper.current_web_element = self.current_webdriver.find_element(
-                record.test_object_type, record.test_object_name
+                record.by, record.test_object_name
             )
             record_action_to_list("webdriver wrapper find_element_with_test_object_record", param, None)
             return web_element_wrapper.current_web_element
@@ -487,7 +491,7 @@ class WebDriverWrapper(
             if record is None:
                 raise WebRunnerException(f"TestObject '{element_name}' not found in record")
             web_element_wrapper.current_web_element_list = self.current_webdriver.find_elements(
-                record.test_object_type, record.test_object_name
+                record.by, record.test_object_name
             )
             record_action_to_list("webdriver wrapper find_elements_with_test_object_record", param, None)
             return web_element_wrapper.current_web_element_list
@@ -535,12 +539,14 @@ class WebDriverWrapper(
         )
         param = locals()
         try:
-            record_action_to_list("webdriver wrapper explict_wait", param, None)
+            wait = WebDriverWait(self.current_webdriver, wait_time)
+            value: typing.Any = wait
             if until_type and method:
-                return WebDriverWait(self.current_webdriver, wait_time).until(method)
-            if until_type is False and method:
-                return WebDriverWait(self.current_webdriver, wait_time).until_not(method)
-            return WebDriverWait(self.current_webdriver, wait_time)
+                value = wait.until(method)
+            elif until_type is False and method:
+                value = wait.until_not(method)
+            record_action_to_list("webdriver wrapper explict_wait", param, None)
+            return value
         except Exception as error:  # pylint: disable=broad-exception-caught  # recorded; the executor decides
             web_runner_logger.error(
                 f"WebDriverWrapper explict_wait failed: {error!r}"
@@ -602,11 +608,11 @@ class WebDriverWrapper(
         try:
             test_object_record.clean_record()  # 清空測試物件紀錄
             self._action_chain = None
-            record_action_to_list("webdriver wrapper quit", None, None)
             # No-op when there is no live driver (mirrors quit_appium_session);
             # ``None.quit()`` would otherwise raise.
             if self.current_webdriver is not None:
                 self.current_webdriver.quit()
+            record_action_to_list("webdriver wrapper quit", None, None)
         except Exception as error:
             web_runner_logger.error(f"WebDriverWrapper quit failed: {error!r}")
             record_action_to_list("webdriver wrapper quit", None, error)

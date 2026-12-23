@@ -1,3 +1,4 @@
+import contextlib
 import os
 import tempfile
 import unittest
@@ -11,17 +12,10 @@ from je_web_runner.utils.bootstrapper import (
 
 
 class TestBootstrapper(unittest.TestCase):
-
-    def setUp(self):
-        self.addCleanup(os.chdir, os.getcwd())
-
-    def _inside(self, tmpdir: str) -> None:
-        """The workspace must be inside the working directory."""
-        os.chdir(tmpdir)
+    """The workspace must be inside the working directory, which each test leaves before it is deleted."""
 
     def test_creates_all_starter_files(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            self._inside(tmpdir)
+        with tempfile.TemporaryDirectory() as tmpdir, contextlib.chdir(tmpdir):
             report = init_workspace(tmpdir)
             for entry in starter_files():
                 self.assertTrue(
@@ -31,8 +25,7 @@ class TestBootstrapper(unittest.TestCase):
             self.assertTrue(all(state == "created" for state in report.values()))
 
     def test_skips_existing_files(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            self._inside(tmpdir)
+        with tempfile.TemporaryDirectory() as tmpdir, contextlib.chdir(tmpdir):
             init_workspace(tmpdir)
             (Path(tmpdir) / "README.md").write_text("custom", encoding="utf-8")
             report = init_workspace(tmpdir, overwrite=False)
@@ -40,8 +33,7 @@ class TestBootstrapper(unittest.TestCase):
             self.assertEqual((Path(tmpdir) / "README.md").read_text(), "custom")
 
     def test_overwrite_replaces(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            self._inside(tmpdir)
+        with tempfile.TemporaryDirectory() as tmpdir, contextlib.chdir(tmpdir):
             init_workspace(tmpdir)
             (Path(tmpdir) / "README.md").write_text("custom", encoding="utf-8")
             init_workspace(tmpdir, overwrite=True)
@@ -49,22 +41,20 @@ class TestBootstrapper(unittest.TestCase):
             self.assertNotEqual(actual, "custom")
 
     def test_target_not_dir_raises(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            self._inside(tmpdir)
+        with tempfile.TemporaryDirectory() as tmpdir, contextlib.chdir(tmpdir):
             target = Path(tmpdir) / "f.txt"
             target.write_text("file", encoding="utf-8")
             with self.assertRaises(BootstrapError):
                 init_workspace(str(target))
 
     def test_relative_directory_is_taken_from_the_working_directory(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            self._inside(tmpdir)
+        with tempfile.TemporaryDirectory() as tmpdir, contextlib.chdir(tmpdir):
             init_workspace("project")
             self.assertTrue((Path(tmpdir) / "project" / "README.md").is_file())
 
     def test_directory_outside_the_working_directory_raises(self):
-        with tempfile.TemporaryDirectory() as inside, tempfile.TemporaryDirectory() as outside:
-            self._inside(inside)
+        with (tempfile.TemporaryDirectory() as inside, tempfile.TemporaryDirectory() as outside,
+              contextlib.chdir(inside)):
             for target in (outside, os.path.join("..", Path(outside).name)):
                 with self.subTest(target=target), self.assertRaises(BootstrapError):
                     init_workspace(target)

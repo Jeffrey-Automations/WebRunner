@@ -14,8 +14,9 @@ def _fcm(body="Your order is ready", **targets):
     {"token": "abc", "topic": "news", "condition": "'a' in topics"},
 ])
 def test_two_targets_are_rejected(targets):
+    payload = _fcm(**targets)
     with pytest.raises(PushDeliveryError, match="exactly one"):
-        assert_fcm_payload(_fcm(**targets))
+        assert_fcm_payload(payload)
 
 
 @pytest.mark.parametrize("targets", [{"token": "abc"}, {"topic": "news"}, {"condition": "'a' in topics"}])
@@ -42,7 +43,8 @@ def test_a_long_number_is_not_pii(body):
     "Write to user@example.com",
 ])
 def test_pii_shaped_values_are_still_rejected(body):
+    payload = _fcm(body=body)
     with pytest.raises(PushDeliveryError, match="PII"):
-        assert_fcm_payload(_fcm(body=body))
+        assert_fcm_payload(payload)
     with pytest.raises(PushDeliveryError, match="PII"):
         assert_apns_payload({"aps": {"alert": {"title": "Shop", "body": body}}})

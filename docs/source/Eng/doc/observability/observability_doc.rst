@@ -1,68 +1,131 @@
-=============
-Observability
-=============
+Diagnosing failures
+===================
 
-* **Failure auto-screenshot** — set
-  ``executor.set_failure_screenshot_dir(path)``; failed actions write a PNG
-  named ``<timestamp>_<command>.png`` and the path is appended to the
-  execution record. While a Playwright trace is recording
-  (``WR_pw_tracing_start``), the trace so far is also saved as
-  ``<timestamp>_<command>.trace.zip`` beside it and named in the record.
-* **Retry policy** — ``executor.set_retry_policy(retries, backoff)``; linear
-  backoff between attempts, propagates the original error after the final
-  retry.
-* **OpenTelemetry** — ``install_executor_tracing("svc")`` registers a span
-  factory so every action becomes a span. ``opentelemetry-sdk`` is a soft
-  dependency.
-* **Live progress dashboard** — ``start_dashboard("127.0.0.1", 8080)``
-  serves a tiny stdlib HTTP page that polls the records every second.
-* **Aggregated dashboard** — ``DashboardServer(DashboardConfig(...)).start()``
-  (``utils/live_dashboard``) shows history from the files other modules
-  write: ``ledger_path`` (runs, daily pass-rate chart, flake scores),
-  ``quarantine_path``, ``locator_findings_path``, ``schedule_path``
-  (``test_scheduler``) and ``triage_report_path`` (``failure_triage``).
-  Pages: Overview, Runs, Flake, Quarantine, Locators, Schedule, Triage; each
-  source left as ``None`` shows an empty state naming the field to set.
-  Tables sort and filter, times show in the browser's time zone, and the
-  data refreshes every 15 seconds (with a Pause button); light and dark
-  follow the system. The same data is JSON under ``/api/summary``,
-  ``/api/runs``, ``/api/flake``, ``/api/quarantine``, ``/api/locators``,
-  ``/api/schedule``, ``/api/triage`` and ``/api/trend``. Standard library
-  only, bound to 127.0.0.1 by default; pages work without JavaScript and are
-  served under ``Content-Security-Policy: default-src 'self'`` with every
-  value HTML-escaped.
-* **Replay studio** — ``export_replay_studio(out, screenshot_dir=…)``
-  composes records + matching failure screenshots into a single HTML
-  timeline.
-* **HAR diff** — ``diff_har_files(left, right)`` reports added / removed /
-  status-changed requests across two HAR documents.
+Evidence for each failure
+-------------------------
 
-Observability tooling
-=====================
+.. code-block:: toml
 
-* ``observability.timeline.build(spans=, console=, responses=)`` —
-  merges three event sources into a chronological list.
-* ``failure_bundle.FailureBundle("test", error_repr).write("bundle.zip")``
-  — replayable zip with manifest (``screenshot`` / ``dom`` / ``console``
-  / ``network`` / ``trace`` / arbitrary text & files).
-* ``memory_leak.detect_growth(driver, action, iterations=10)`` —
-  performance.memory linear-fit slope; ``growth_bytes_per_iter_budget``
-  raises on regression.
-* ``trace_recorder.TraceRecorder().start(context, name) / .stop(context)``
-  — Playwright tracing wrapper that always emits a ``.zip``.
-* ``csp_reporter.CspViolationCollector`` — securitypolicyviolation
-  listener with ``assert_none`` / ``assert_no_directive``.
+    # webrunner.toml
+    failure_screenshot_dir = "artifacts/failures"
+    failure_bundle_dir = "artifacts/bundles"
 
-Triage & production observability
-=================================
+* **Screenshot**: one PNG for each failed action, named after the time and the command. While a Playwright trace is
+  recording (``WR_pw_tracing_start``), the trace so far is saved beside it.
+* **Failure bundle**: one zip for each failed action, with the action, the error, a screenshot and the page's HTML.
 
-* ``failure_cluster.cluster_failures(failures, top_n=5)`` — group
-  failures by normalised error signature (strip timestamps, hex,
-  paths, line numbers, large numerics, quoted substrings).
-* ``synthetic_monitoring.SyntheticMonitor(alert_sink).register(name,
-  check, failure_threshold=2)`` — edge-triggered alerts on transitions;
-  ``run_for(iterations, interval_seconds)`` for the loop.
-* ``observability.otlp_exporter.configure_otlp_export(provider,
-  OtlpExportConfig(endpoint="https://otlp:4317"))`` — register an OTLP
-  ``BatchSpanProcessor`` with an existing ``TracerProvider``;
-  ``protocol="grpc"`` (default) or ``"http"``.
+From Python, use ``executor.set_failure_screenshot_dir(path)`` and ``executor.set_failure_bundle_dir(path)``.
+
+These turn a run into something you can look through:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 46 54
+
+   * - Function in ``je_web_runner.utils``
+     - Use
+   * - ``replay_studio.replay_studio.export_replay_studio(output_path, screenshot_dir=...)``
+     - A timeline of the steps with their screenshots, as one HTML file
+   * - ``failure_bundle.bundle.FailureBundle(test_name, error_repr)``
+     - Build a bundle yourself: add a screenshot, DOM, console, network or any file, then ``write(path)``
+   * - ``failure_cluster.clustering.cluster_failures(failures)``
+     - Group failures with the same cause. Times, paths and numbers in the messages are ignored.
+   * - ``har_diff.har_diff.diff_har_files(left, right)``
+     - Requests that were added, removed or changed status between two HAR files
+   * - ``observability.timeline.build(spans, console, responses)``
+     - Merge spans, console messages and responses by time
+
+Console and network
+-------------------
+
+.. code-block:: json
+
+    [
+      ["WR_new_driver", {"webdriver_name": "chrome", "enable_bidi": true}],
+      ["WR_event_capture_start"],
+      ["WR_to_url", {"url": "https://example.com"}],
+      ["WR_assert_no_console_errors"],
+      ["WR_assert_no_5xx"]
+    ]
+
+On Playwright, use the same names with ``WR_pw_``.
+
+Dashboards
+----------
+
+**Live progress** shows the records of the current process while it runs:
+
+.. code-block:: python
+
+    from je_web_runner.utils.dashboard.live_dashboard import start_dashboard
+
+    start_dashboard("127.0.0.1", 8080)
+
+**History** shows runs, daily pass rate, flaky tests, quarantine, locators, schedule and triage. It reads the files other
+modules write:
+
+.. code-block:: python
+
+    from je_web_runner import DashboardConfig, DashboardServer
+
+    server = DashboardServer(DashboardConfig(ledger_path="ledger.json", quarantine_path="quarantine.json"))
+    server.start()
+    print(server.url)
+
+.. image:: ../../../_static/intro/dashboard.png
+   :alt: The overview: runs, pass rate, failed and flaky tests, and the pass rate by day
+   :width: 100%
+
+.. list-table::
+   :header-rows: 1
+   :widths: 34 66
+
+   * - ``DashboardConfig`` field
+     - Source
+   * - ``ledger_path``
+     - The ledger of ``--ledger``
+   * - ``quarantine_path``
+     - The quarantine registry of ``flake_detector``
+   * - ``locator_findings_path``
+     - A report of ``locator_health``
+   * - ``schedule_path``
+     - A schedule of ``test_scheduler``
+   * - ``triage_report_path``
+     - A report of ``failure_triage``
+
+A field you leave out gives an empty page that says which field to set. The same data is available as JSON below
+``/api/``, for example ``/api/runs``.
+
+Both dashboards listen on ``127.0.0.1`` and have no login. Do not expose them to a network you do not trust. They answer
+requests for an IP address, ``localhost``, the name of the computer and the host they were started with; a request for any
+other name gets status 403.
+
+OpenTelemetry
+-------------
+
+.. code-block:: python
+
+    from je_web_runner.utils.observability.otel_tracing import install_executor_tracing
+
+    install_executor_tracing("my-tests")
+
+Every action becomes a span. Install ``opentelemetry-sdk`` first. By default spans go to the console. To send them to a
+collector, use ``configure_otlp_export`` in ``je_web_runner.utils.observability.otlp_exporter``.
+
+Monitoring and long runs
+------------------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 46 54
+
+   * - Function or class in ``je_web_runner.utils``
+     - Use
+   * - ``synthetic_monitoring.monitor.SyntheticMonitor(alert_sink)``
+     - Run checks repeatedly and alert when a check starts to fail or recovers
+   * - ``memory_leak.detector.detect_growth(driver, action)``
+     - Repeat an action and measure how the JavaScript heap grows
+   * - ``trace_recorder.recorder.TraceRecorder``
+     - Start and stop Playwright traces
+   * - ``csp_reporter.reporter.CspViolationCollector``
+     - Collect Content Security Policy violations on a page

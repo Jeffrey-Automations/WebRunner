@@ -92,7 +92,8 @@ class ScopedBrowserProxy:
         self.require_active()
 
         parsed = urlsplit(url)
-        port = parsed.port if parsed.port is not None else (443 if parsed.scheme == "https" else 80)
+        default_port = 443 if parsed.scheme == "https" else 80
+        port = default_port if parsed.port is None else parsed.port
         connection = _connect(str(parsed.hostname), port)
         try:
             self.retain_socket(connection)

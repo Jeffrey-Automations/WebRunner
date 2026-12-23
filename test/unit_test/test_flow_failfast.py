@@ -130,14 +130,15 @@ class TestFailFastState(unittest.TestCase):
                     outcome.append("ran")
 
         with guard.run():
-            with self.assertRaises(ValueError):
-                with guard.step():
-                    raise ValueError("boom")
+            failure = ValueError("boom")
+            with self.assertRaises(ValueError), guard.step():
+                raise failure
             worker = threading.Thread(target=other_thread)
             worker.start()
             worker.join()
+            step = guard.step()
             with self.assertRaises(WebRunnerExecuteException):
-                with guard.step():
+                with step:
                     outcome.append("must not run")
         self.assertEqual(outcome, ["ran"])
 

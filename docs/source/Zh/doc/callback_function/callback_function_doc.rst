@@ -1,83 +1,78 @@
-回調執行器
-==========
+回呼
+====
 
-概述
-----
-
-回調執行器允許您執行自動化指令，並在完成後觸發回調函式。
-它包裝了標準執行器的事件字典，提供事件驅動的執行模型。
-
-全域實例 ``callback_executor`` 從 ``je_web_runner`` 匯入。
-
-基本用法
---------
+``callback_executor`` 會執行一個指令，接著呼叫你的 Python 函式。
 
 .. code-block:: python
 
     from je_web_runner import callback_executor
 
-    def on_complete():
-        print("導航完成！")
+    def on_loaded():
+        print("page loaded")
 
     callback_executor.callback_function(
         trigger_function_name="WR_to_url",
-        callback_function=on_complete,
-        url="https://example.com"
+        callback_function=on_loaded,
+        url="https://example.com",
     )
 
-使用 kwargs 的回調
--------------------
+先以 ``url`` 執行 ``WR_to_url``，再呼叫 ``on_loaded``。回傳值是指令的回傳值，不是回呼函式的。
+
+傳參數給回呼函式
+----------------
 
 .. code-block:: python
 
-    def on_element_found(result=None):
-        print(f"找到元素: {result}")
+    def on_done(message):
+        print(message)
 
+    # 關鍵字參數（預設）
     callback_executor.callback_function(
-        trigger_function_name="WR_find_element",
-        callback_function=on_element_found,
-        callback_function_param={"result": "search_box"},
-        callback_param_method="kwargs",
-        element_name="search_box"
+        "WR_quit_all", on_done,
+        callback_function_param={"message": "all browsers closed"},
     )
 
-使用 args 的回調
------------------
-
-.. code-block:: python
-
-    def on_done(msg):
-        print(f"完成: {msg}")
-
+    # 位置參數
     callback_executor.callback_function(
-        trigger_function_name="WR_quit",
-        callback_function=on_done,
-        callback_function_param=["所有瀏覽器已關閉"],
-        callback_param_method="args"
+        "WR_quit_all", on_done,
+        callback_function_param=["all browsers closed"],
+        callback_param_method="args",
     )
-
-參數
-----
 
 .. list-table::
    :header-rows: 1
-   :widths: 25 20 55
+   :widths: 30 22 48
 
    * - 參數
      - 型別
      - 說明
    * - ``trigger_function_name``
      - ``str``
-     - 要觸發的函式名稱（必須存在於 ``event_dict``）
+     - 要執行的指令
    * - ``callback_function``
-     - ``Callable``
-     - 觸發後要執行的回調函式
+     - 可呼叫物件
+     - 指令執行後呼叫
    * - ``callback_function_param``
-     - ``dict | list | None``
-     - 傳遞給回調的參數
+     - ``dict``、``list`` 或 ``None``
+     - 回呼函式的參數
    * - ``callback_param_method``
      - ``str``
-     - 回調參數傳遞方式：``"kwargs"`` 或 ``"args"``
+     - ``"kwargs"`` （預設）或 ``"args"``
    * - ``**kwargs``
      -
-     - 傳遞給觸發函式的參數
+     - 指令的參數
+
+發生錯誤時
+----------
+
+回呼執行器不會拋出例外。指令不存在，或指令、回呼函式失敗時，它把錯誤印到 stderr 並回傳 ``None``。指令失敗後不會
+呼叫回呼函式。要自己處理錯誤，請改用 ``execute_one``，再接著呼叫你的函式。
+
+哪些指令可以當觸發指令
+----------------------
+
+回呼執行器有自己的指令表 ``callback_executor.event_dict``，內含核心的 Selenium 指令、所有 ``WR_pw_*`` 指令與報告
+指令，但不含動作執行器的全部指令。其他指令可以改用 ``WR_execute_action`` 當觸發指令，它能執行任何動作清單。
+
+允許的套件可以用 ``package_manager.add_package_to_callback_executor`` 加入
+（:doc:`../package_manager/package_manager_doc`）。

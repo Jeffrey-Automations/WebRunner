@@ -1,145 +1,139 @@
-Report Generation
-=================
+Reports
+=======
 
-Overview
---------
+The quickest way to a report is the command line:
 
-WebRunner can automatically record all actions and generate reports in three formats:
-**HTML**, **JSON**, and **XML**. Reports include detailed information about each executed action,
-including function name, parameters, timestamp, and any exceptions.
+.. code-block:: bash
+
+    webrunner -d actions/ --report reports/run
+
+From Python or an action file, turn recording on first, run the actions, then write the reports:
+
+.. code-block:: json
+
+    [
+      ["WR_set_record_enable", {"set_enable": true}],
+      ["WR_new_driver", {"webdriver_name": "chrome"}],
+      ["WR_to_url", {"url": "https://example.com"}],
+      ["WR_quit_all"],
+      ["WR_generate_all_reports", {"base_name": "reports/run"}]
+    ]
+
+Formats
+-------
+
+``base`` stands for the name you give.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 14 34 34 18
+
+   * - Format
+     - Files
+     - Python function
+     - Good for
+   * - HTML
+     - ``base.html``
+     - ``generate_html_report(base)``
+     - Reading
+   * - Interactive
+     - ``base.html``; from the command line ``base_interactive.html``
+     - ``generate_interactive_html_report(base)``
+     - Finding a cause
+   * - JSON
+     - ``base_success.json``, ``base_failure.json``
+     - ``generate_json_report(base)``
+     - Other programs
+   * - XML
+     - ``base_success.xml``, ``base_failure.xml``
+     - ``generate_xml_report(base)``
+     - Other programs
+   * - JUnit
+     - ``base_junit.xml``
+     - ``generate_junit_xml_report(base)``
+     - CI systems
+   * - Allure
+     - one result file in a directory
+     - ``generate_allure_report(directory)``
+     - Allure
+
+The functions are imported from ``je_web_runner``, and each has a command with the prefix ``WR_``. ``generate_html()``,
+``generate_json()``, ``generate_xml()``, ``generate_junit_xml()`` and ``generate_allure()`` return the content instead of
+writing it.
+
+A report function raises when there are no records, usually because recording was off.
 
 .. note::
 
-   Test recording must be enabled before generating reports.
-   See the :doc:`../test_record/test_record_doc` section for details.
+   The reports list calls to the browser, and each command of an action file that made none, such as ``WR_assert_var``
+   or an HTTP assertion. See :doc:`../test_record/test_record_doc`.
 
-Enable Recording
-----------------
-
-.. code-block:: python
-
-    from je_web_runner import test_record_instance
-
-    test_record_instance.set_record_enable(True)
-
-HTML Report
------------
-
-HTML reports include color-coded tables:
-
-* **Aqua** background for successful actions
-* **Red** background for failed actions
-
-Each row shows: function name, parameters, timestamp, and exception (if any).
+All formats at once
+-------------------
 
 .. code-block:: python
 
-    from je_web_runner import generate_html, generate_html_report
+    from je_web_runner.utils.generate_report.report_manifest import generate_all_reports
 
-    # Generate HTML string (returns complete HTML document)
-    html_content = generate_html()
+    generate_all_reports("reports/run", allure_dir="reports/allure")
 
-    # Save to file (creates test_results.html)
-    generate_html_report("test_results")
+This also writes ``reports/run.manifest.json``, which maps each format to the files that were written. Without
+``allure_dir``, Allure is left out.
 
-Interactive HTML Report
------------------------
+The interactive report
+----------------------
 
-``generate_interactive_html_report(html_name, screenshot_dir=None,
-har_path=None, a11y_results=None)`` (``WR_generate_interactive_html_report``)
-writes one self-contained ``<html_name>.html`` with no external resources and
-no script; every section expands with ``<details>``:
-
-* a timeline of every recorded step, failures open, with the screenshots from
-  ``screenshot_dir`` embedded under the step they follow (failure screenshots
-  are named by time, other images go by their modification time);
-* each failure's full error, plus a unified diff when an assertion compares
-  two values (``a != b``, ``expected X but got Y``);
-* a network waterfall from a HAR 1.2 file;
-* axe-core violation badges by impact, from the result dict or its JSON file.
+It is a single HTML file that needs no network and no script:
 
 .. code-block:: python
 
     from je_web_runner import generate_interactive_html_report
 
-    generate_interactive_html_report("run", screenshot_dir="failures",
-                                     har_path="run.har", a11y_results="axe.json")
+    generate_interactive_html_report(
+        "run", screenshot_dir="failures", har_path="run.har", a11y_results="axe.json",
+    )
 
-JSON Report
------------
+* A timeline of every step, with failures opened, and the screenshots of ``screenshot_dir`` under the step they belong to
+* The full error of each failure, with a comparison when two values differ
+* A network waterfall from a HAR file
+* Accessibility violations from axe-core, by impact
 
-JSON reports produce separate files for success and failure records.
+``screenshot_dir``, ``har_path`` and ``a11y_results`` are optional. A report written by ``--report-format interactive``
+takes the screenshots from ``failure_screenshot_dir`` of the project configuration (:doc:`../cli/cli_doc`). Failure
+screenshots of earlier runs in the same directory are left out.
 
-.. code-block:: python
+.. image:: ../../../_static/intro/report.png
+   :alt: A failed WR_assert_var step with the expected and actual value and a screenshot of the page
+   :width: 100%
 
-    from je_web_runner import generate_json, generate_json_report
+JUnit details
+-------------
 
-    # Generate dicts (returns tuple of success_dict, failure_dict)
-    success_dict, failure_dict = generate_json()
+Each action file is one ``<testsuite>`` named after the file. The time of a step is the time since the step before it.
+Steps that belong to no file, such as those of ``--execute_str``, form one suite named ``webrunner``.
 
-    # Save to files:
-    # - test_results_success.json
-    # - test_results_failure.json
-    generate_json_report("test_results")
+Merging
+-------
 
-XML Report
-----------
+``webrunner --merge-reports OUT BASE...`` merges the JSON and JUnit reports of several runs. From Python, use
+``merge_reports(output_base, bases)`` in ``je_web_runner.utils.generate_report.report_merge``.
 
-.. code-block:: python
-
-    from je_web_runner import generate_xml, generate_xml_report
-
-    # Generate XML structures
-    success_xml, failure_xml = generate_xml()
-
-    # Save to files:
-    # - test_results_success.xml
-    # - test_results_failure.xml
-    generate_xml_report("test_results")
-
-Report via Action Executor
---------------------------
-
-Reports can also be generated from action lists:
-
-.. code-block:: python
-
-    from je_web_runner import execute_action
-
-    execute_action([
-        ["WR_set_record_enable", {"set_enable": True}],
-        ["WR_get_webdriver_manager", {"webdriver_name": "chrome"}],
-        ["WR_to_url", {"url": "https://example.com"}],
-        ["WR_quit"],
-        ["WR_generate_html_report", {"html_name": "my_report"}],
-    ])
-
-Record Data Format
-------------------
-
-Each record in the report contains:
+Trends and pull request comments
+--------------------------------
 
 .. list-table::
    :header-rows: 1
-   :widths: 25 25 50
+   :widths: 46 54
 
-   * - Field
-     - Type
-     - Description
-   * - ``function_name``
-     - ``str``
-     - Name of the executed function
-   * - ``local_param``
-     - ``dict | None``
-     - Parameters passed to the function
-   * - ``time``
-     - ``str``
-     - Timestamp of execution
-   * - ``program_exception``
-     - ``str``
-     - Exception message or ``"None"``
-
-Thread Safety
--------------
-
-All report generation methods use ``threading.Lock`` to ensure thread-safe file writing.
+   * - Function in ``je_web_runner.utils``
+     - Use
+   * - ``trend_dashboard.trend.compute_trend(ledger_path)``, ``render_html(trend)``
+     - Pass rate and duration per day, from a ledger, as an HTML page
+   * - ``pr_comment.poster.post_or_update_comment(repo, pr_number, body, token)``
+     - One pull request comment that later runs update
+   * - ``a11y_trend.trend.aggregate_history(history)``, ``render_html(points)``
+     - Accessibility violations per day and impact
+   * - ``perf_drift.drift.detect_drift(metrics)``, ``assert_no_regression(report)``
+     - A slow decline of performance figures
+   * - ``workspace_lock.lock.build_lock()``, ``write_lock``, ``diff_locks``
+     - Record the package, driver and browser versions of a run, and compare two

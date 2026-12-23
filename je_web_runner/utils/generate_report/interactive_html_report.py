@@ -34,6 +34,8 @@ from je_web_runner.utils.test_record.test_record_class import test_record_instan
 
 _IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 _SHOT_NAME = re.compile(r"^(\d{8}_\d{6}_\d{6})_")
+# What ``WR_assert_var`` raises for ``op: eq``.
+_VARIABLE_CHECK = re.compile(r"variable \S+ is (?P<actual>.*); expected eq (?P<expected>.*)\Z", re.DOTALL)
 _REPR = re.compile(r"(?s)^\w+\((['\"])(.*)\1\)$")
 _IMPACTS = ("critical", "serious", "moderate", "minor")
 _CSS = """
@@ -64,8 +66,12 @@ def _parse_time(text: object) -> datetime.datetime | None:
         return None
 
 
-def _screenshots(screenshot_dir: str | None) -> list[tuple[datetime.datetime, Path]]:
-    """Every image in ``screenshot_dir`` with the time it was taken, oldest first."""
+def _screenshots(screenshot_dir: str | None,
+                 run_start: datetime.datetime | None = None) -> list[tuple[datetime.datetime, Path]]:
+    """
+    Every image in ``screenshot_dir`` with the time it was taken, oldest first. A failure screenshot from
+    before ``run_start`` belongs to an earlier run and is left out.
+    """
     if not screenshot_dir:
         return []
     directory = Path(screenshot_dir)
@@ -78,6 +84,8 @@ def _screenshots(screenshot_dir: str | None) -> list[tuple[datetime.datetime, Pa
         match = _SHOT_NAME.match(path.name)
         taken = (datetime.datetime.strptime(match.group(1), "%Y%m%d_%H%M%S_%f") if match
                  else datetime.datetime.fromtimestamp(path.stat().st_mtime))
+        if match and run_start is not None and taken < run_start:
+            continue
         shots.append((taken, path))
     return sorted(shots)
 
@@ -96,10 +104,16 @@ def _exception_message(recorded: str) -> str:
 
 
 def _comparison_diff(recorded: str) -> str:
-    """A unified diff of the two sides of ``a != b`` / ``expected X but got Y``, or ``""``."""
+    """
+    A unified diff of the two sides of ``a != b``, ``expected X but got Y`` or a failed ``eq`` check of a
+    variable, or ``""``.
+    """
     message = _exception_message(recorded).strip()
+    variable = _VARIABLE_CHECK.match(message)
     left, separator, right = message.partition("!=")
-    if separator:
+    if variable:
+        left, right = variable["expected"], variable["actual"]
+    elif separator:
         prefix, colon, remainder = left.partition(":")
         if colon and "\n" not in prefix:
             left = remainder
@@ -223,7 +237,8 @@ def generate_interactive_html(screenshot_dir: str | None = None, har_path: str |
     summary = (f"<div class='summary'><span class='pill'>{len(records)} steps</span>"
                f"<span class='pill pass'>{len(records) - failures} passed</span>"
                f"<span class='pill {'fail' if failures else 'pass'}'>{failures} failed</span></div>")
-    body = (f"<h1>Test report</h1>{summary}<h2>Timeline</h2>{_timeline(records, _screenshots(screenshot_dir))}"
+    shots = _screenshots(screenshot_dir, _parse_time(records[0].get("time")))
+    body = (f"<h1>Test report</h1>{summary}<h2>Timeline</h2>{_timeline(records, shots)}"
             f"{_waterfall(har_path)}{_accessibility(a11y_results)}")
     return (f"<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>"
             f"<meta name='viewport' content='width=device-width,initial-scale=1'><title>Test report</title>"

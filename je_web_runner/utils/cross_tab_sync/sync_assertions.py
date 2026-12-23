@@ -203,6 +203,24 @@ def collect_broadcast_messages(
     return result
 
 
+def _first_match(
+    messages: list[dict[str, Any]],
+    matcher: Callable[[Any], bool],
+    reported: set[str],
+) -> dict[str, Any] | None:
+    """The first message whose data ``matcher`` accepts; an error it raises is logged once, by ``reported``."""
+    for entry in messages:
+        data = entry.get("data") if isinstance(entry, dict) else None
+        try:
+            if matcher(data):
+                return entry
+        except Exception as error:  # pylint: disable=broad-exception-caught  # a matcher that raises does not match
+            if repr(error) not in reported:
+                reported.add(repr(error))
+                web_runner_logger.warning(f"broadcast matcher raised: {error!r}")
+    return None
+
+
 def wait_for_broadcast(
     page: Any,
     channel_name: str,
@@ -215,21 +233,16 @@ def wait_for_broadcast(
 ) -> dict[str, Any]:
     """
     輪詢 recorder 直到出現一條符合 ``matcher`` 的訊息。
-    Returns the matching message entry (with ``data`` and ``receivedAt``).
+    Returns the matching message entry (with ``data`` and ``receivedAt``). Every poll shows ``matcher``
+    all messages so far; an error it raises means "no match" and is logged once per wait.
     """
     _validate_timeout(timeout, poll_interval)
     start = time_fn()
+    reported: set[str] = set()
     while True:
-        messages = collect_broadcast_messages(page, channel_name)
-        for entry in messages:
-            data = entry.get("data") if isinstance(entry, dict) else None
-            try:
-                hit = matcher(data)
-            except Exception as error:  # pylint: disable=broad-exception-caught  # a matcher that raises does not match
-                web_runner_logger.warning(f"broadcast matcher raised: {error!r}")
-                hit = False
-            if hit:
-                return entry
+        entry = _first_match(collect_broadcast_messages(page, channel_name), matcher, reported)
+        if entry is not None:
+            return entry
         if time_fn() - start >= timeout:
             raise CrossTabSyncError(
                 f"timeout: no broadcast on {channel_name!r} matched within {timeout}s"

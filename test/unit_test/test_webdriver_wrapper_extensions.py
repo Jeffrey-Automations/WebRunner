@@ -8,7 +8,7 @@ import base64
 import os
 import tempfile
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 from je_web_runner.utils.cdp.cdp_commands import CDPError
 from je_web_runner.utils.exception.exceptions import WebRunnerException
@@ -368,12 +368,21 @@ class TestExtensionsAndAttach(unittest.TestCase):
 
 # --- Group C: CDP convenience methods -------------------------------------
 
-class TestCdpConvenience(unittest.TestCase):
+class _FakeDriver(unittest.TestCase):
+    """A wrapper over a mocked driver."""
 
     def setUp(self):
         self.wrapper = WebDriverWrapper()
         self.fake_driver = MagicMock()
         self.wrapper.current_webdriver = self.fake_driver
+
+    def _assert_network_setting(self, method, params):
+        """Chrome ignores ``method`` unless its Network domain was enabled before."""
+        self.assertEqual(self.fake_driver.execute_cdp_cmd.call_args_list,
+                         [call("Network.enable", {}), call(method, params)])
+
+
+class TestCdpConvenience(_FakeDriver):
 
     def test_add_script_to_evaluate_on_new_document(self):
         self.fake_driver.execute_cdp_cmd.return_value = {"identifier": "1"}
@@ -395,7 +404,7 @@ class TestCdpConvenience(unittest.TestCase):
 
     def test_set_extra_http_headers(self):
         self.wrapper.set_extra_http_headers({"X-Test": "1"})
-        self.fake_driver.execute_cdp_cmd.assert_called_once_with(
+        self._assert_network_setting(
             "Network.setExtraHTTPHeaders",
             {"headers": {"X-Test": "1"}},
         )
@@ -470,12 +479,7 @@ class TestPrintAndFullPageScreenshot(unittest.TestCase):
 
 # --- Group E: CDP emulation overrides -------------------------------------
 
-class TestEmulationOverrides(unittest.TestCase):
-
-    def setUp(self):
-        self.wrapper = WebDriverWrapper()
-        self.fake_driver = MagicMock()
-        self.wrapper.current_webdriver = self.fake_driver
+class TestEmulationOverrides(_FakeDriver):
 
     def test_set_timezone(self):
         self.wrapper.set_timezone("Asia/Tokyo")
@@ -510,7 +514,7 @@ class TestEmulationOverrides(unittest.TestCase):
 
     def test_set_network_conditions_offline(self):
         self.wrapper.set_network_conditions(offline=True)
-        self.fake_driver.execute_cdp_cmd.assert_called_once_with(
+        self._assert_network_setting(
             "Network.emulateNetworkConditions",
             {
                 "offline": True,
@@ -524,7 +528,7 @@ class TestEmulationOverrides(unittest.TestCase):
         self.wrapper.set_network_conditions(
             offline=False, latency=200, download_throughput=50_000, upload_throughput=10_000
         )
-        self.fake_driver.execute_cdp_cmd.assert_called_once_with(
+        self._assert_network_setting(
             "Network.emulateNetworkConditions",
             {
                 "offline": False,
@@ -598,35 +602,30 @@ class TestCookiePersistence(unittest.TestCase):
 
 # --- Group G: network blocking / cache ------------------------------------
 
-class TestNetworkBlocking(unittest.TestCase):
-
-    def setUp(self):
-        self.wrapper = WebDriverWrapper()
-        self.fake_driver = MagicMock()
-        self.wrapper.current_webdriver = self.fake_driver
+class TestNetworkBlocking(_FakeDriver):
 
     def test_block_urls(self):
         self.wrapper.block_urls(["*.doubleclick.net/*", "*.googletagmanager.com/*"])
-        self.fake_driver.execute_cdp_cmd.assert_called_once_with(
+        self._assert_network_setting(
             "Network.setBlockedURLs",
             {"urls": ["*.doubleclick.net/*", "*.googletagmanager.com/*"]},
         )
 
     def test_unblock_urls(self):
         self.wrapper.unblock_urls()
-        self.fake_driver.execute_cdp_cmd.assert_called_once_with(
+        self._assert_network_setting(
             "Network.setBlockedURLs", {"urls": []}
         )
 
     def test_set_cache_disabled_true(self):
         self.wrapper.set_cache_disabled(True)
-        self.fake_driver.execute_cdp_cmd.assert_called_once_with(
+        self._assert_network_setting(
             "Network.setCacheDisabled", {"cacheDisabled": True}
         )
 
     def test_set_cache_disabled_default_true(self):
         self.wrapper.set_cache_disabled()
-        self.fake_driver.execute_cdp_cmd.assert_called_once_with(
+        self._assert_network_setting(
             "Network.setCacheDisabled", {"cacheDisabled": True}
         )
 

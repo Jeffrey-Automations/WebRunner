@@ -58,10 +58,11 @@ INSTALL_SCRIPT = r"""
     get writable() { return {getWriter: () => writer}; },
     info: port,
   };
-  navigator.serial = {
+  // ``navigator.serial`` is a getter without a setter on a secure page: an assignment is ignored there.
+  Object.defineProperty(navigator, 'serial', {configurable: true, value: {
     requestPort: async () => fake,
     getPorts: async () => [fake],
-  };
+  }});
   window.__wr_serial__ = {
     pushInbound: function (bytes) {
       inboundQ.push(bytes);

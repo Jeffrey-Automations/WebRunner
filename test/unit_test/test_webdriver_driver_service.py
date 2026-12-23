@@ -21,7 +21,7 @@ class TestWithDriverService(unittest.TestCase):
     def test_other_arguments_are_kept_and_the_input_is_not_changed(self):
         given = {"keep_alive": True}
         result = _with_driver_service("chrome", "/d/chromedriver", given)
-        self.assertEqual(result["keep_alive"], True)
+        self.assertIs(result["keep_alive"], True)
         self.assertEqual(given, {"keep_alive": True})
 
     def test_a_service_the_caller_passed_wins(self):

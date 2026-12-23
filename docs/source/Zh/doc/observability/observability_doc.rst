@@ -1,43 +1,127 @@
-======
-可觀測
-======
+診斷失敗
+========
 
-* 失敗自動截圖；記錄 Playwright trace 期間（``WR_pw_tracing_start``）也會在截圖旁存下
-  ``<timestamp>_<command>.trace.zip``
-* 全域重試策略
-* OpenTelemetry tracing hook（軟相依）
-* 即時 progress dashboard（stdlib HTTP）：``start_dashboard("127.0.0.1", 8080)``
-  即時顯示目前這次執行的進度
-* 彙整儀表板：``DashboardServer(DashboardConfig(...)).start()``
-  （``utils/live_dashboard``）顯示其他模組寫出的檔案裡的歷史資料：
-  ``ledger_path``（執行紀錄、每日通過率圖表、flake 分數）、``quarantine_path``、
-  ``locator_findings_path``、``schedule_path``（``test_scheduler``）與
-  ``triage_report_path``（``failure_triage``）。頁面有 Overview、Runs、Flake、
-  Quarantine、Locators、Schedule、Triage；設為 ``None`` 的來源會顯示空狀態並
-  說明該設定哪個欄位。表格可排序、篩選，時間以瀏覽器時區顯示，資料每 15 秒
-  更新（可按 Pause 暫停），淺色與深色跟隨系統。同樣的資料以 JSON 提供於
-  ``/api/summary``、``/api/runs``、``/api/flake``、``/api/quarantine``、
-  ``/api/locators``、``/api/schedule``、``/api/triage``、``/api/trend``。只用
-  標準函式庫，預設綁定 127.0.0.1；頁面不靠 JavaScript 也能用，並在
-  ``Content-Security-Policy: default-src 'self'`` 下提供，所有值都經過 HTML 跳脫
-* Replay studio（HTML 時間軸）
-* HAR 差異比對
+每次失敗的證據
+--------------
 
-可觀測性工具
-============
+.. code-block:: toml
 
-* ``observability.timeline.build`` — 合併 OTel span / console / 網路回應
-* ``failure_bundle.FailureBundle`` — 失敗素材打包成可重現的 zip
-* ``memory_leak.detect_growth`` — heap 線性回歸找洩漏
-* ``trace_recorder.TraceRecorder`` — Playwright tracing 包裝
-* ``csp_reporter.CspViolationCollector`` — CSP 違規監聽
+    # webrunner.toml
+    failure_screenshot_dir = "artifacts/failures"
+    failure_bundle_dir = "artifacts/bundles"
 
-Triage / 線上 Observability
-===========================
+* **截圖**：每個失敗的動作一張 PNG，以時間與指令命名。Playwright 正在錄製 trace 時（``WR_pw_tracing_start``），會在旁邊存下目前為止的 trace。
+* **失敗包**：每個失敗的動作一個 zip，內含動作、錯誤、截圖與頁面的 HTML。
 
-* ``failure_cluster.cluster_failures`` — 把失敗依 normalised signature
-  分群、列出 top buckets
-* ``synthetic_monitoring.SyntheticMonitor`` — 固定 subset 對 prod 持續
-  輪播，狀態 edge-triggered alert
-* ``observability.otlp_exporter`` — 把現有 OTel spans 寄到 OTLP gRPC /
-  HTTP 後端（Jaeger / Tempo）
+在 Python 中，使用 ``executor.set_failure_screenshot_dir(path)`` 與 ``executor.set_failure_bundle_dir(path)``。
+
+以下工具把一次執行整理成方便查看的形式：
+
+.. list-table::
+   :header-rows: 1
+   :widths: 46 54
+
+   * - ``je_web_runner.utils`` 中的函式
+     - 用途
+   * - ``replay_studio.replay_studio.export_replay_studio(output_path, screenshot_dir=...)``
+     - 附截圖的步驟時間軸，輸出為單一 HTML 檔
+   * - ``failure_bundle.bundle.FailureBundle(test_name, error_repr)``
+     - 自行製作失敗包：加入截圖、DOM、主控台、網路或任何檔案，再呼叫 ``write(path)``
+   * - ``failure_cluster.clustering.cluster_failures(failures)``
+     - 將原因相同的失敗分組，忽略訊息中的時間、路徑與數字
+   * - ``har_diff.har_diff.diff_har_files(left, right)``
+     - 兩個 HAR 檔之間新增、移除或狀態改變的請求
+   * - ``observability.timeline.build(spans, console, responses)``
+     - 依時間合併 span、主控台訊息與回應
+
+主控台與網路
+------------
+
+.. code-block:: json
+
+    [
+      ["WR_new_driver", {"webdriver_name": "chrome", "enable_bidi": true}],
+      ["WR_event_capture_start"],
+      ["WR_to_url", {"url": "https://example.com"}],
+      ["WR_assert_no_console_errors"],
+      ["WR_assert_no_5xx"]
+    ]
+
+在 Playwright 上使用相同的名稱，前綴改為 ``WR_pw_``。
+
+儀表板
+------
+
+**即時進度** 在執行期間顯示目前行程的紀錄：
+
+.. code-block:: python
+
+    from je_web_runner.utils.dashboard.live_dashboard import start_dashboard
+
+    start_dashboard("127.0.0.1", 8080)
+
+**歷史紀錄** 顯示各次執行、每日通過率、不穩定的測試、隔離清單、定位器、排程與分類結果。它讀取其他模組寫出的檔案：
+
+.. code-block:: python
+
+    from je_web_runner import DashboardConfig, DashboardServer
+
+    server = DashboardServer(DashboardConfig(ledger_path="ledger.json", quarantine_path="quarantine.json"))
+    server.start()
+    print(server.url)
+
+.. image:: ../../../_static/intro/dashboard.png
+   :alt: 總覽頁：執行次數、通過率、失敗與不穩定的測試，以及每日通過率
+   :width: 100%
+
+.. list-table::
+   :header-rows: 1
+   :widths: 34 66
+
+   * - ``DashboardConfig`` 欄位
+     - 來源
+   * - ``ledger_path``
+     - ``--ledger`` 的紀錄檔
+   * - ``quarantine_path``
+     - ``flake_detector`` 的隔離清單
+   * - ``locator_findings_path``
+     - ``locator_health`` 的報告
+   * - ``schedule_path``
+     - ``test_scheduler`` 的排程
+   * - ``triage_report_path``
+     - ``failure_triage`` 的報告
+
+省略的欄位會顯示空白頁，並說明該設定哪個欄位。相同的資料可從 ``/api/`` 之下以 JSON 取得，例如 ``/api/runs``。
+
+兩個儀表板都監聽 ``127.0.0.1``，而且沒有登入機制。請勿開放給不受信任的網路。它們只回應以 IP 位址、``localhost``、電腦名稱，或啟動時指定的主機名稱
+發出的請求；其他名稱會得到狀態碼 403。
+
+OpenTelemetry
+-------------
+
+.. code-block:: python
+
+    from je_web_runner.utils.observability.otel_tracing import install_executor_tracing
+
+    install_executor_tracing("my-tests")
+
+每個動作都會成為一個 span。請先安裝 ``opentelemetry-sdk``。預設將 span 輸出到主控台；要送到 collector，請使用
+``je_web_runner.utils.observability.otlp_exporter`` 的 ``configure_otlp_export``。
+
+監控與長時間執行
+----------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 46 54
+
+   * - ``je_web_runner.utils`` 中的函式或類別
+     - 用途
+   * - ``synthetic_monitoring.monitor.SyntheticMonitor(alert_sink)``
+     - 重複執行檢查，在開始失敗或恢復時發出警示
+   * - ``memory_leak.detector.detect_growth(driver, action)``
+     - 重複執行動作，量測 JavaScript heap 的成長
+   * - ``trace_recorder.recorder.TraceRecorder``
+     - 開始與停止 Playwright trace
+   * - ``csp_reporter.reporter.CspViolationCollector``
+     - 收集頁面的 Content Security Policy 違規

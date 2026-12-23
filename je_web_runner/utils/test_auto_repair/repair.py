@@ -36,6 +36,7 @@ from je_web_runner.utils.failure_triage.triage import (
     TriageSignals,
     extract_signals_from_bundle,
 )
+from je_web_runner.utils.flow.structure import ACTION_LIST_KEY, action_list
 from je_web_runner.utils.logging.loggin_instance import web_runner_logger
 
 _EMPTY_LABEL = "<empty>"
@@ -227,18 +228,32 @@ def repair_from_bundle(
     return propose_repair(actions, signals, diff_text=diff_text)
 
 
-def _load_actions(action_path: str | Path) -> list[Any]:
+def _load_document(action_path: str | Path) -> Any:
     path = Path(action_path)
     if not path.is_file():
         raise TestAutoRepairError(f"action file not found: {path}")
     try:
         with open(path, encoding="utf-8") as fp:
-            payload = json.load(fp)
+            return json.load(fp)
     except (OSError, ValueError) as error:
         raise TestAutoRepairError(f"cannot parse {path}: {error!r}") from error
-    if not isinstance(payload, list):
-        raise TestAutoRepairError(f"top-level JSON must be a list: {path}")
-    return payload
+
+
+def _load_actions(action_path: str | Path) -> list[Any]:
+    """The actions of an action file: a list, or an object document with them under ``webdriver_wrapper``."""
+    actions = action_list(_load_document(action_path))
+    if actions is None:
+        raise TestAutoRepairError(
+            f"{action_path} must hold a list of actions, or an object with one under {ACTION_LIST_KEY!r}")
+    return actions
+
+
+def _repaired_document(action_path: Path, repaired_actions: list[Any]) -> Any:
+    """The repaired actions in the form of the original file: an object document keeps its other keys."""
+    original = _load_document(action_path) if action_path.is_file() else None
+    if isinstance(original, dict):
+        return {**original, ACTION_LIST_KEY: repaired_actions}
+    return repaired_actions
 
 
 # ---------- apply / write back ------------------------------------------
@@ -252,6 +267,7 @@ def apply_repair(
 ) -> Path:
     """
     把 plan.repaired_actions 寫入 ``output_path`` (預設 ``<action>.repaired.json``)。
+    When the action file is an object document, its ``meta`` is written along with the repaired actions.
     Raises :class:`TestAutoRepairError` when ``plan.confidence`` is below
     ``min_confidence`` — caller can lower the threshold if they're OK
     with a draft they review by hand. The original file is **never**
@@ -267,9 +283,10 @@ def apply_repair(
         target = src.with_suffix(src.suffix + ".repaired.json")
     else:
         target = Path(output_path)
+    document = _repaired_document(src, plan.repaired_actions)
     target.parent.mkdir(parents=True, exist_ok=True)
     with open(target, "w", encoding="utf-8") as fp:
-        json.dump(plan.repaired_actions, fp, ensure_ascii=False, indent=2)
+        json.dump(document, fp, ensure_ascii=False, indent=2)
     web_runner_logger.info(f"apply_repair: wrote {target}")
     return target
 
@@ -289,9 +306,11 @@ def render_repair_markdown(plan: RepairPlan, *, heading_level: int = 2) -> str:
         "",
     ]
     if plan.changes:
-        pieces.append(f"{h2} Changes")
-        pieces.append("| # | Idx | Kind | Why |")
-        pieces.append("|---|-----|------|-----|")
+        pieces.extend([
+            f"{h2} Changes",
+            "| # | Idx | Kind | Why |",
+            "|---|-----|------|-----|",
+        ])
         for i, change in enumerate(plan.changes, 1):
             pieces.append(
                 f"| {i} | {change.get('index', '—')} | "

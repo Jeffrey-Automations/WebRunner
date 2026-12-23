@@ -19,7 +19,7 @@ from je_web_runner.utils.sel_to_pw.backend_binding import SELENIUM, backend_of
 from je_web_runner.utils.sel_to_pw.backend_rules import Rule
 
 _ARGUMENT_RULES = {"unknown_command", "unknown_argument", "missing_argument", "too_many_arguments"}
-_LOCATOR = rules.TRANSLATED_LOCATOR
+
 
 # Keyword arguments for each row of the table that has a required parameter (Selenium parameter names).
 SAMPLES = {
@@ -46,12 +46,16 @@ SAMPLES = {
     "WR_element_get_dom_attribute": {"name": "href"},
     "WR_element_change_web_element": {"element_index": 1},
     "WR_element_assert": {"check_dict": {"tag_name": "a", "text": "Go"}},
+    "WR_element_get_attribute": {"name": "href"},
     "WR_element_select_by_value": {"value": "tw"},
+    "WR_element_select_by_index": {"index": 1},
+    "WR_element_select_by_visible_text": {"text": "Taiwan"},
     "WR_emulate_device": {"name": "iPhone SE"},
     "WR_grant_permissions": {"permissions": ["geolocation"], "origin": "https://example.test"},
     "WR_clock_freeze": {"moment": "2026-01-01T00:00:00Z"},
     "WR_wait_for_element": {"selector": "#go", "by": "css selector", "timeout": 5, "state": "present"},
     "WR_wait_for_url": {"pattern": "/home", "timeout": 2.5},
+    "WR_wait_for_title": {"pattern": "Cart", "timeout": 2.5},
     "WR_wait_for_ready_state": {"timeout": 5},
     "WR_set_page_load_timeout": {"time_to_wait": 20},
     "WR_execute_script": {"script": "return 1"},
@@ -61,6 +65,8 @@ SAMPLES = {
     "WR_print_page": {"file_path": "a.pdf"},
     "WR_get_cookie": {"name": "sid"},
     "WR_delete_cookie": {"name": "sid"},
+    "WR_save_cookies": {"file_path": "cookies.json"},
+    "WR_load_cookies": {"file_path": "cookies.json"},
     "WR_add_cookie": {"cookie_dict": {"name": "sid", "value": "1", "domain": "example.test", "expiry": 1893456000}},
     "WR_check_current_webdriver": {"check_dict": {"title": "Home", "current_url": "https://example.test/"}},
     "WR_switch": {"switch_type": "frame", "switch_target_name": "payment"},
@@ -244,6 +250,56 @@ class TestConversions(unittest.TestCase):
         self.assertEqual(self._one(["WR_set_window_size", [800, 600, "current"]]),
                          [["WR_pw_set_viewport_size", {"width": 800, "height": 600}]])
 
+    def test_cookies_and_extra_headers_keep_the_scope_they_have_on_selenium(self):
+        for command, target in (("WR_get_cookies", "WR_pw_get_cookies"), ("WR_get_cookie", "WR_pw_get_cookie"),
+                                ("WR_delete_cookie", "WR_pw_delete_cookie"),
+                                ("WR_delete_all_cookies", "WR_pw_clear_cookies")):
+            action = _keyword_action(command)
+            arguments = dict(action[1]) if len(action) > 1 else {}
+            with self.subTest(command=command):
+                self.assertEqual(self._one(action), [[target, {**arguments, "current_page_only": True}]])
+                everywhere = [command, {**arguments, "all_sites": True}]
+                plain = [target, arguments] if arguments else [target]
+                self.assertEqual(self._one(everywhere), [plain])
+                self.assertEqual(translate_for_backend([plain], "selenium"), [everywhere])
+        headers = {"headers": {"X-A": "1"}}
+        merged = ["WR_set_extra_http_headers", {**headers, "merge": True}]
+        self.assertEqual(self._one(["WR_set_extra_http_headers", headers]),
+                         [["WR_pw_set_extra_http_headers", {**headers, "replace": True}]])
+        self.assertEqual(self._one(merged), [["WR_pw_set_extra_http_headers", headers]])
+        self.assertEqual(translate_for_backend([["WR_pw_set_extra_http_headers", headers]], "selenium"), [merged])
+
+    def test_an_index_after_a_browser_was_closed_is_refused(self):
+        for backend, close, switch in (("playwright", "WR_quit_current", "WR_change_index_of_webdriver"),
+                                       ("playwright", "WR_single_quit", "WR_change_index_of_webdriver"),
+                                       ("selenium", "WR_pw_close_browser", "WR_pw_switch_browser")):
+            with self.subTest(close=close):
+                self.assertEqual(len(translate_for_backend([[switch, [0]], [close]], backend)), 2)
+                with self.assertRaisesRegex(BackendTranslationError, "a browser was closed before it"):
+                    translate_for_backend([["WR_try", {"do": [], "always": [[close]]}], [switch, [1]]], backend)
+
+    def test_a_switch_that_is_only_known_at_run_time_is_refused(self):
+        for action in (["WR_get_cookies", ["${everywhere}"]], ["WR_set_extra_http_headers", [{}, "${add}"]]):
+            with self.subTest(action=action), self.assertRaises(BackendTranslationError):
+                self._one(action)
+
+    def test_a_cookie_for_any_site_may_name_it_by_its_address(self):
+        cookie = {"name": "a", "value": "b", "url": "https://example.test/"}
+        self.assertEqual(self._one(["WR_add_cookie", [cookie, True]]), [["WR_pw_add_cookies", {"cookies": [cookie]}]])
+
+    def test_choices_keep_what_a_multiple_select_has(self):
+        for action, chosen in ((["WR_element_select_by_value", ["tw"]], {"value": "tw"}),
+                               (["WR_element_select_by_index", [2]], {"index": 2}),
+                               (["WR_element_select_by_visible_text", ["Taiwan"]], {"label": "Taiwan"})):
+            self.assertEqual(self._one(action), [["WR_pw_element_select_option", {**chosen, "keep_selected": True}]])
+
+    def test_the_two_attribute_reads_stay_apart(self):
+        for command, extra in (("WR_element_get_attribute", {"or_property": True}),
+                               ("WR_element_get_dom_attribute", {})):
+            translated = self._one([command, ["href"]])
+            self.assertEqual(translated, [["WR_pw_element_get_attribute", {"name": "href", **extra}]])
+            self.assertEqual(translate_for_backend(translated, "selenium"), [[command, {"name": "href"}]])
+
     def test_a_frozen_moment_is_given_as_text_whatever_its_form(self):
         expected = [["WR_pw_clock_set_time", {"time_ms": "2026-01-01T00:00:00.000+00:00"}]]
         for moment in ("2026-01-01T00:00:00Z", 1767225600, 1767225600000):
@@ -257,13 +313,15 @@ class TestConversions(unittest.TestCase):
     def test_frames_start_at_the_top_document(self):
         self.assertEqual(self._one(["WR_iframe_switch_chain", [["#a", "#b"]]]), [
             ["WR_pw_switch_to_main_frame"], ["WR_pw_switch_to_frame", {"selectors": ["#a", "#b"]}]])
+        self.assertEqual(self._one(["WR_iframe_switch_chain", [["#a"], False]]),
+                         [["WR_pw_switch_to_frame", {"selectors": ["#a"]}]])
         self.assertEqual(self._one(["WR_switch", ["default_content"]]), [["WR_pw_switch_to_main_frame"]])
         self.assertEqual(self._one(["WR_switch", ["parent_frame"]]), [["WR_pw_switch_to_parent_frame"]])
 
     def test_other_names_of_a_command_translate_like_it(self):
         self.assertEqual(translate_for_backend([["WR_quit"], ["WR_find_element", ["login"]], ["WR_click_element"]]), [
             ["WR_pw_quit"],
-            ["WR_pw_find_element_with_test_object_record", {"element_name": "login"}],
+            ["WR_pw_find_element_with_test_object_record", {"element_name": "login", "must_exist": True}],
             ["WR_pw_element_click"],
         ])
 
@@ -366,6 +424,8 @@ class TestRefusals(unittest.TestCase):
             ["WR_wait_for_element", {"selector": "#go", "state": "clickable"}],
             ["WR_wait_for_element", {"selector": "#go", "timeout": "${seconds}"}],
             ["WR_wait_for_url", ["/a*b"]],
+            ["WR_wait_for_element", {"selector": "#go", "timeout": 0}],  # one check here, no limit there
+            ["WR_set_page_load_timeout", [0]],
             ["WR_new_driver", ["safari"]],
             ["WR_new_driver", {"webdriver_name": "chrome", "experimental_options": {"detach": True}}],
             ["WR_set_driver", {"webdriver_name": "chrome", "extension_paths": ["a.crx"]}],
@@ -448,7 +508,8 @@ class TestBlocksAndDocuments(unittest.TestCase):
             ["WR_repeat", {"times": 2, "do": [["WR_pw_scroll_to_bottom"]]}],
             ["WR_while", {"condition": {"any": [{"succeeds": ["WR_pw_element_check"]}]}, "max_iterations": 3,
                           "do": [["WR_pw_scroll_to_top"]]}],
-            ["WR_retry_block", {"do": [["WR_pw_find_element_with_test_object_record", {"element_name": "login"}]]}],
+            ["WR_retry_block", {"do": [["WR_pw_find_element_with_test_object_record",
+                                        {"element_name": "login", "must_exist": True}]]}],
             ["WR_capture", {"name": "title", "action": ["WR_pw_title"]}],
         ])
         self.assertEqual(_argument_findings(translate_for_backend(actions)), [])
@@ -497,17 +558,19 @@ class TestDescriptions(unittest.TestCase):
         self.assertEqual(how_translated("WR_reset_actions")[0], "translated")
         self.assertEqual(how_translated("WR_set_var"), ("unchanged", "backend-neutral"))
         self.assertEqual(how_translated("WR_pw_click"), ("unchanged", "already a playwright command"))
+        self.assertEqual(how_translated("WR_pw_launch", "selenium"), ("translated", "one or more selenium actions"))
+        self.assertIn("WR_pw_find_element_by", how_translated("WR_pw_click", "selenium")[1])
 
     def test_the_lists_of_commands(self):
         self.assertIn("WR_to_url", translatable_commands())
         self.assertIn("WR_perform", translatable_commands())
         self.assertIn("WR_pw_to_url", translatable_commands("selenium"))
-        self.assertNotIn("WR_pw_evaluate", translatable_commands("selenium"))
-        self.assertEqual(untranslatable_commands("selenium"), {})
-        for command, reason in untranslatable_commands().items():
-            self.assertIn(command, executor.event_dict)
-            self.assertNotIn(command, rules.SELENIUM_TO_PLAYWRIGHT)
-            self.assertTrue(reason.strip())
+        self.assertIn("WR_pw_evaluate", translatable_commands("selenium"))
+        for backend in ("playwright", "selenium"):
+            for command, reason in untranslatable_commands(backend).items():
+                self.assertIn(command, executor.event_dict)
+                self.assertNotIn(command, translatable_commands(backend))
+                self.assertTrue(reason.strip())
 
     def test_the_draft_translator_still_passes_unknown_selenium_commands_through(self):
         self.assertEqual(translate_action_list([["WR_maximize_window"], ["WR_implicitly_wait", [5]]]),

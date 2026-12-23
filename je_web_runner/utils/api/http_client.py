@@ -35,6 +35,17 @@ def _allowed_url(url: str) -> str:
     return url
 
 
+def _checked_verify(verify: Any) -> Any:
+    """
+    ``True``, ``None`` (the default, on) or the path of a CA bundle. ``requests`` turns certificate checks
+    off for every false value, so ``False``, ``0`` and an empty path are refused.
+    """
+    if verify is None or verify is True or (isinstance(verify, str) and verify.strip()):
+        return verify
+    raise WebRunnerException(
+        f"verify must be true or the path of a CA bundle, got {verify!r}: certificate checks cannot be turned off")
+
+
 def _summarise(response: requests.Response) -> dict[str, Any]:
     """Return a JSON-friendly dict capturing the response state we care about."""
     summary: dict[str, Any] = {
@@ -64,8 +75,13 @@ def http_request(
     """
     通用 HTTP 請求；其他 ``http_*`` 命令皆呼叫此函式
     Generic HTTP entry point; the verb-specific helpers delegate here.
+
+    :param request_kwargs: passed to ``requests.request``. ``verify`` may name a CA bundle; it cannot turn
+        certificate checks off.
     """
     safe_url = _allowed_url(url)
+    if "verify" in request_kwargs:
+        _checked_verify(request_kwargs["verify"])
     web_runner_logger.info(f"http_request {method.upper()} {safe_url}")
     response = requests.request(
         method.upper(),

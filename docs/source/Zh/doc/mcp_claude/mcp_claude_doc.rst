@@ -1,352 +1,207 @@
-============================================
-搭配 Claude 使用 WebRunner (MCP)
-============================================
+MCP 伺服器
+==========
 
-WebRunner 內建 **Model Context Protocol (MCP) server**,把 action 撰寫
-工具與部分 ``WR_*`` 瀏覽器動作開放給任何支援 MCP 的客戶端。本章說明
-如何把 server 接到 Claude Code、Claude Desktop 與其他客戶端,並列出完整
-工具表。
+MCP 伺服器讓 Claude Code 或 Claude Desktop 之類的 AI 用戶端撰寫、檢查並執行動作檔。它透過標準輸入與輸出使用
+`Model Context Protocol <https://modelcontextprotocol.io>`_。
 
-.. contents:: 本頁目錄
+.. contents:: 本頁內容
    :local:
-   :depth: 2
+   :depth: 1
 
-----
-
-什麼是 MCP?
-===========
-
-Model Context Protocol 是 Anthropic 用來讓 Claude 安全呼叫本機工具的
-JSON-RPC 2.0 協定。WebRunner 支援無狀態的 ``2026-07-28`` 版(
-``params._meta`` 寫明協定版本的請求不需要 ``initialize``;
-``server/discover`` 回報支援的版本與能力),以及握手版本 ``2025-11-25``、
-``2025-06-18``、``2025-03-26`` 與 ``2024-11-05``(客戶端的版本是其中之一時
-``initialize`` 就回該版本,否則回 ``2025-11-25``),
-透過 **stdio 上的 newline-delimited JSON** (每行一個 JSON-RPC 訊息)
-通訊,因此任何支援 MCP stdio 的客戶端都能直接驅動 WebRunner,
-不需 HTTP、socket 或自訂橋接。
-
-啟動指令::
-
-    python -m je_web_runner.mcp_server
-
-server 啟動時會註冊兩組工具:
-
-* **Default helpers** (``build_default_tools``) — 純 Python 的 action
-  撰寫、lint、locator 評分、PII 遮罩、sharding、模板等,**不會**啟動
-  瀏覽器。
-* **Browser tools** (``build_browser_tools``) — 透過 WebRunner action
-  executor 操作真實瀏覽器。
-
-凡是已註冊的工具,Claude 都能在對話中直接呼叫。
-
-----
-
-快速上手
-========
-
-1. 安裝 WebRunner::
-
-       pip install je_web_runner
-
-2. 確認 server 啟得起來::
-
-       python -m je_web_runner.mcp_server
-
-   會卡在讀取 stdin,按 *Ctrl-C* 結束即可。
-
-3. 把 server 設定到客戶端(下兩節)。
-
-4. 在 Claude 對話中問:
-
-       "列出你看得到的 WebRunner MCP 工具。"
-
-   Claude 會呼叫 ``tools/list`` 並回覆已註冊的工具清單。
-
-----
-
-設定 Claude Desktop
-===================
-
-Claude Desktop 從 ``claude_desktop_config.json`` 讀取 MCP server:
-
-* **macOS**:``~/Library/Application Support/Claude/claude_desktop_config.json``
-* **Windows**:``%APPDATA%\Claude\claude_desktop_config.json``
-
-在 ``mcpServers`` 下新增 ``webrunner`` 條目:
-
-.. code-block:: json
-
-    {
-      "mcpServers": {
-        "webrunner": {
-          "command": "python",
-          "args": ["-m", "je_web_runner.mcp_server"]
-        }
-      }
-    }
-
-關閉並重開 Claude Desktop,WebRunner 工具就會出現在 *Tools* 抽屜。
-
-.. tip::
-
-   Windows 上建議直接寫安裝 ``je_web_runner`` 那個 venv 的
-   ``python.exe`` 絕對路徑(例如
-   ``C:\\Users\\you\\.venvs\\webrunner\\Scripts\\python.exe``),
-   因為 Claude Desktop 不會載入使用者 shell 的 ``PATH``,
-   通用的 ``python`` 不一定能解析到。
-
-----
-
-設定 Claude Code (CLI)
-======================
-
-Claude Code(終端機客戶端)以專案為單位,從 repo 根目錄的
-``.mcp.json`` 讀取 MCP server 設定:
-
-.. code-block:: json
-
-    {
-      "mcpServers": {
-        "webrunner": {
-          "command": "python",
-          "args": ["-m", "je_web_runner.mcp_server"]
-        }
-      }
-    }
-
-若要在每個專案都能用,改在使用者範圍加入:
-``claude mcp add --scope user webrunner -- python -m je_web_runner.mcp_server``
-(Claude Code 把使用者範圍的 server 存在 ``~/.claude.json``)。重啟 Claude Code 後執行 ``/mcp``
-確認 server 連得上。
-
-如果工具會讀寫 action JSON,請把檔案放在專案目錄內 — Claude Code
-預設只允許 repo 範圍內的檔案存取。
-
-----
-
-在對話中使用 WebRunner 工具
-===========================
-
-設定完成後,Claude 呼叫 MCP 工具就跟內建工具一樣自然。常見用法:
-
-* **Lint 一份 action 草稿。** 貼一段 action JSON,然後請 Claude
-  *「呼叫 ``webrunner_lint_action`` 並整理問題清單。」* Claude 會收到
-  ``[{rule, severity, message, location}, ...]``,再幫你摘要。
-
-* **評估 locator 強度。** *「對這份 action list,用
-  ``webrunner_score_action_locators`` 評分,並把分數低於 60 的步驟
-  改寫成更穩定的 locator。」*
-
-* **驅動瀏覽器。** *「用 ``webrunner_run_actions`` 開啟 example.com,
-  在搜尋欄輸入文字。」* Claude 會組好 ``[command, params]`` payload,
-  executor 在真實瀏覽器執行,Claude 再讀回 ``{stdout, record, failed}``。
-
-* **產生 Page Object。** *「用 ``webrunner_pom_from_html`` 把附上的
-  登入頁 HTML 轉成 ``LoginPage`` Python 模組。」*
-
-對於 browser tools,server **在同一個 process 內保持狀態**:呼叫一次
-``WR_get_webdriver_manager`` 建立 driver 後,後續的
-``webrunner_run_actions`` 都會重用,直到呼叫 ``WR_quit``。
-
-----
-
-工具清單
-========
-
-server 預設註冊 31 個工具，包含主機設定固定的 issue 排單、狀態與唯讀
-``webrunner_issue_metrics``。指標接受 since_hours／issue，不啟動 worker、
-不寫平台，也不接受輸出路徑。完整 runtime 指令清單(executor 中所有
-``WR_*``,共 1203 個)請呼叫 ``webrunner_list_commands``。
-
-撰寫與 lint
------------
-
-* ``webrunner_lint_action`` — 對 action JSON list 跑 lint,回傳
-  ``[{rule, severity, message, location}, …]``。
-* ``webrunner_score_action_locators`` — 對 action list 中每個 locator
-  評分(0–100)。
-* ``webrunner_locator_strength`` — 對單一 ``(strategy, value)`` 評分。
-* ``webrunner_format_actions`` — 用一致的順序輸出 action JSON。
-* ``webrunner_parse_markdown`` — 把 Markdown 列表轉成 ``WR_*`` action。
-* ``webrunner_render_template`` — 套用已註冊的 action 模板與參數。
-
-程式碼生成
+連接用戶端
 ----------
 
-* ``webrunner_pom_from_html`` — 從 HTML 找出 ``[data-testid]`` /
-  ``id`` / 表單欄位,生成 Page Object Python 模組。
-* ``webrunner_translate_actions_to_playwright`` — 把 ``WR_*`` action
-  list 改寫成 ``WR_pw_*`` Playwright 版本。
-* ``webrunner_translate_python_to_playwright`` — 靜態翻譯
-  Selenium 風格 Python 為 Playwright,並回傳逐行 diff。
+伺服器由用戶端以 ``webrunner-mcp`` 或 ``python -m je_web_runner.mcp_server`` 啟動。
 
-品質與 triage
--------------
+**Claude Code**，套用到所有專案：
 
-* ``webrunner_a11y_diff`` — 對兩份 axe-core violations 做 diff,
-  分為 added / resolved / persisting / regressed。
-* ``webrunner_cluster_failures`` — 依錯誤特徵 cluster 失敗。
-* ``webrunner_compute_trend`` — 從 ledger 算 pass-rate / 時長趨勢。
+.. code-block:: bash
 
-安全工具
+    claude mcp add --scope user webrunner -- python -m je_web_runner.mcp_server
+
+只用於單一專案時，將以下內容放入專案根目錄的 ``.mcp.json``。**Claude Desktop** 在 ``claude_desktop_config.json`` 使用相同的內容，檔案位於 macOS 的
+``~/Library/Application Support/Claude/``，或 Windows 的 ``%APPDATA%/Claude/``。
+
+.. code-block:: json
+
+    {
+      "mcpServers": {
+        "webrunner": {
+          "command": "python",
+          "args": ["-m", "je_web_runner.mcp_server"]
+        }
+      }
+    }
+
+用戶端找不到時，請使用已安裝 WebRunner 的 Python 的完整路徑。之後重新啟動用戶端。在 Claude Code 中，``/mcp`` 會顯示伺服器是否已連線。
+
+可以要求什麼
+------------
+
+* 「檢查 ``actions/login.json``，並修正回報的問題。」
+* 「以無頭 Chrome 開啟 example.com，並寫出檢查標題的動作檔。」
+* 「為這份動作清單的定位器評分，低於 60 的請提出更好的寫法。」
+* 「將這個檔案翻譯成 Playwright。」
+
+瀏覽器在多次呼叫之間保持開啟，直到執行 ``WR_quit_all``，因此用戶端可以逐步操作。
+
+工具
+----
+
+伺服器預設註冊 31 個工具。
+
+.. list-table::
+   :header-rows: 1
+   :widths: 44 56
+
+   * - 工具
+     - 用途
+   * - **執行**
+     -
+   * - ``webrunner_run_actions``
+     - 在真實的瀏覽器中執行動作清單
+   * - ``webrunner_run_action_files``
+     - 執行磁碟上的動作檔
+   * - ``webrunner_list_commands``
+     - 列出執行器的所有指令（共 1206 個）
+   * - **撰寫與檢查**
+     -
+   * - ``webrunner_lint_action``、``webrunner_lint_action_file``
+     - 找出清單或檔案中的錯誤
+   * - ``webrunner_validate_action``
+     - 檢查清單或文件的結構
+   * - ``webrunner_format_actions``
+     - 標準排版
+   * - ``webrunner_locator_strength``、``webrunner_score_action_locators``
+     - 為定位器評 0 到 100 分
+   * - ``webrunner_parse_markdown``、``webrunner_render_template``
+     - 由一般文字或範本產生動作
+   * - ``webrunner_pom_from_html``
+     - 由 HTML 產生 Page Object
+   * - ``webrunner_translate_backend``
+     - Selenium 與 Playwright 之間的嚴格翻譯
+   * - ``webrunner_translate_actions_to_playwright``、``webrunner_translate_python_to_playwright``
+     - 較簡單的改寫，供之後修改
+   * - **結果**
+     -
+   * - ``webrunner_cluster_failures``、``webrunner_compute_trend``
+     - 將失敗分組；通過率的變化
+   * - ``webrunner_summary_markdown``、``webrunner_a11y_diff``
+     - Pull request 摘要；新的無障礙違規
+   * - ``webrunner_validate_response``
+     - 將 JSON 與 schema 比較
+   * - ``webrunner_scan_pii``、``webrunner_redact_pii``
+     - 找出或移除文字中的個人資料
+   * - **CI**
+     -
+   * - ``webrunner_diff_shard``、``webrunner_partition_shard``、``webrunner_render_k8s``
+     - 挑選有變更的檔案、分割檔案、寫出 Kubernetes Job
+   * - **本地代理** （:doc:`../integrations/local_agent_doc`）
+     -
+   * - ``webrunner_observe_page``、``webrunner_agent_step``、``webrunner_run_agent``
+     - 查看頁面、執行一步、執行整個任務
+   * - **Issue worker** （:doc:`../integrations/issue_worker_doc`）
+     -
+   * - ``webrunner_issue_enqueue``、``webrunner_issue_status``、``webrunner_issue_metrics``
+     - 將 issue 排入佇列、讀取工作、讀取歷史
+
+執行工具會回傳 ``stdout``、結果的 ``record``，以及列出失敗動作的 ``failed``。有任何失敗時，``isError`` 為 true。
+
+資源與提示
+----------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 44 56
+
+   * - 名稱
+     - 內容
+   * - ``webrunner://commands``
+     - 指令參考
+   * - ``webrunner://commands/{name}``
+     - 單一指令的簽名、說明，以及伺服器是否拒絕它
+   * - ``webrunner://schema/action``
+     - 動作檔的 JSON schema
+   * - ``webrunner://guide/action-language``
+     - 撰寫動作檔的指南
+   * - 提示 ``write_action_file``
+     - 接受 ``goal`` 與選填的 ``start_url``
+   * - 提示 ``fix_failing_action_file``
+     - 接受 ``action_json`` 與 ``failure_text``
+   * - 提示 ``explain_action_file``
+     - 接受 ``action_json``
+
+安全
+----
+
+用戶端會依它讀到的文字行動，而網頁中可能藏有寫給它的指示。因此執行工具會拒絕以下指令，在巢狀清單與檔案中也一樣：
+
+* 載入套件
+* 重新開啟指令碼閘門
+* 控制桌面（``WR_ac_*``，但 ``WR_ac_available`` 與 ``WR_ac_list_commands`` 除外）
+* 會連線到引數指定的主機，或啟動本機行程的函式庫指令，以及 ``WR_lighthouse_run``
+
+一般的瀏覽器指令可以使用，包括 JavaScript。請只連接你信任的用戶端，也不要使用已登入重要服務的瀏覽器設定檔。
+
+兩個環境變數可以改變這些行為，請設定在伺服器項目的 ``env`` 中：
+
+.. list-table::
+   :header-rows: 1
+   :widths: 44 56
+
+   * - 變數
+     - 作用
+   * - ``WEBRUNNER_MCP_ALLOW_UNSAFE_COMMANDS=1``
+     - 允許上述被拒絕的指令
+   * - ``WEBRUNNER_MCP_ROOT=<directory>``
+     - 只能讀寫這個目錄內的檔案，暫存目錄仍可寫入。瀏覽器或 Playwright 自己的行程寫入的檔案不在此限。
+
+自訂工具
 --------
-
-* ``webrunner_scan_pii`` — 偵測 email / 電話 / Luhn 卡號 / SSN /
-  ROC ID / IPv4。
-* ``webrunner_redact_pii`` — 對偵測到的字串遮罩成 sentinel。
-
-報告與 contract
----------------
-
-* ``webrunner_summary_markdown`` — 由統計值生成 PR Markdown 摘要。
-* ``webrunner_validate_response`` — 用最小 JSON-Schema 驗證 JSON,
-  回傳 ``{valid, errors}``。
-
-Sharding 與 infra
------------------
-
-* ``webrunner_diff_shard`` — 從候選 / 變更檔案中挑出需要重跑的。
-* ``webrunner_render_k8s`` — 產生 Kubernetes Job manifest。
-* ``webrunner_partition_shard`` — SHA-1 mod-N 的決定性檔案分配。
-
-瀏覽器執行
-----------
-
-* ``webrunner_run_actions`` — 對真實瀏覽器執行 action list,回傳
-  ``{stdout, record, failed}``;``failed`` 列出丟出例外的動作的紀錄鍵,
-  只要有一個,結果的 ``isError`` 就是 true。
-* ``webrunner_run_action_files`` — 讀檔並依序執行 action JSON 檔,回傳
-  ``{stdout, records, failed}``,每個檔案一份 ``failed`` 清單。
-* ``webrunner_list_commands`` — 列出 executor 目前註冊的所有
-  ``WR_*`` 指令。
-
-----
-
-註冊自訂工具
-============
-
-外部程式可透過 ``McpServer.register`` 擴充 server:
 
 .. code-block:: python
 
-    from je_web_runner.mcp_server import McpServer, build_default_tools
-    from je_web_runner.mcp_server.server import Tool
+    from je_web_runner.mcp_server import McpServer, build_browser_tools, build_default_tools
+    from je_web_runner.mcp_server.server import Tool, serve_stdio
 
-    def my_tool(arguments):
-        return {"echo": arguments.get("text", "")}
+    def echo(arguments):
+        return {"echo": arguments["text"]}
 
     server = McpServer()
-    for tool in build_default_tools():
+    for tool in build_default_tools() + build_browser_tools():
         server.register(tool)
-
     server.register(Tool(
         name="my_echo",
-        description="Echo a string back.",
+        description="Echo a text.",
         input_schema={
             "type": "object",
             "properties": {"text": {"type": "string"}},
             "required": ["text"],
         },
-        handler=my_tool,
+        handler=echo,
     ))
-
-    from je_web_runner.mcp_server.server import serve_stdio
     serve_stdio(server=server)
 
-把上面這段存成 ``my_mcp.py``,並把客戶端的 ``command`` / ``args`` 改指
-這個檔(取代 ``python -m je_web_runner.mcp_server``)即可。
-
-``Tool`` 另外接受 ``title``、``annotations``(例如
-``je_web_runner.mcp_server._types.READ_ONLY``)與 ``output_schema``,
-有設定才會出現在 ``tools/list``。執行 handler 前,server 會依
-``input_schema`` 檢查參數(``type``、``required``、``properties``、
-``additionalProperties: false``、一層 ``items.type``),不符時回傳
-``isError`` 結果。handler 回傳 dict 時,除了文字也會以
-``structuredContent`` 送出;要回報失敗但不丟例外,回傳
+存成檔案，並讓用戶端執行它，取代 ``-m je_web_runner.mcp_server``。伺服器在呼叫處理函式前，會依 ``input_schema`` 檢查引數。要回報失敗，請拋出例外，或回傳
 ``ToolResult(value, is_error=True)``。
 
-----
+問題排除
+--------
 
-安全
-====
+.. list-table::
+   :header-rows: 1
+   :widths: 38 62
 
-MCP 客戶端是依讀到的文字行動的模型,所以執行工具會拒絕能擴大其權限的命令,
-巢狀的動作清單(``WR_execute_action``、``WR_execute_files``)裡也一樣:
+   * - 症狀
+     - 處理方式
+   * - 用戶端沒有列出工具
+     - 手動啟動伺服器，它應該等待輸入而不會結束。接著檢查用戶端設定中的 Python 路徑。
+   * - 工具回傳 ``isError``
+     - 結果的文字說明了原因：動作失敗，或指令被拒絕。
+   * - 看不到印出的文字
+     - 動作的輸出在結果的 ``stdout`` 中，其他輸出都送到 stderr
 
-* ``WR_add_package_to_executor`` 與 ``WR_add_package_to_callback_executor``:
-  會匯入任何 Python 套件並開放其函式(``os``、``subprocess`` …);
-* ``WR_set_allow_arbitrary_script``:會重新打開操作者關掉的腳本閘門;
-* ``WR_ac_available``、``WR_ac_list_commands`` 以外的每個 ``WR_ac_*`` 命令:
-  透過 AutoControl 操作或讀取真正的滑鼠、鍵盤與螢幕。
+協定版本
+--------
 
-被拒絕的命令和其他失敗的動作一樣回報:結果的 ``isError`` 為 true,命令列在
-``failed``。
-
-兩個環境變數,設在客戶端的 server 條目(``env``)裡:
-
-* ``WEBRUNNER_MCP_ALLOW_UNSAFE_COMMANDS=1``:解除上述拒絕,給需要載入自家
-  helper 套件的可信客戶端用。
-* ``WEBRUNNER_MCP_ROOT=<dir>``:``webrunner_run_action_files``、
-  ``webrunner_compute_trend`` 與 ``webrunner_lint_action_file`` 只能讀 ``<dir>`` 內的
-  檔案(先解析 ``..`` 與 symlink)。未設定時可讀行程能讀的任何路徑。
-* 設定同一個變數後，透過 ``webrunner_run_actions`` 或 ``webrunner_run_action_files``
-  執行的動作清單無法把檔案寫到 ``<dir>`` 之外：開啟寫入時會以指出該變數的
-  ``PermissionError`` 失敗，動作隨之失敗。範圍是伺服器行程中由 Python 寫出的檔案
-  （報告、匯出、Selenium 截圖、錄製、ledger）；系統暫存目錄仍可寫入。這是針對檔案
-  引數的圍欄，不是沙箱：瀏覽器自己的下載，或 Playwright driver 行程寫出的檔案，
-  不在它的範圍內。
-
-----
-
-疑難排解
-========
-
-* **Claude 顯示「沒有可用的工具」** — 先手動執行
-  ``python -m je_web_runner.mcp_server`` 確認 server 沒立刻退出,
-  並檢查設定中的 ``command`` / ``args`` 在客戶端的 ``PATH`` 下解析得到。
-* **多餘的輸出** — Server 把真正的 stdout 只留給協定訊息(UTF-8、行尾
-  ``\n``),行程其餘寫到 stdout 的內容(包括子行程)都導向 stderr。
-  browser tool 執行期間的 print 會被收集,放在回傳的 ``stdout`` 欄位。
-* **工具呼叫失敗** — 失敗以一般結果回傳,``isError: true`` 加上錯誤訊息,
-  不是 JSON-RPC 錯誤。只有未知的工具名稱或不是物件的 ``arguments``
-  才是協定錯誤(``-32602``)。
-* **JSON 無法序列化** — Browser tools 透過 ``_serialize_value`` 把
-  ``WebDriver`` / ``WebElement`` 轉成 ``repr()`` 字串。自訂回傳值若不是
-  JSON-friendly,需要在該 helper 下能 reduce。
-* **Protocol 版本不合** — WebRunner 支援 ``2026-07-28`` 與握手版本
-  ``2025-11-25`` 到 ``2024-11-05``。握手客戶端要求其他版本時會收到
-  ``2025-11-25``,由客戶端決定能否繼續;無狀態請求寫了其他版本時回錯誤
-  ``-32022``,``data`` 列出支援的版本。
-
-----
-
-延伸閱讀
-========
-
-Resources 與 prompts
---------------------
-
-除了工具之外，伺服器在它支援的每個協定版本都提供 resources 與 prompts，並在
-``initialize`` 與 ``server/discover`` 的 capabilities 中列出。
-
-* Resources：``webrunner://commands``\ （Markdown 指令參考）、
-  ``webrunner://schema/action``\ （動作檔的 JSON schema）、
-  ``webrunner://guide/action-language``\ （動作檔寫法指南），以及範本
-  ``webrunner://commands/{name}``\ （單一指令的簽章與說明；若 MCP 政策拒絕該指令會註明）。
-  內容在讀取時才產生。
-* Prompts：``write_action_file``\ （``goal``，選填 ``start_url``）、
-  ``fix_failing_action_file``\ （``action_json``、``failure_text``）與
-  ``explain_action_file``\ （``action_json``）。每個引數都以每次請求隨機產生的標記分隔成
-  資料區塊插入，引數無法自行結束區塊或加入指示。
-* 未知的 resource URI 在握手式版本回錯誤 ``-32002``，在 ``2026-07-28`` 回 ``-32602``。
-  不提供 ``resources/subscribe`` 與 ``completion/complete``。
-* 新增兩個離線工具：``webrunner_validate_action``\ （清單或
-  ``{meta, webdriver_wrapper}`` 文件的結構）與 ``webrunner_lint_action_file``\ （檢查磁碟上的
-  檔案；與其他檔案工具一樣受 ``WEBRUNNER_MCP_ROOT`` 限制）。
-* ``webrunner-mcp`` 會安裝成主控台指令，等同 ``python -m je_web_runner.mcp_server``。
-
-* :doc:`../integrations/integrations_doc` — Recorder、CI、JIRA / Slack
-  通知、以及 MCP 與 action JSON LSP 的概觀。
-* `Anthropic MCP 規格 <https://modelcontextprotocol.io>`_ — 上游協定
-  參考。
+伺服器支援無狀態版本 ``2026-07-28``，以及 ``2024-11-05`` 到 ``2025-11-25`` 的交握版本。用戶端在交握時要求未知的版本，會得到 ``2025-11-25``。

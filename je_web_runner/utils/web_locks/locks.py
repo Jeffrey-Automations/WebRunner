@@ -17,6 +17,7 @@ from enum import Enum
 from typing import Any, Iterable
 
 from je_web_runner.utils.exception.exceptions import WebRunnerException
+from je_web_runner.utils.json.number_field import float_field
 
 
 class WebLocksError(WebRunnerException):
@@ -134,7 +135,7 @@ def parse_log(payload: Any) -> list[LockEvent]:
             mode=str(options.get("mode") or "exclusive"),
             if_available=bool(options.get("if_available", False)),
             steal=bool(options.get("steal", False)),
-            time_ms=float(raw.get("time") or 0.0),
+            time_ms=float_field(raw, "time", WebLocksError),
         ))
     return out
 

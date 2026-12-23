@@ -18,57 +18,42 @@ Two kinds of entry:
 Argument names and defaults are not repeated here: they are read from the signatures of the registered
 commands, so positional arguments are mapped by the source command's parameter order.
 
-A few builders give one Playwright action when the Playwright backend has the twin command and several
-when it does not (:func:`available`): ``WR_find_element_by`` is ``WR_pw_find_element_by`` where that is
-registered, and otherwise stores the selector as a locator, finds it by name and checks that an element
-was found. The keyboard and pointer rows are in
-:mod:`~je_web_runner.utils.sel_to_pw.backend_input`, the refusals in
+A builder has no reverse. The Playwright commands whose Selenium form is not simply a :class:`Rule` read
+backwards are in :mod:`~je_web_runner.utils.sel_to_pw.backend_inverse`, the keyboard and pointer rows in
+:mod:`~je_web_runner.utils.sel_to_pw.backend_input` and the refusals in
 :mod:`~je_web_runner.utils.sel_to_pw.backend_refusals`.
 """
 from __future__ import annotations
 
-import inspect
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
 from je_web_runner.utils.device_emulation.presets import DeviceEmulationError, playwright_kwargs
 from je_web_runner.utils.driver_dispatch.selenium_script import as_async_function, as_function
-from je_web_runner.utils.sel_to_pw.backend_binding import registered_command
 from je_web_runner.utils.sel_to_pw.backend_input import INPUT_RULES, QUEUED_INPUT
 from je_web_runner.utils.sel_to_pw.backend_refusals import CANNOT_TRANSLATE
 from je_web_runner.utils.sel_to_pw.backend_types import (
-    SECONDS,
+    NEGATED,
+    TIMEOUT,
     Action,
     Builder,
     Conversion,
     Rule,
     Untranslatable,
-    seconds_to_ms,
+    flag,
+    items,
 )
 from je_web_runner.utils.sel_to_pw.backend_types import text as _text
 from je_web_runner.utils.test_object.locator_file import LocatorFileError, strategy_name
 from je_web_runner.utils.test_object.test_object_class import TestObject
 from je_web_runner.utils.time_freezer.freezer import TimeFreezerError, to_epoch_ms
+from je_web_runner.webdriver.cookie_fields import devtools_cookie
 from je_web_runner.webdriver.playwright_locator import test_object_to_selector
 
 __all__ = [
     "Action", "Builder", "CANNOT_TRANSLATE", "Conversion", "QUEUED_COMMANDS", "Rule", "SELENIUM_TO_PLAYWRIGHT",
-    "SEQUENCE_COMMANDS", "TRANSLATED_LOCATOR", "Untranslatable", "available", "playwright_selector",
+    "SEQUENCE_COMMANDS", "Untranslatable", "playwright_selector",
 ]
-
-# The logical locator name a translated raw-selector lookup is stored under (see ``_stored_lookup``).
-TRANSLATED_LOCATOR = "sel_to_pw.selector"
-# Playwright twins of ``WR_find_element_by`` / ``WR_find_elements_by``; used once they are registered.
-FIND_TWIN = "WR_pw_find_element_by"
-FIND_ALL_TWIN = "WR_pw_find_elements_by"
-
-
-def available(command: str, parameter: str | None = None) -> bool:
-    """Whether the executor registers ``command`` (and, with ``parameter``, whether it takes that argument)."""
-    registered = registered_command(command)
-    if registered is None:
-        return False
-    return parameter is None or parameter in inspect.signature(registered).parameters
 
 
 # ----- value conversions -------------------------------------------------------------------------
@@ -135,6 +120,15 @@ def playwright_selector(selector: Any, by: Any = _CSS_SELECTOR) -> str:
         raise Untranslatable(str(error)) from error
 
 
+def _known_strategy(by: Any) -> Any:
+    """``by`` as given (both lookups take the same spellings), once a Playwright selector exists for it."""
+    playwright_selector("x", by)
+    return by
+
+
+_STRATEGY = Conversion(_known_strategy, _known_strategy)
+
+
 # ----- builders: one Selenium action that needs more than a rename ---------------------------------
 
 _BROWSERS: dict[str, dict[str, Any]] = {
@@ -167,7 +161,7 @@ def _start(command: str) -> Builder:
         if launch is None:
             raise Untranslatable(
                 f"Playwright runs {', '.join(sorted(_BROWSERS))}, not {name!r} (its WebKit is not Safari)")
-        options = list(given.get("options") or [])
+        options = items(given.get("options"), "options")
         flags = [option for option in options if not str(option).startswith(_HEADLESS_OPTIONS)]
         # Selenium opens a window unless told otherwise; Playwright is headless unless told otherwise.
         arguments = {**launch, "headless": len(flags) != len(options)}
@@ -185,65 +179,34 @@ def _attach(args: dict[str, Any]) -> list[Action]:
     if str(args.get("webdriver_name", "chrome")).lower() not in ("chrome", "chromium", "edge"):
         raise Untranslatable("Playwright attaches over the DevTools protocol, to Chromium browsers only")
     address = _text(args.get("debugger_address"), "debugger_address")
-    endpoint = address if "://" in address else f"http://{address}"
+    # Chrome's DevTools endpoint speaks plain HTTP only.
+    endpoint = address if "://" in address else f"http://{address}"  # NOSONAR python:S5332
     return [["WR_pw_connect_over_cdp", {"endpoint_url": endpoint}]]
 
 
-def _stored_lookup(command: str, args: dict[str, Any]) -> list[Action]:
-    """
-    ``WR_pw_find_element`` does not make the match the current element, as ``WR_find_element_by`` does.
-    The selector is stored as a locator instead and found by name with ``command``, which sets it.
-    """
-    selector = _text(args.get("selector"), "selector")
-    return [
-        ["WR_save_locator", {"name": TRANSLATED_LOCATOR, "value": selector,
-                             "by": strategy_name(args.get("by", _CSS_SELECTOR))}],
-        [command, {"element_name": TRANSLATED_LOCATOR}],
-    ]
-
-
-def _find_by(twin: str, command: str, must_match: bool) -> Builder:
-    """A raw-selector lookup: the Playwright twin when it is registered, else the stored lookup."""
-    def build(args: dict[str, Any]) -> list[Action]:
-        playwright_selector(args.get("selector"), args.get("by", _CSS_SELECTOR))  # refuses what has no selector
-        if available(twin):
-            return [[twin, {key: args[key] for key in ("selector", "by") if key in args}]]
-        lookup = _stored_lookup(command, args)
-        # Selenium fails when nothing matches; the lookup by name does not, and this check does.
-        return [*lookup, ["WR_pw_element_assert", {"check_dict": {}}]] if must_match else lookup
-    return build
-
-
-_find_one = _find_by(FIND_TWIN, "WR_pw_find_element_with_test_object_record", must_match=True)
 _WAIT_STATES = {"present": "attached", "visible": "visible", "hidden": "hidden"}
-_WAIT, _MAKE_CURRENT = "WR_pw_wait_for_selector", "make_current"
 
 
 def _wait_for_element(args: dict[str, Any]) -> list[Action]:
     """
-    ``WR_wait_for_element`` -> ``WR_pw_wait_for_selector``. Selenium's wait also makes the element the
-    current one (except for ``hidden``): with ``make_current`` where the Playwright command takes it,
-    otherwise with a lookup after the wait.
+    ``WR_wait_for_element`` -> ``WR_pw_wait_for_selector``. Selenium's wait makes the element the current
+    one unless told otherwise (and never for ``hidden``), Playwright's only with ``make_current``.
     """
     state = args.get("state", "visible")
     if state == "clickable":
         raise Untranslatable(
             "Playwright's wait has no 'clickable' state (visible and enabled); wait for 'visible': "
             "Playwright waits for an enabled element before it clicks")
-    if state not in _WAIT_STATES:
+    if not isinstance(state, str) or state not in _WAIT_STATES:
         raise Untranslatable(f"unknown wait state {state!r}")
     arguments = {
         "selector": playwright_selector(args.get("selector"), args.get("by", _CSS_SELECTOR)),
-        "timeout": seconds_to_ms(args.get("timeout", 10.0)),
+        "timeout": TIMEOUT.forward(args.get("timeout", 10.0)),
         "state": _WAIT_STATES[state],
     }
-    if state == "hidden":
-        return [[_WAIT, arguments]]
-    if available(_WAIT, _MAKE_CURRENT):
-        return [[_WAIT, {**arguments, _MAKE_CURRENT: True}]]
-    if available(FIND_TWIN):
-        return [[_WAIT, arguments], *_find_one(args)]
-    return [[_WAIT, arguments], *_stored_lookup("WR_pw_find_element_with_test_object_record", args)]
+    if flag(args, "make_current", True) and state != "hidden":
+        arguments["make_current"] = True
+    return [["WR_pw_wait_for_selector", arguments]]
 
 
 def _assert_title(args: dict[str, Any]) -> list[Action]:
@@ -253,7 +216,7 @@ def _assert_title(args: dict[str, Any]) -> list[Action]:
 
 def _reload(args: dict[str, Any]) -> list[Action]:
     """``WR_reload``: a refresh, or the DevTools reload Selenium's wrapper sends to skip the cache."""
-    if args.get("ignore_cache"):
+    if flag(args, "ignore_cache", False):
         return [["WR_pw_cdp", {"method": "Page.reload", "params": {"ignoreCache": True}}]]
     return [["WR_pw_refresh"]]
 
@@ -270,7 +233,7 @@ def _wait_for_url(args: dict[str, Any]) -> list[Action]:
     if any(character in pattern for character in _GLOB_CHARACTERS):
         raise Untranslatable(
             f"Selenium waits for a URL that contains {pattern!r}; its characters are wildcards in a Playwright glob")
-    return [["WR_pw_wait_for_url", {"url": f"**{pattern}**", "timeout": seconds_to_ms(args.get("timeout", 10.0))}]]
+    return [["WR_pw_wait_for_url", {"url": f"**{pattern}**", "timeout": TIMEOUT.forward(args.get("timeout", 10.0))}]]
 
 
 def _script(wrap: Callable[[str], str]) -> Builder:
@@ -281,23 +244,22 @@ def _script(wrap: Callable[[str], str]) -> Builder:
     return build
 
 
-_COOKIE_KEYS = {"name": "name", "value": "value", "domain": "domain", "path": "path", "secure": "secure",
-                "httpOnly": "httpOnly", "sameSite": "sameSite", "expiry": "expires"}
+_COOKIE_FIELDS = frozenset({"name", "value", "domain", "path", "secure", "httpOnly", "sameSite", "expiry"})
 
 
 def _add_cookie(args: dict[str, Any]) -> list[Action]:
     cookie = args.get("cookie_dict")
     if not isinstance(cookie, dict):
         raise Untranslatable(f"cookie_dict must be an object, got {cookie!r}")
-    unknown = sorted(key for key in cookie if key not in _COOKIE_KEYS)
+    # Only a cookie for any site may say where it belongs with ``url`` instead of ``domain``.
+    by_url = flag(args, "all_sites", False) and bool(cookie.get("url"))
+    unknown = sorted(key for key in cookie if key not in _COOKIE_FIELDS and not (key == "url" and by_url))
     if unknown:
         raise Untranslatable(f"cookie field(s) {', '.join(unknown)} have no Playwright equivalent")
-    if not cookie.get("domain"):
+    if not cookie.get("domain") and not by_url:
         raise Untranslatable(
             "Selenium adds a cookie without 'domain' to the current page's domain; Playwright needs the domain")
-    converted = {_COOKIE_KEYS[key]: value for key, value in cookie.items()}
-    converted.setdefault("path", "/")
-    return [["WR_pw_add_cookies", {"cookies": [converted]}]]
+    return [["WR_pw_add_cookies", {"cookies": [devtools_cookie(cookie)]}]]
 
 
 def _frame_selector(name: Any) -> str:
@@ -323,11 +285,9 @@ def _switch(args: dict[str, Any]) -> list[Action]:
 
 
 def _iframe_chain(args: dict[str, Any]) -> list[Action]:
-    """Selenium's chain starts at the top document; Playwright's is relative to the current frame."""
-    selectors = args.get("selectors")
-    if not isinstance(selectors, (list, tuple)):
-        raise Untranslatable(f"selectors must be a list, got {selectors!r}")
-    return [["WR_pw_switch_to_main_frame"], ["WR_pw_switch_to_frame", {"selectors": list(selectors)}]]
+    """Selenium's chain starts at the top document unless told otherwise; Playwright's in the current frame."""
+    into: Action = ["WR_pw_switch_to_frame", {"selectors": items(args.get("selectors"), "selectors")}]
+    return [["WR_pw_switch_to_main_frame"], into] if flag(args, "from_top", True) else [into]
 
 
 def _emulate_device(args: dict[str, Any]) -> list[Action]:
@@ -372,6 +332,23 @@ def _same(*names: str) -> dict[str, Rule]:
     return {f"WR_{name}": Rule(f"WR_pw_{name}") for name in names}
 
 
+def _cookies(target: str, **rename: str) -> Rule:
+    """
+    Selenium's cookie commands act on the current page's cookies unless ``all_sites`` is set, Playwright's
+    on the whole context unless ``current_page_only`` is.
+    """
+    return Rule(target, rename={"all_sites": "current_page_only", **rename}, convert={"all_sites": NEGATED},
+                defaults={"current_page_only": True}, inverse_defaults={"all_sites": True})
+
+
+def _select(**rename: str) -> Rule:
+    """
+    Selenium adds to what a ``<select multiple>`` has selected; Playwright replaces it unless told to keep
+    it. Its ``value`` also matches an option's label, so the reverse is in ``backend_inverse``.
+    """
+    return Rule("WR_pw_element_select_option", rename=rename, add={"keep_selected": True}, inverse=False)
+
+
 SELENIUM_TO_PLAYWRIGHT: dict[str, Rule | Builder] = {
     # start / stop, several browsers, attach
     "WR_new_driver": _start("WR_pw_new_browser"),
@@ -387,25 +364,27 @@ SELENIUM_TO_PLAYWRIGHT: dict[str, Rule | Builder] = {
     "WR_get_title": Rule("WR_pw_title"),
     "WR_get_page_source": Rule("WR_pw_content"),
     # finding
-    "WR_find_recorded_element": Rule("WR_pw_find_element_with_test_object_record"),
-    "WR_find_recorded_elements": Rule("WR_pw_find_elements_with_test_object_record"),
-    "WR_find_element_by": _find_one,
-    "WR_find_elements_by": _find_by(FIND_ALL_TWIN, "WR_pw_find_elements_with_test_object_record",
-                                    must_match=False),
+    # Selenium fails when nothing matches, and a list of matches leaves the current element alone.
+    "WR_find_recorded_element": Rule("WR_pw_find_element_with_test_object_record", add={"must_exist": True},
+                                     inverse_needs_add=False),
+    "WR_find_recorded_elements": Rule("WR_pw_find_elements_with_test_object_record", add={"make_current": False}),
+    "WR_find_element_by": Rule("WR_pw_find_element_by", convert={"by": _STRATEGY}),
+    "WR_find_elements_by": Rule("WR_pw_find_elements_by", convert={"by": _STRATEGY}),
     # the current element
     **_same("element_click", "element_check", "element_uncheck", "element_hover", "element_inner_text",
             "element_inner_html", "element_submit", "element_value_of_css_property", "element_clear",
             "element_get_property", "element_is_enabled", "element_screenshot"),
     "WR_element_is_selected": Rule("WR_pw_element_is_checked"),
     "WR_element_is_displayed": Rule("WR_pw_element_is_visible"),
-    # send_keys appends, and type_text is documented to; fill would replace the value. Playwright types at
-    # the caret, though, which is at the start of a field that already holds text.
+    # send_keys and type_text go after the text a field has; fill would replace it.
     "WR_element_input": Rule("WR_pw_element_type_text"),
     "WR_element_get_dom_attribute": Rule("WR_pw_element_get_attribute"),
+    "WR_element_get_attribute": Rule("WR_pw_element_get_attribute", add={"or_property": True}),
     "WR_element_change_web_element": Rule("WR_pw_element_change"),
     "WR_element_assert": Rule("WR_pw_element_assert", convert={"check_dict": _ELEMENT_FIELDS}),
-    # Playwright's value also matches an option's label, so the other direction is not offered.
-    "WR_element_select_by_value": Rule("WR_pw_element_select_option", inverse=False),
+    "WR_element_select_by_value": _select(),
+    "WR_element_select_by_index": _select(),
+    "WR_element_select_by_visible_text": _select(text="label"),
     # devices, permissions, clock
     "WR_emulate_device": _emulate_device,
     **_same("grant_permissions", "clear_permissions"),
@@ -413,10 +392,12 @@ SELENIUM_TO_PLAYWRIGHT: dict[str, Rule | Builder] = {
     # waits and timeouts
     "WR_wait_for_element": _wait_for_element,
     "WR_wait_for_url": _wait_for_url,
-    "WR_wait_for_ready_state": Rule("WR_pw_wait_for_load_state", convert={"timeout": SECONDS},
+    "WR_wait_for_title": Rule("WR_pw_wait_for_title", convert={"timeout": TIMEOUT}, defaults={"timeout": 10000},
+                              inverse_defaults={"timeout": 30}),
+    "WR_wait_for_ready_state": Rule("WR_pw_wait_for_load_state", convert={"timeout": TIMEOUT},
                                     add={"state": "load"}, defaults={"timeout": 30000}),
     "WR_set_page_load_timeout": Rule("WR_pw_set_default_navigation_timeout",
-                                     rename={"time_to_wait": "timeout_ms"}, convert={"time_to_wait": SECONDS}),
+                                     rename={"time_to_wait": "timeout_ms"}, convert={"time_to_wait": TIMEOUT}),
     # JavaScript
     "WR_execute_script": _script(as_function),
     "WR_execute_async_script": _script(as_async_function),
@@ -428,9 +409,13 @@ SELENIUM_TO_PLAYWRIGHT: dict[str, Rule | Builder] = {
     "WR_get_screenshot_as_base64": Rule("WR_pw_screenshot_base64"),
     "WR_print_page": Rule("WR_pw_print_page"),
     # cookies
-    **_same("get_cookies", "get_cookie", "delete_cookie"),
+    "WR_get_cookies": _cookies("WR_pw_get_cookies"),
+    "WR_get_cookie": _cookies("WR_pw_get_cookie"),
     "WR_add_cookie": _add_cookie,
-    "WR_delete_all_cookies": Rule("WR_pw_clear_cookies"),
+    "WR_delete_cookie": _cookies("WR_pw_delete_cookie"),
+    "WR_delete_all_cookies": _cookies("WR_pw_clear_cookies"),
+    "WR_save_cookies": _cookies("WR_pw_save_cookies", file_path="path"),
+    "WR_load_cookies": _cookies("WR_pw_load_cookies", file_path="path"),
     # assertions
     "WR_check_current_webdriver": Rule("WR_pw_check_current_page", convert={"check_dict": _PAGE_FIELDS}),
     "WR_assert_title": _assert_title,
@@ -454,7 +439,11 @@ SELENIUM_TO_PLAYWRIGHT: dict[str, Rule | Builder] = {
     "WR_set_device_metrics": Rule("WR_pw_set_viewport_size"),
     # The nearest Playwright has to a window size; a viewport is not turned back into a window.
     "WR_set_window_size": Rule("WR_pw_set_viewport_size", inverse=False),
-    **_same("set_user_agent", "set_timezone", "set_locale", "set_extra_http_headers", "set_cache_disabled"),
+    **_same("set_user_agent", "set_timezone", "set_locale", "set_cache_disabled"),
+    # Selenium's command replaces the headers set before unless told to merge, Playwright's the reverse.
+    "WR_set_extra_http_headers": Rule("WR_pw_set_extra_http_headers", rename={"merge": "replace"},
+                                      convert={"merge": NEGATED}, defaults={"replace": True},
+                                      inverse_defaults={"merge": True}),
     "WR_set_geolocation": Rule("WR_pw_set_geolocation", defaults={"accuracy": 100},
                                inverse_defaults={"accuracy": 0}),
     "WR_clear_geolocation_override": Rule("WR_pw_clear_geolocation"),
@@ -487,6 +476,8 @@ QUEUED_COMMANDS = QUEUED_INPUT
 # The commands whose translation depends on the actions around them; the translator handles them itself.
 PERFORM = "WR_perform"
 RESET_ACTIONS = "WR_reset_actions"
+CLOSES_ONE_BROWSER = frozenset({"WR_quit_current", "WR_pw_close_browser"})
+SWITCHES_BROWSER = frozenset({"WR_change_index_of_webdriver", "WR_pw_switch_browser"})
 HAR_START, HAR_STOP = "WR_start_har_recording", "WR_stop_har_recording"
 PW_HAR_START, PW_HAR_STOP = "WR_pw_start_har_recording", "WR_pw_stop_har_recording"
 SEQUENCE_COMMANDS = {
