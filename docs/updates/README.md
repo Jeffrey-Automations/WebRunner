@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261223-03 | 2026-12-23 | A synthetic check that is down from the start alerts | #fix #monitoring #cross-project | [2026-12](2026-12.md) |
 | U-20261223-02 | 2026-12-23 | Settle the SonarCloud findings of the release pull request | #fix #ci #security #quality #done | [2026-12](2026-12.md) |
 | U-20261223-01 | 2026-12-23 | Record what is left when Firefox loses its window, and let the executor script fail | #test #ci #firefox #incident | [2026-12](2026-12.md) |
 | U-20261222-17 | 2026-12-22 | The runner image can be pulled without a login | #docker #kubernetes #release #decision #done | [2026-12](2026-12.md) |
@@ -250,7 +251,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | File | Period | Entries |
 |---|---|---:|
-| [2026-12.md](2026-12.md) | 2026-12 | 3 |
+| [2026-12.md](2026-12.md) | 2026-12 | 23 |
 | [2026-11.md](2026-11.md) | 2026-11 | 52 |
 | [2026-10-b.md](2026-10-b.md) | 2026-10 | 8 |
 | [2026-10.md](2026-10.md) | 2026-10 | 80 |

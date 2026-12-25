@@ -32,6 +32,18 @@ class TestSyntheticMonitor(unittest.TestCase):
         self.assertEqual(len(alerts), 1)
         self.assertEqual(alerts[0]["current"], "red")
 
+    def test_check_that_is_red_from_the_start_alerts_once(self):
+        alerts = []
+        monitor = SyntheticMonitor(alert_sink=alerts.append)
+
+        def boom() -> None:
+            raise RuntimeError("down")
+
+        monitor.register("svc", boom)
+        results = monitor.tick_once() + monitor.tick_once()
+        self.assertEqual([result.transitioned for result in results], [True, False])
+        self.assertEqual([(alert["previous"], alert["current"]) for alert in alerts], [(None, "red")])
+
     def test_recovery_alert(self):
         alerts = []
         outcomes = iter([RuntimeError("a"), RuntimeError("b"), None, None])
